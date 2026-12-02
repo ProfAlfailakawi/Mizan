@@ -26,7 +26,7 @@ jobs:
     # main وحده؛ الفروع الجانبية لا تدخل هذا المسار.
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 75
     env:
       FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
