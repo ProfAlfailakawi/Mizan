@@ -40,3 +40,12 @@
 .mz-mk .dna-btn,.mz-mk .dna-btnp,.mz-mk .dna-ibtn{min-block-size:44px}
 /* Desktop: cards sit inside the stage bounds, so let their soft shadows breathe; the section clips overflow-x. */
 @media (min-width:1024px){.mz-mk .mk-stage{overflow:visible}}
+/* Mihrab (dark) theme: cards get their own dark glass surface so --ink/--muted (light) keep >=4.5:1. */
+html[data-mizan-theme="mihrab"] .mz-mk .mk-float{background:rgba(22,36,31,.86);border-color:rgba(255,255,255,.12);
+  box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 24px 60px -28px rgba(0,0,0,.7)}
+html[data-mizan-theme="mihrab"] .mz-mk .mk-live{background:rgba(134,198,168,.16);color:#9fdcbc}
+html[data-mizan-theme="mihrab"] .mz-mk .mk-wave i,html[data-mizan-theme="mihrab"] .mz-mk .mk-dots i{background:#86c6a8}
+html[data-mizan-theme="mihrab"] .mz-mk .mk-dots i:last-child{background:rgba(255,255,255,.16)}
+html[data-mizan-theme="mihrab"] .mz-mk .mk-f-num small{color:var(--gold-light)}
+html[data-mizan-theme="mihrab"] .mz-mk .mk-gauge circle:first-child{stroke:rgba(255,255,255,.14)}
+html[data-mizan-theme="mihrab"] .mz-mk .mk-stage-glow{background:radial-gradient(closest-side,rgba(232,203,147,.08),rgba(232,203,147,0))}
