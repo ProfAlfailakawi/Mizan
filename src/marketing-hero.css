@@ -1,0 +1,42 @@
+/* Marketing hero stage: tilted mushaf + decorative glass preview cards. Presentation only. */
+.mz-mk .mk-stage{position:relative;overflow:hidden;padding:28px 8px 64px;min-height:560px;isolation:isolate}
+.mz-mk .mk-stage-glow{position:absolute;inset:0;z-index:-1;background:radial-gradient(closest-side,#e6e1d2,rgba(230,225,210,0))}
+.mz-mk .mk-page{position:relative;width:min(400px,72%);margin-inline:auto;aspect-ratio:945/1180;border-radius:26px;overflow:hidden;background:#fbf9f3;
+  box-shadow:0 60px 100px -40px rgba(40,35,20,.55),0 0 0 10px #fbf9f3,0 0 0 11px #e5e0d2;transform:perspective(1600px) rotateY(-9deg) rotateX(2deg)}
+.mz-mk .mk-page img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+.mz-mk .mk-page:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(255,255,255,0) 60%,rgba(255,255,255,.3));pointer-events:none}
+.mz-mk .mk-float{position:absolute;border-radius:24px;padding:16px 18px;color:var(--ink);pointer-events:none;user-select:none;
+  background:rgba(255,255,255,.66);backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);
+  border:1px solid rgba(255,255,255,.8);box-shadow:0 1px 0 rgba(255,255,255,.9) inset,0 24px 60px -28px rgba(20,30,50,.35)}
+.mz-mk .mk-f-row{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--muted)}
+.mz-mk .mk-live{background:#e3f0e6;color:#21734a;padding:4px 10px;border-radius:10px;font-size:11px}
+.mz-mk .mk-f-foot{justify-content:space-between;margin-top:10px}.mz-mk .mk-f-foot b{color:var(--ink)}
+.mz-mk .mk-wave{display:flex;align-items:center;gap:3px;height:42px;margin-top:12px}
+.mz-mk .mk-wave i{flex:1;border-radius:3px;background:var(--emerald)}
+.mz-mk .mk-f-wave{top:56px;left:52%;width:250px}
+.mz-mk .mk-f-score{top:250px;left:8px;width:230px}
+.mz-mk .mk-f-lbl{font-size:12px;color:var(--muted);line-height:1.7}
+.mz-mk .mk-f-lbl b{display:block;font-size:16px;color:var(--ink);margin-bottom:4px}
+.mz-mk .mk-f-num{font-size:52px;font-weight:700;line-height:1.05;margin:4px 0;text-align:right;letter-spacing:-1px}
+.mz-mk .mk-f-num small{font-size:18px;color:var(--gold)}
+.mz-mk .mk-dots{display:flex;gap:5px;margin-bottom:6px}.mz-mk .mk-dots i{width:20px;height:6px;border-radius:3px;background:var(--emerald)}.mz-mk .mk-dots i:last-child{background:#e0dccf}
+.mz-mk .mk-f-agree{bottom:56px;right:16px;width:290px;display:flex;gap:14px;align-items:center}
+.mz-mk .mk-gauge{width:88px;height:88px;flex:none}
+.mz-mk .mk-stage-note{position:absolute;bottom:14px;inset-inline:0;text-align:center;font-size:11px;font-weight:700;color:var(--muted)}
+@media (max-width:640px){
+  .mz-mk .mk-stage{min-height:0;padding:20px 0 56px}
+  .mz-mk .mk-page{width:68%}
+  .mz-mk .mk-float{padding:12px 14px;border-radius:18px}
+  .mz-mk .mk-f-wave{top:22px;left:auto;right:4px;width:200px}
+  .mz-mk .mk-wave{height:30px}
+  .mz-mk .mk-f-score{top:auto;bottom:150px;left:4px;width:184px}
+  .mz-mk .mk-f-num{font-size:36px}
+  .mz-mk .mk-f-agree{bottom:44px;right:4px;width:230px}
+  .mz-mk .mk-gauge{width:64px;height:64px}
+}
+@media (prefers-reduced-motion:no-preference){.mz-mk .mk-float{animation:mk-float 7s ease-in-out infinite}.mz-mk .mk-f-score{animation-delay:-2.3s}.mz-mk .mk-f-agree{animation-delay:-4.6s}}
+@keyframes mk-float{50%{transform:translateY(-6px)}}
+/* Tap target: marketing controls built on .dna-btn (38px) get the 44px minimum. */
+.mz-mk .dna-btn,.mz-mk .dna-btnp,.mz-mk .dna-ibtn{min-block-size:44px}
+/* Desktop: cards sit inside the stage bounds, so let their soft shadows breathe; the section clips overflow-x. */
+@media (min-width:1024px){.mz-mk .mk-stage{overflow:visible}}
