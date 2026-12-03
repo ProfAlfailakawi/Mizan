@@ -251,7 +251,7 @@ export const MarketingSite: React.FC = () => {
             <h1 className="font-display font-black mt-4 leading-[1.12] text-[clamp(32px,6.4vw,58px)] mizan-title">
               مسابقات القرآن،
               <br />
-              <span style={{ color: 'var(--emerald)' }}>موزونةً كما ينبغي.</span>
+              <span style={{ color: 'var(--gold)' }}>موزونةً كما ينبغي.</span>
             </h1>
             <p className="mt-5 text-[15px] leading-8 mizan-muted max-w-[46ch]">
               منصّةٌ واحدة تُدير المسابقة من التسجيل إلى الحفل — بتحكيمٍ عادل، وسجلٍّ لا يُغيَّر، ونطاقٍ خاص لكل جهة.
@@ -268,12 +268,29 @@ export const MarketingSite: React.FC = () => {
             </div>
           </div>
 
-          {/* صورة المنتج الحقيقية، لا رسمٌ تخيّلي */}
-          <div className="relative">
-            <div className="absolute -inset-6 -z-10 rounded-[40px]" style={{ background: 'radial-gradient(60% 60% at 70% 30%, rgba(185,139,78,.16), transparent 70%)' }} />
-            {/* لقطةٌ حقيقية من شاشة التحكيم — لا رسمٌ تخيّلي ولا وعدٌ مصوَّر. */}
-            <img src="/marketing/hero-mushaf.png" alt="المصحف الرسمي في شاشة التحكيم: البقرة ١٤٢–١٤٤ بنص مجمع الملك فهد" loading="eager" width={945} height={1180}
-              className="w-full rounded-[26px] max-lg:h-[360px] max-lg:object-cover max-lg:object-top" style={{ border: '1px solid var(--line)', boxShadow: 'var(--shadow-4)' }} />
+          {/* صورة المنتج الحقيقية مائلةً، تحفّها بطاقاتٌ زجاجية توضيحية (معاينة، لا نتائج حقيقية). */}
+          <div className="mk-stage relative">
+            <div className="mk-stage-glow" aria-hidden="true" />
+            <div className="mk-page">
+              {/* لقطةٌ حقيقية من شاشة التحكيم — النص من مجمع الملك فهد كما هو دون تعديل. */}
+              <img src="/marketing/hero-mushaf.png" alt="المصحف الرسمي في شاشة التحكيم: البقرة ١٤٢–١٤٤ بنص مجمع الملك فهد" loading="eager" width={945} height={1180} />
+            </div>
+            <div className="mk-float mk-f-wave" aria-hidden="true">
+              <div className="mk-f-row"><b className="mk-live">● معاينة</b><span>التلاوة الحالية · مثال</span></div>
+              <div className="mk-wave">{Array.from({ length: 30 }, (_, i) => <i key={i} style={{ height: `${18 + Math.abs(Math.sin(i * .7) * 62 + Math.sin(i * 2.1) * 18)}%`, opacity: i < 20 ? 1 : .25 }} />)}</div>
+              <div className="mk-f-row mk-f-foot"><span>سلامة الصوت <b>99%</b></span><span>زمن <b>02:41</b></span></div>
+            </div>
+            <div className="mk-float mk-f-score" aria-hidden="true">
+              <div className="mk-f-lbl">درجة المتسابق · مثال</div>
+              <div className="mk-f-num" dir="ltr">98.5<small>/100</small></div>
+              <div className="mk-dots"><i /><i /><i /><i /></div>
+              <div className="mk-f-lbl">مختومة بسلسلة · 3 من 3 محكّمين</div>
+            </div>
+            <div className="mk-float mk-f-agree" aria-hidden="true">
+              <svg viewBox="0 0 96 96" className="mk-gauge"><circle cx="48" cy="48" r="40" fill="none" stroke="#e8e4d8" strokeWidth="4" /><circle cx="48" cy="48" r="40" fill="none" stroke="var(--gold)" strokeWidth="4" strokeLinecap="round" strokeDasharray="251.3" strokeDashoffset="0" transform="rotate(-90 48 48)" /><text x="48" y="55" textAnchor="middle" fontSize="20" fontWeight="700" fill="var(--ink)">100%</text></svg>
+              <div className="mk-f-lbl"><b>وفاق اللجنة</b>القرار موثّق في سجلّ<br />لا يُعدَّل ولا يُحذف</div>
+            </div>
+            <p className="mk-stage-note">البطاقات معاينةٌ توضيحية، لا نتائج حقيقية.</p>
           </div>
         </div>
       </Section>
