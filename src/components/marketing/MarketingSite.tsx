@@ -217,7 +217,7 @@ export const MarketingSite: React.FC = () => {
     <div className="mz-mk min-h-screen font-arabic overflow-x-clip" style={{ background: 'var(--canvas)', color: 'var(--ink)' }}>
 
       {/* ══ شريط علوي: العلامة وحدها. لا دخول — كل جهة تدخل من نطاقها ══ */}
-      <header className="sticky top-0 z-40 backdrop-blur" style={{ background: 'rgba(247,245,239,.86)', borderBottom: '1px solid var(--line)' }}>
+      <header className="sticky top-0 z-40 backdrop-blur" style={{ background: 'rgba(247,245,239,.95)', borderBottom: '1px solid var(--line)' }}>
         <div className="mizan-page !py-0">
           <div className="h-16 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
@@ -237,8 +237,8 @@ export const MarketingSite: React.FC = () => {
               </a>
             </div>
           </div>
-          <nav aria-label="أقسام الصفحة" className="md:hidden -mx-4 flex gap-1 overflow-x-auto px-4 pb-2 text-[12px] font-bold">
-            {NAV_LINKS.map(l => <a key={l.href} href={l.href} className="inline-flex min-h-11 shrink-0 items-center rounded-xl px-3" style={{ background: 'var(--surface-soft)' }}>{l.label}</a>)}
+          <nav aria-label="أقسام الصفحة" className="md:hidden -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-2.5 text-[12px] font-bold [scrollbar-width:none]">
+            {NAV_LINKS.map(l => <a key={l.href} href={l.href} className="inline-flex min-h-10 shrink-0 items-center rounded-full px-3.5" style={{ border: '1px solid var(--line)', background: 'var(--surface)' }}>{l.label}</a>)}
           </nav>
         </div>
       </header>
