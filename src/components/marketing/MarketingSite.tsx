@@ -256,7 +256,7 @@ export const MarketingSite: React.FC = () => {
             <p className="mt-5 text-[15px] leading-8 mizan-muted max-w-[46ch]">
               منصّةٌ واحدة تُدير المسابقة من التسجيل إلى الحفل — بتحكيمٍ عادل، وسجلٍّ لا يُغيَّر، ونطاقٍ خاص لكل جهة.
             </p>
-            <div className="mt-7 flex flex-wrap items-center gap-3">
+            <div className="mizan-hero-ctas mt-7 flex flex-wrap items-center gap-3">
               <a href="#tawasul" className="rounded-2xl px-6 h-12 grid place-items-center text-[13px] font-black text-white" style={{ background: 'var(--emerald)', boxShadow: 'var(--shadow-3)' }}>اطلب عرضًا تجريبيًّا</a>
               <a href="#kayf" className="rounded-2xl px-6 h-12 grid place-items-center text-[13px] font-black" style={{ border: '1px solid var(--line)', background: 'var(--surface)' }}>كيف تعمل؟</a>
               <a href={DEMO_HREF} data-testid="hero-demo-entry" className="rounded-2xl px-6 h-12 inline-flex items-center justify-center gap-2 text-[13px] font-black" style={{ border: '2px solid var(--emerald)', background: 'var(--surface)', color: 'var(--emerald)' }}><Play size={15} aria-hidden="true" /> جرّب العرض التجريبي</a>

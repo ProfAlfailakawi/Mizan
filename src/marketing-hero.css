@@ -49,3 +49,9 @@ html[data-mizan-theme="mihrab"] .mz-mk .mk-dots i:last-child{background:rgba(255
 html[data-mizan-theme="mihrab"] .mz-mk .mk-f-num small{color:var(--gold-light)}
 html[data-mizan-theme="mihrab"] .mz-mk .mk-gauge circle:first-child{stroke:rgba(255,255,255,.14)}
 html[data-mizan-theme="mihrab"] .mz-mk .mk-stage-glow{background:radial-gradient(closest-side,rgba(232,203,147,.08),rgba(232,203,147,0))}
+
+/* Hero CTAs on phones: an even 2+1 grid instead of a ragged wrap — the demo entry spans the full row. */
+@media screen and (max-width: 767px) {
+  .mizan-hero-ctas { display: grid; grid-template-columns: 1fr 1fr; }
+  .mizan-hero-ctas > a:last-child { grid-column: 1 / -1; }
+}
