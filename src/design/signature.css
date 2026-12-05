@@ -4,3 +4,14 @@ html[data-native-shell] nav.mz-el-mnav{display:none!important}
 html[data-native-shell] body:not(#x) .mz-spread-host{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 24px)!important}
 /* the marketing header logo was washed out on phones */
 @media (max-width:767px){ header img[alt*="ميزان"], header [class*="brand"] img{opacity:1!important;filter:none!important} }
+
+/* Mihrab (dark) theme: --emerald stays the deep hall green because it fills
+   buttons and bars; where it is used as TEXT or an outline on the dark surface
+   it vanishes (1.4–2.6:1), so those uses take the lit emerald instead. */
+:root:root[data-mizan-theme="mihrab"] :is([style^="color: var(--emerald)"], [style*="; color: var(--emerald)"]){color:#86c6a8!important}
+:root:root[data-mizan-theme="mihrab"] [style*="solid var(--emerald)"]{border-color:#86c6a8!important}
+:root:root[data-mizan-theme="mihrab"] .mizan-btn-ghost{color:#d7e0da!important}
+/* --danger turns to a light coral at night: white type on it drops to 2.6:1. */
+:root:root[data-mizan-theme="mihrab"] .bg-\[var\(--danger\)\].text-white{color:#2a0f0b!important}
+/* the mobile section bar labels: 12px as written, not the inherited 11px */
+.mz-el-mnav button span{font-size:12px!important}
