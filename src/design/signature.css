@@ -15,3 +15,5 @@ html[data-native-shell] body:not(#x) .mz-spread-host{padding-bottom:calc(env(saf
 :root:root[data-mizan-theme="mihrab"] .bg-\[var\(--danger\)\].text-white{color:#2a0f0b!important}
 /* the mobile section bar labels: 12px as written, not the inherited 11px */
 .mz-el-mnav button span{font-size:12px!important}
+/* the splash subtitle is set in the day ink (#3d4741); on the night splash it fell to 1.8:1 */
+:root:root[data-mizan-theme="mihrab"] .mizan-splash-word .mizan-wordmark-tagline{color:#c9d3cc}
