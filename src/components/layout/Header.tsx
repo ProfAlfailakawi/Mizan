@@ -43,7 +43,7 @@ export const Header: React.FC = () => {
       </div>
     </div>
     <div className="flex items-center gap-1 max-[340px]:gap-0 shrink-0">
-      {!superAdmin&&<EmergencyControl iconOnly showLabel/>}<button onClick={()=>setSearchOpen(true)} className="mz-hd-wide hidden sm:inline-flex min-w-11 h-11 items-center justify-center gap-1.5 xl:px-3 rounded-xl hover:bg-[#efede7] text-[color:var(--muted)]" title={language==='ar'?'بحث سريع':'Quick search'} aria-label={language==='ar'?'بحث سريع':'Quick search'}><Search className="w-4 h-4"/><span className="hidden xl:inline text-xs font-bold">{language==='ar'?'بحث':'Search'}</span></button>{!superAdmin&&<button onClick={()=>setHelpOpen(true)} className="mz-hd-wide hidden sm:inline-flex min-w-11 h-11 items-center justify-center gap-1.5 xl:px-3 rounded-xl hover:bg-[#efede7] text-[color:var(--muted)]" title={language==='ar'?'اشرح لي هذه الواجهة':'Explain this screen'} aria-label={language==='ar'?'مساعدة — شرح مبسط':'Help — plain-language guide'}><CircleHelp className="w-4 h-4"/><span className="hidden xl:inline text-xs font-bold">{language==='ar'?'مساعدة':'Help'}</span></button>}
+      {!superAdmin&&<span className="mz-hd-wide hidden sm:contents"><EmergencyControl iconOnly showLabel/></span>}<button onClick={()=>setSearchOpen(true)} className="mz-hd-wide hidden sm:inline-flex min-w-11 h-11 items-center justify-center gap-1.5 xl:px-3 rounded-xl hover:bg-[#efede7] text-[color:var(--muted)]" title={language==='ar'?'بحث سريع':'Quick search'} aria-label={language==='ar'?'بحث سريع':'Quick search'}><Search className="w-4 h-4"/><span className="hidden xl:inline text-xs font-bold">{language==='ar'?'بحث':'Search'}</span></button>{!superAdmin&&<button onClick={()=>setHelpOpen(true)} className="mz-hd-wide hidden sm:inline-flex min-w-11 h-11 items-center justify-center gap-1.5 xl:px-3 rounded-xl hover:bg-[#efede7] text-[color:var(--muted)]" title={language==='ar'?'اشرح لي هذه الواجهة':'Explain this screen'} aria-label={language==='ar'?'مساعدة — شرح مبسط':'Help — plain-language guide'}><CircleHelp className="w-4 h-4"/><span className="hidden xl:inline text-xs font-bold">{language==='ar'?'مساعدة':'Help'}</span></button>}
       {/* على الجوال كانت نصف الوظائف تختفي بصمت؛ قائمة «المزيد» تُبقيها في متناول إبهام واحد. */}
       <details className="mizan-more relative sm:hidden">
         <summary className="list-none w-11 h-11 grid place-items-center rounded-xl hover:bg-[#efede7] text-[color:var(--muted)] cursor-pointer" aria-label={language==='ar'?'المزيد':'More'}><Menu className="w-4 h-4"/></summary>
@@ -52,18 +52,23 @@ export const Header: React.FC = () => {
           {!superAdmin&&<button onClick={()=>setHelpOpen(true)} className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-bold text-[#3f4742] hover:bg-[#f2f0ea] text-start"><CircleHelp className="w-4 h-4 text-[color:var(--muted)]"/>{language==='ar'?'اشرح لي هذه الواجهة':'Explain this screen'}</button>}
           {/* الإتاحة والمظهر (ومنه وضع المحراب) على الجوال من «المزيد»: صفّ الترويسة لا يتّسع لزرّ ثامن. */}
           <AccessibilityButton variant="menu"/>
+          {/* الجوال: الترويسة أيقونتان فقط (التنبيهات و«المزيد»)؛ بقية الأفعال هنا كاملة بلا حذف. */}
+          <div className="my-1 h-px bg-[#e8e5dd]" aria-hidden="true"/>
+          {!superAdmin&&<EmergencyControl className="w-full justify-start !border-0 !shadow-none !bg-transparent text-[color:var(--danger)]"/>}
+          <div className="flex items-center gap-2 px-1.5 py-1"><LanguageSwitcher compact/><AccountButton label className="h-11 px-3 inline-flex items-center gap-1 rounded-xl hover:bg-[#f2f0ea] text-[#3f4742]"/></div>
+          <button onClick={logout} className="w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-bold text-[#8a4f45] hover:bg-[var(--danger-soft)] text-start"><LogOut className="w-4 h-4"/>{language==='ar'?'تسجيل الخروج':'Sign out'}</button>
         </div>
       </details>
-      {!superAdmin&&<span role="status" aria-live="polite" className={`w-11 max-[340px]:w-8 h-11 grid place-items-center rounded-xl ${isOffline?'bg-[var(--amber-soft)] text-[#8a6738]':'text-[color:var(--muted)]'}`} title={isOffline?(language==='ar'?'استمرارية دون إنترنت — يعمل ميزان محليًا':'Offline continuity — MIZAN is running locally'):(language==='ar'?'متصل':'Online')} aria-label={isOffline?(language==='ar'?'الحالة: استمرارية دون إنترنت':'Status: offline continuity'):(language==='ar'?'الحالة: متصل':'Status: online')}>{isOffline?<WifiOff className="w-4 h-4"/>:<Wifi className="w-4 h-4"/>}</span>}
+      {!superAdmin&&<span role="status" aria-live="polite" className={`${isOffline?'grid':'hidden sm:grid'} w-11 max-[340px]:w-8 h-11 place-items-center rounded-xl ${isOffline?'bg-[var(--amber-soft)] text-[#8a6738]':'text-[color:var(--muted)]'}`} title={isOffline?(language==='ar'?'استمرارية دون إنترنت — يعمل ميزان محليًا':'Offline continuity — MIZAN is running locally'):(language==='ar'?'متصل':'Online')} aria-label={isOffline?(language==='ar'?'الحالة: استمرارية دون إنترنت':'Status: offline continuity'):(language==='ar'?'الحالة: متصل':'Status: online')}>{isOffline?<WifiOff className="w-4 h-4"/>:<Wifi className="w-4 h-4"/>}</span>}
       {/* شارة البيئة التجريبية وأدواتها انتقلت إلى `DemoBar` على مستوى التطبيق:
           الترويسة لا تُعرض لدور «مشغّل البثّ» أصلًا، فلا يصحّ أن يسكن فيها المخرج
           الوحيد من البيئة. وتكرارها هنا ضجيجٌ لا فائدة فيه. */}
       <MihrabToggle ar={language==='ar'} className="mz-hd-wide hidden sm:inline-flex"/>
       <AccessibilityButton className="mz-hd-wide hidden sm:inline-flex"/>
       <NotificationCenter/>
-      <LanguageSwitcher compact/>
-      <AccountButton/>
-      <button onClick={logout} title={language==='ar'?'تسجيل الخروج':'Sign out'} aria-label={language==='ar'?'تسجيل الخروج':'Sign out'} className="ms-1 max-[340px]:ms-0 w-11 h-11 grid place-items-center rounded-xl border border-[#e3cfca] bg-[#F9F0EE] hover:bg-[var(--danger-soft)] text-[#8a4f45] shrink-0"><LogOut className="w-4 h-4"/></button>
+      <span className="hidden sm:contents"><LanguageSwitcher compact/>
+      <AccountButton/></span>
+      <button onClick={logout} title={language==='ar'?'تسجيل الخروج':'Sign out'} aria-label={language==='ar'?'تسجيل الخروج':'Sign out'} className="hidden sm:grid ms-1 max-[340px]:ms-0 w-11 h-11 place-items-center rounded-xl border border-[#e3cfca] bg-[#F9F0EE] hover:bg-[var(--danger-soft)] text-[#8a4f45] shrink-0"><LogOut className="w-4 h-4"/></button>
     </div>
   </div>
   {/* على الجوال لا يتّسع السطر للاسم بجانب الأزرار فكان ينضغط حرفًا حرفًا: يأخذ سطرًا وحده. */}

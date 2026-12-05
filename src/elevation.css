@@ -240,3 +240,9 @@ html[data-mizan-motion="reduced"] .mz-el-header::after { animation: none; }
 
 /* زرّ معطَّل: بلا حدّ نحاسي — الحدّ علامة «جاهز للضغط». */
 .mizan-btn-primary:disabled, .mizan-btn.mz-btn-idle:disabled { box-shadow: none; }
+
+/* أصغر خط مقروء: 12px (البند 4 من النظام الموحد). */
+:where(body) :is([class~="text-[10px]"], [class~="text-[11px]"]){ font-size:12px }
+/* الجوال: اسم الجهة في الترويسة سطرٌ واحد يُقتطع بأناقة. والوضع الداكن: الاسم بلون الحبر الفاتح لا الأخضر الداكن. */
+.mz-el-header .mizan-header-logo .mizan-wordmark-name{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:52vw }
+html[data-mizan-theme="mihrab"] .mizan-wordmark:not(.is-inverse) .mizan-wordmark-name{ color:var(--ink, #ece6d6) }

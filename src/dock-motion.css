@@ -75,3 +75,40 @@ html[data-mizan-motion="reduced"] body .mz-leaf-b > .mizan-tabs[data-dm-ready] >
 @media (prefers-contrast:more){
   nav.mz-el-mnav > .dm-ind, .mz-leaf-b > .mizan-tabs > .dm-ind{ outline:2px solid var(--brass, #a67a2d); outline-offset:-2px }
 }
+
+/* ==========================================================================
+   شريط تنقّل سفلي زجاجي على الهاتف (خارج الدوو، فللدوو قسمه في duo-pattern.css).
+   نفس الشريطين: أقسام المسابقة وتبويبات الصفحة الرئيسة — صفٌّ واحد تحت الإبهام بدل
+   شبكة بلاطات تأكل أول الشاشة. لا زرّ يُحذف: ما زاد عن العرض يُمرَّر أفقيًا.
+   ========================================================================== */
+@media (max-width:639.98px){
+  html:not([data-device="duo"]) body:has(.mizan-shell-main nav.mz-el-mnav),
+  html:not([data-device="duo"]) body:has(.mizan-shell-main .mz-leaf-b > .mizan-tabs){ padding-bottom:calc(64px + env(safe-area-inset-bottom, 0px)) }
+  html:not([data-device="duo"]) .mizan-shell-main nav.mz-el-mnav,
+  html:not([data-device="duo"]) .mizan-shell-main .mz-leaf-b > .mizan-tabs{
+    position:fixed; z-index:45; inset-inline:0; bottom:0; margin:0; width:auto; max-width:none; border-radius:0;
+    display:flex; flex-wrap:nowrap; gap:.15rem; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none;
+    padding:.3rem .5rem calc(.3rem + env(safe-area-inset-bottom, 0px));
+    background:color-mix(in srgb, var(--canvas, #f6f4ee) 78%, transparent);
+    -webkit-backdrop-filter:saturate(180%) blur(20px); backdrop-filter:saturate(180%) blur(20px);
+    border:0; border-top:.5px solid color-mix(in srgb, var(--line, #dfded7) 90%, transparent);
+  }
+  html:not([data-device="duo"]) .mizan-shell-main nav.mz-el-mnav::-webkit-scrollbar,
+  html:not([data-device="duo"]) .mizan-shell-main .mz-leaf-b > .mizan-tabs::-webkit-scrollbar{ display:none }
+  html:not([data-device="duo"]) .mizan-shell-main nav.mz-el-mnav > .grid{ display:flex; flex-wrap:nowrap; gap:.15rem; width:100%; max-width:none }
+  /* تبويب أبل: أيقونة وتسمية بلا بلاطة؛ النشط بالحبر الأخضر ومؤشّره المنزلق. */
+  html:not([data-device="duo"]) body .mizan-shell-main nav.mz-el-mnav button[type="button"]:not(.mz-x){
+    flex:1 0 3.6rem; min-width:3.6rem; min-height:50px; padding:4px 2px; gap:2px;
+    background:transparent !important; border-color:transparent !important; box-shadow:none !important;
+  }
+  html:not([data-device="duo"]) .mizan-shell-main nav.mz-el-mnav button:not([aria-current="page"]){ color:var(--muted, #6b706c) !important }
+  html:not([data-device="duo"]) .mizan-shell-main nav.mz-el-mnav button span{ font-size:11px; line-height:1.15 }
+  html:not([data-device="duo"]) .mizan-shell-main nav.mz-el-mnav button svg{ width:20px; height:20px }
+  html:not([data-device="duo"]) .mizan-shell-main .mz-leaf-b > .mizan-tabs > *{
+    flex:1 0 auto; min-width:4.5rem; min-height:48px; justify-content:center; text-align:center; white-space:nowrap; font-size:12px; padding-inline:.6rem;
+  }
+  /* بيئة العرض تحت 640 جزءٌ من الصفحة؛ الشريط يبقى على الحافة السفلى. */
+  html[data-mizan-theme="mihrab"]:not([data-device="duo"]) .mizan-shell-main :is(nav.mz-el-mnav, .mz-leaf-b > .mizan-tabs){
+    background:rgba(16,26,22,.78); border-top-color:rgba(255,255,255,.08);
+  }
+}
