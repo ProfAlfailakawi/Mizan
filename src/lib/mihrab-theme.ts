@@ -10,7 +10,13 @@ const KEY = 'mizan.theme';
 const EVENT = 'mizan:theme';
 
 export function readTheme(): MizanTheme {
-  try { return window.localStorage.getItem(KEY) === 'mihrab' ? 'mihrab' : 'light'; } catch { return 'light'; }
+  // اختيار صريح من المستخدم يغلب دائمًا؛ وإلا يتبع ميزان مظهر الجهاز (فاتح/داكن) كما في تطبيقات أبل.
+  try { const v = window.localStorage.getItem(KEY); if (v === 'mihrab' || v === 'light') return v; } catch { /* تخزين غير متاح */ }
+  return systemPrefersDark() ? 'mihrab' : 'light';
+}
+
+function systemPrefersDark(): boolean {
+  try { return !!window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches; } catch { return false; }
 }
 
 export function applyTheme(theme: MizanTheme): void {
@@ -34,6 +40,16 @@ export function setTheme(theme: MizanTheme): void {
 export function installTheme(): void {
   if (typeof window === 'undefined') return;
   applyTheme(readTheme());
+  // بلا اختيار صريح: يتبدّل المظهر مع الجهاز لحظيًا.
+  try {
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+    const sync = () => {
+      let explicit = false; try { explicit = !!window.localStorage.getItem(KEY); } catch { /* */ }
+      if (explicit) return;
+      const t = readTheme(); applyTheme(t); window.dispatchEvent(new CustomEvent(EVENT, { detail: t }));
+    };
+    mq.addEventListener ? mq.addEventListener('change', sync) : mq.addListener(sync);
+  } catch { /* متصفح قديم */ }
 }
 
 export function onThemeChange(fn: (t: MizanTheme) => void): () => void {

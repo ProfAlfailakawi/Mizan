@@ -896,6 +896,11 @@ html[lang="ar"] .mizan-wordmark-name{ font-family:var(--font-arabic); }
   transition:transform .42s var(--ease-brand), opacity .28s ease;
 }
 .mizan-judge-os[data-peek="true"] .mizan-judge-strip{ transform:none; opacity:1; pointer-events:auto }
+/* حين يظهر الشريط وفي الورقة تنبيه أو بوابة (ومنها «إعادة الفحص»)، تنزاح الورقة تحته بدل أن يغطّيها. */
+.mizan-judge-paper{ transition:padding-top .42s var(--ease-brand) }
+.mizan-judge-os[data-peek="true"]:has(.mizan-judge-notes > *, .mizan-judge-paper > [role="alert"], .mizan-judge-gate) .mizan-judge-paper{ padding-top:calc(var(--mizan-js-h, 4.75rem) + .6rem) }
+@media (min-width:600px){ .mizan-judge-os{ --mizan-js-h:3.4rem } }
+@media (prefers-reduced-motion:reduce){ .mizan-judge-paper{ transition:none } }
 /* على الآيباد الأفقي والحاسوب يبقى الشريط فوق الورقة وحدها: كان يمتدّ فوق اللوحة الجانبية
    فيحجب زمن الجلسة والخصم في أول ثوانيها. */
 @media (min-width:600px){ .mizan-judge-strip{ inset-inline-end:clamp(248px,34vw,344px) } }
@@ -2584,9 +2589,10 @@ label:has(> input[type="checkbox"]:not(.mizan-chip-input)){ min-height:44px; min
 @media (max-width:639.98px){.mizan-shell-main{--mizan-shell-pb:0px!important}}
 
 /* الترويسة على الجوال: العلامة وحدها، والاسم في سطره تحتها (Header.tsx). */
-@media (max-width:639px){.mizan-header-logo .mizan-wordmark{display:none}}
+/* الجوال: الشعار كاملًا (الرمز والاسم) — صار في الترويسة متّسع بعد نقل الأفعال إلى «المزيد». */
 
 /* الترويسة من 640px: اسم العلامة سطرٌ واحد لا يلتفّ على ثلاثة؛ ما يضيق هو الاسم والمسابقة المقتطعان بجواره (Header.tsx). */
 @media (min-width:640px){.mizan-header-logo{flex-shrink:0}.mizan-header-logo .mizan-wordmark-name{white-space:nowrap}}
+
 
 
