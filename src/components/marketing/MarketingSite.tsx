@@ -217,7 +217,7 @@ export const MarketingSite: React.FC = () => {
     <div className="mz-mk min-h-screen font-arabic overflow-x-clip" style={{ background: 'var(--canvas)', color: 'var(--ink)' }}>
 
       {/* ══ شريط علوي: العلامة وحدها. لا دخول — كل جهة تدخل من نطاقها ══ */}
-      <header className="sticky top-0 z-40 backdrop-blur" style={{ background: 'rgba(247,245,239,.95)', borderBottom: '1px solid var(--line)' }}>
+      <header className="sticky top-0 z-40 backdrop-blur" style={{ background: 'color-mix(in srgb, var(--canvas) 95%, transparent)', borderBottom: '1px solid var(--line)' }}>
         <div className="mizan-page !py-0">
           <div className="h-16 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
