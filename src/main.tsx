@@ -16,6 +16,7 @@ import './duo-pattern.css';
 import './dock-motion.css';
 import './visual-wave.css';
 import './marketing-hero.css';
+import './design/signature.css'; // «توقيع ميزان»: keep last
 import {ArabicInterfaceGuard} from './components/design-system/ArabicInterfaceGuard';
 import {AppErrorBoundary} from './components/design-system/AppErrorBoundary';
 import {installStaleShellRecovery,markShellHealthy} from './lib/stale-shell-recovery';
