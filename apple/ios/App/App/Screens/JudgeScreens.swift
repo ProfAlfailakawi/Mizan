@@ -32,7 +32,7 @@ struct JudgePanelScreen: View {
                             KitChip(text: MizanText.committeeStatus(c.status), tint: MizanTone.committee(c.status))
                         }
                         if !c.hall.isEmpty { Label(c.hall, systemImage: "mappin.and.ellipse").font(.subheadline).foregroundStyle(KitTheme.textSecondary) }
-                        HStack(spacing: KitTheme.Space.m) {
+                        MizanStatRow {
                             MizanStat(title: "في الطابور", value: "\(j.waiting)", symbol: "list.number")
                             MizanStat(title: "أنهوا اختبارهم", value: "\(c.completed)", symbol: "checkmark.circle", tint: KitTheme.success)
                             if c.averageMinutes > 0 { MizanStat(title: "متوسط الجلسة (د)", value: "\(c.averageMinutes)", symbol: "timer", tint: KitTheme.info) }
@@ -73,5 +73,6 @@ struct JudgePanelScreen: View {
             .mizanColumn()
         }
         .refreshable { native.pull() }
+        .kitBackdrop()
     }
 }

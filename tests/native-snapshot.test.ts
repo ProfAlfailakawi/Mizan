@@ -97,3 +97,12 @@ test('notifications are trimmed and the only native actions are the two read act
   assert.equal(n.rows[1].read, false);
   assert.deepEqual([...NATIVE_DATA_ACTIONS], ['markNotificationRead', 'markAllNotificationsRead']);
 });
+
+test('comp_admin: sealed list follows the official rank when every result has one, otherwise the access code (never an implied ranking)', () => {
+  const mk = (id: string, code: string, score: number, rank?: number) => ({ id, competitionId: 'c1', participantId: id, participantCode: code, finalScore: score, rank, status: 'sealed' });
+  const user = { id: 'a1', role: 'comp_admin', nameArabic: 'مدير' };
+  const withRank = buildNativeSnapshot(base({ user, results: [mk('r1', 'A-2', 90, 2), mk('r2', 'A-1', 95, 1)] }));
+  assert.deepEqual(withRank.admin?.published.map(p => p.code), ['A-1', 'A-2']);
+  const noRank = buildNativeSnapshot(base({ user, results: [mk('r1', 'B-2', 99), mk('r2', 'B-1', 80)] }));
+  assert.deepEqual(noRank.admin?.published.map(p => p.code), ['B-1', 'B-2'], 'no rank: ordered by code, not by score');
+});

@@ -60,12 +60,13 @@ struct ParticipantJourneyScreen: View {
             .mizanColumn()
         }
         .refreshable { native.pull() }
+        .kitBackdrop()
     }
 
     private func queueCard(_ q: MizanParticipant.Queue, _ c: MizanCommitteeRef?) -> some View {
         VStack(alignment: .leading, spacing: KitTheme.Space.m) {
             MizanHeader(title: "دورك في الطابور", detail: c.map { $0.code })
-            HStack(spacing: KitTheme.Space.m) {
+            MizanStatRow {
                 MizanStat(title: "قبلك", value: "\(q.ahead)", symbol: "person.2")
                 MizanStat(title: "الانتظار التقريبي", value: "\(q.waitMinutes) د", symbol: "clock")
             }
@@ -166,5 +167,6 @@ struct ParticipantRecordScreen: View {
             .mizanColumn()
         }
         .refreshable { native.pull() }
+        .kitBackdrop()
     }
 }

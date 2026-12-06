@@ -24,11 +24,11 @@ struct AdminOverviewScreen: View {
         ScrollView {
             VStack(spacing: KitTheme.Space.l) {
                 if let c = s.competition { CompetitionHeader(c: c).kitCard().kitReveal() }
-                HStack(spacing: KitTheme.Space.m) {
+                MizanStatRow {
                     MizanStat(title: "المشاركون", value: "\(a.total)", symbol: "person.3")
                     MizanStat(title: "المقبولون", value: "\(s.competition?.approved ?? 0)", symbol: "checkmark.seal", tint: KitTheme.success)
                 }
-                HStack(spacing: KitTheme.Space.m) {
+                MizanStatRow {
                     MizanStat(title: "حضروا", value: "\(s.competition?.attended ?? 0)", symbol: "figure.walk.arrival", tint: KitTheme.info)
                     MizanStat(title: "في الطابور", value: "\(a.counts["in_queue"] ?? 0)", symbol: "list.number", tint: KitTheme.warning)
                 }
@@ -71,6 +71,7 @@ struct AdminOverviewScreen: View {
             .mizanColumn()
         }
         .refreshable { native.pull() }
+        .kitBackdrop()
     }
 }
 
@@ -229,7 +230,7 @@ struct AdminResultsScreen: View {
         let shown = a.published.filter { q.isEmpty || MizanSearch.fold($0.name).contains(q) || MizanSearch.fold($0.code).contains(q) || MizanSearch.fold($0.category).contains(q) }
         return List {
             Section {
-                HStack(spacing: KitTheme.Space.m) {
+                MizanStatRow {
                     MizanStat(title: "منشورة", value: "\(a.results.published)", symbol: "checkmark.seal", tint: KitTheme.success)
                     MizanStat(title: "مختومة", value: "\(a.results.sealed)", symbol: "seal", tint: KitTheme.accent)
                     MizanStat(title: "قيد المراجعة", value: "\(a.results.pending)", symbol: "hourglass", tint: KitTheme.warning)

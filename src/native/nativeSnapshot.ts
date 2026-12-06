@@ -173,8 +173,11 @@ export function buildNativeSnapshot(i: SnapshotInput): NativeSnapshot {
         category: categoryName(comp, p.categoryId, ar), committee: str(committees.find(c => c.id === p.assignedCommitteeId)?.code),
       }));
       // درجات النتائج المختومة والمنشورة فقط.
-      snap.admin.published = results.filter(r => r.status === 'sealed' || r.status === 'published')
-        .sort((a, b) => num(a.rank) - num(b.rank)).slice(0, MAX_ROSTER)
+      // الترتيب الرسمي إن كان لكل نتيجة مركزها؛ وإلا فبالرمز، حتى لا يبدو ترتيبُ القائمة حكمًا لم تُصدره المسطرة المعلنة.
+      const final = results.filter(r => r.status === 'sealed' || r.status === 'published');
+      const ranked = final.length > 0 && final.every(r => num(r.rank) > 0);
+      final.sort((a, b) => ranked ? num(a.rank) - num(b.rank) : str(a.participantCode).localeCompare(str(b.participantCode)));
+      snap.admin.published = final.slice(0, MAX_ROSTER)
         .map(r => ({ code: str(r.participantCode), name: pick(ar, r.participantNameArabic, r.participantName), score: num(r.finalScore), category: pick(ar, r.categoryNameArabic, r.categoryName) }));
     }
   }

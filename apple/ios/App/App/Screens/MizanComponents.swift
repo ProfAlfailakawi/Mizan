@@ -101,7 +101,9 @@ struct MizanNav<Content: View>: View {
     var embedded: Bool
     @ViewBuilder var content: Content
     var body: some View {
-        if embedded { content } else { NavigationStack { content } }
+        // The bar takes the screen's own colour: not the system's white or black, which showed as a band above and below.
+        if embedded { content.toolbarBackground(KitTheme.background, for: .navigationBar) }
+        else { NavigationStack { content.toolbarBackground(KitTheme.background, for: .navigationBar) } }
     }
 }
 
@@ -149,6 +151,16 @@ struct MizanHeader: View {
             if let detail { Text(detail).font(.footnote).foregroundStyle(KitTheme.textSecondary) }
         }
         .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// Stat cards side by side; stacked one under the other at accessibility text sizes, where three columns cannot hold a word.
+struct MizanStatRow<Content: View>: View {
+    @Environment(\.dynamicTypeSize) private var type
+    @ViewBuilder var content: Content
+    var body: some View {
+        let layout = type.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: KitTheme.Space.m)) : AnyLayout(HStackLayout(spacing: KitTheme.Space.m))
+        layout { content }
     }
 }
 
@@ -229,12 +241,15 @@ struct MizanBanner: View {
 
 /// A line of a list: title, quiet second line, a chip or two on the trailing side.
 struct MizanRowView<Trailing: View>: View {
+    @Environment(\.dynamicTypeSize) private var type
     let title: String
     var subtitle: String?
     var symbol: String?
     var tint: Color = KitTheme.accent
     @ViewBuilder var trailing: Trailing
     var body: some View {
+        // At accessibility sizes the chip goes under the text instead of squeezing the title to one broken word.
+        let big = type.isAccessibilitySize
         HStack(alignment: .center, spacing: 12) {
             if let symbol {
                 Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(tint)
@@ -242,11 +257,16 @@ struct MizanRowView<Trailing: View>: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.body.weight(.medium)).foregroundStyle(KitTheme.textPrimary).lineLimit(2)
-                if let subtitle, !subtitle.isEmpty { Text(subtitle).font(.footnote).foregroundStyle(KitTheme.textSecondary).lineLimit(2) }
+                Text(title).font(.body.weight(.medium)).foregroundStyle(KitTheme.textPrimary).lineLimit(big ? nil : 2)
+                if let subtitle, !subtitle.isEmpty { Text(subtitle).font(.footnote).foregroundStyle(KitTheme.textSecondary).lineLimit(big ? nil : 2) }
+                if big { trailing }
             }
-            Spacer(minLength: 6)
-            trailing
+            if !big {
+                Spacer(minLength: 6)
+                trailing
+            } else {
+                Spacer(minLength: 0)
+            }
         }
         .padding(.vertical, 4)
         .contentShape(Rectangle())

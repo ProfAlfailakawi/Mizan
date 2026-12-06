@@ -43,7 +43,7 @@ struct CompetitionDetail: View {
         ScrollView {
             VStack(spacing: KitTheme.Space.l) {
                 CompetitionHeader(c: c).kitCard()
-                HStack(spacing: KitTheme.Space.m) {
+                MizanStatRow {
                     MizanStat(title: "المسجّلون", value: "\(c.registered)", symbol: "person.3")
                     MizanStat(title: "المقبولون", value: "\(c.approved)", symbol: "checkmark.seal", tint: KitTheme.success)
                     MizanStat(title: "حضروا", value: "\(c.attended)", symbol: "figure.walk.arrival", tint: KitTheme.info)
@@ -54,6 +54,7 @@ struct CompetitionDetail: View {
             }
             .padding(KitTheme.Space.l).mizanColumn()
         }
+        .kitBackdrop()
         .navigationTitle(c.name).navigationBarTitleDisplayMode(.inline)
     }
 }
