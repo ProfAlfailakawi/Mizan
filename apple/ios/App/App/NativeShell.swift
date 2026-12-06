@@ -3,6 +3,7 @@ import UIKit
 import WebKit
 import CoreSpotlight
 import UniformTypeIdentifiers
+import Combine
 
 // MARK: - Native shell (SwiftUI) around ميزان's web screens (generated from shellkit)
 //
@@ -62,14 +63,18 @@ final class ShellModel: ObservableObject {
 
     /// Every destination of the teacher's dock, in the web's order, «الرئيسية» first.
     @Published private(set) var destinations: [ShellNavItem] = []
+    /// The destinations the page itself announced (the shell's own read-only screens are added to `destinations`).
+    private var webDestinations: [ShellNavItem] = []
     @Published private(set) var active: String?
+    /// What is selected now: a page destination, or one of the shell's own screens (`n.*`).
+    @Published private(set) var current: String?
     /// The web dock offers quick search (admin teachers).
     @Published private(set) var canSearch = false
     @Published var pageReady = false
     @Published var request: ShellRequest?
 
     /// Signed in as a teacher = the web app renders its dock. Before that the page is shown bare.
-    var signedIn: Bool { !destinations.isEmpty }
+    var signedIn: Bool { !webDestinations.isEmpty }
 
     /// The iPhone tab bar: the destinations the web app marks as tabs (at most four); the rest live under «المزيد».
     var tabs: [ShellNavItem] { Array(destinations.filter(\.tab).prefix(4)) }
@@ -100,6 +105,10 @@ final class ShellModel: ObservableObject {
 
     func receive(_ body: Any) {
         guard let dict = body as? [String: Any] else { return }
+        if (dict["kind"] as? String) == "data" {
+            MizanNative.shared.pull()
+            return
+        }
         if (dict["kind"] as? String) == "ready" {
             if !pageReady { pageReady = true }
             #if DEBUG
@@ -117,12 +126,14 @@ final class ShellModel: ObservableObject {
         applyTheme(dict["themePref"] as? String)
         let search = (dict["search"] as? Bool) ?? false
         if search != canSearch { canSearch = search }
-        if list.map(\.id) != destinations.map(\.id) || search != canSearch {
-            DispatchQueue.main.async { UIMenuSystem.main.setNeedsRebuild() }
+        if list != webDestinations {
+            webDestinations = list
+            if list.isEmpty { MizanNative.shared.signedOut() }
+            remerge()
         }
-        if list != destinations { destinations = list; publishSystemEntries(list) }
         let a = dict["active"] as? String
-        if a != active { active = a }
+        if a != active { active = a; if a != nil { current = a } }
+        if list.isEmpty, current != nil { current = nil }
         if !wasSignedIn && signedIn {
             pageReady = true
             let queue = pending
@@ -130,6 +141,36 @@ final class ShellModel: ObservableObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { queue.forEach { $0() } }
         }
     }
+
+    /// The page's destinations plus the shell's own read-only screens for the signed-in role.
+    func remerge() {
+        var merged = webDestinations
+        if !webDestinations.isEmpty {
+            var tabsLeft = 4 - webDestinations.filter(\.tab).count
+            for screen in MizanScreen.extras(for: MizanNative.shared.role) where !merged.contains(where: { $0.id == screen.destination }) {
+                // «لجنتي» and «التنبيهات» take a free tab on the iPhone; the rest live under «المزيد».
+                let wantsTab = (screen == .judgePanel || screen == .alerts) && tabsLeft > 0
+                if wantsTab { tabsLeft -= 1 }
+                merged.append(ShellNavItem(id: screen.destination, label: screen.title,
+                                           badge: screen == .alerts ? MizanNative.shared.unread : 0,
+                                           symbol: screen.symbol, tab: wantsTab, group: screen == .judgePanel ? "التحكيم" : "الأدوات"))
+            }
+        }
+        guard merged != destinations else { return }
+        let idsChanged = merged.map(\.id) != destinations.map(\.id)
+        destinations = merged
+        if idsChanged { DispatchQueue.main.async { UIMenuSystem.main.setNeedsRebuild() } }
+        publishSystemEntries(merged)
+    }
+
+    private var nativeWatch = Set<AnyCancellable>()
+    private func watchNative() {
+        MizanNative.shared.$role.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] _ in self?.remerge() }.store(in: &nativeWatch)
+        MizanNative.shared.resource.objectWillChange.receive(on: DispatchQueue.main).sink { [weak self] _ in
+            DispatchQueue.main.async { self?.remerge() }
+        }.store(in: &nativeWatch)
+    }
+    init() { watchNative() }
 
     // MARK: System entry points — Home Screen quick actions and Spotlight
     //
@@ -189,12 +230,16 @@ final class ShellModel: ObservableObject {
     func openDestination(_ id: String) {
         if id == ShellScript.accountID { run("window.__nativeShell && window.__nativeShell.account()") }
         else if id == ShellScript.searchID { openSearch() }
-        else { run("window.__nativeShell && window.__nativeShell.dock(\(Self.quote(id)))") }
+        else if id.hasPrefix("n.") { select(id) }
+        else { select(id); run("window.__nativeShell && window.__nativeShell.dock(\(Self.quote(id)))") }
     }
     func openSearch() { run("window.__nativeShell && window.__nativeShell.search()") }
 
     /// A destination asked for from outside the page (menu bar, ⌘ shortcut). Selected as a tap would be.
     func open(_ id: String) { whenSignedIn { self.request = ShellRequest(id: id) } }
+
+    /// The selection moved by the person (a tap) before the page answers: native screens never wait for the page.
+    func select(_ id: String) { if current != id { current = id } }
 
     func whenSignedIn(_ action: @escaping () -> Void) {
         if signedIn { action() } else { pending.append(action) }
@@ -302,6 +347,13 @@ enum ShellScript {
           if (++tries < 300) setTimeout(look, 100); else post({ kind: 'ready' });
         })();
       }
+      // The page's read-only snapshot for the native screens (src/native/nativeData.ts): only a ping is
+      // posted; the shell reads window.__nativeData itself, so a large reading never rides the message.
+      var dataTimer = 0;
+      function dataPing() {
+        if (dataTimer) return;
+        dataTimer = setTimeout(function () { dataTimer = 0; post({ kind: 'data' }); }, 150);
+      }
       function act(name, arg) { var a = window.__nativeNavActions; if (a && typeof a[name] === 'function') { a[name](arg); schedule(); } }
       window.__nativeShell = {
         place: place,
@@ -314,6 +366,8 @@ enum ShellScript {
         ensureStyle();
         place('__PLACEMENT__');
         window.addEventListener('native-nav', schedule);
+        window.addEventListener('native-data', dataPing);
+        if (window.__nativeData) dataPing();
         window.addEventListener('storage', schedule);
         schedule();
         watchReady();
@@ -546,8 +600,7 @@ struct TabsShell: View {
     var body: some View {
         TabView(selection: Binding(get: { selection }, set: choose)) {
             ForEach(model.tabs) { item in
-                WebSlot(placement: .tabs, stopsAtBottomBar: true)
-                    .ignoresSafeArea(edges: [.top, .bottom])
+                MizanContent(model: model, id: item.id, placement: .tabs, stopsAtBottomBar: true)
                     .tabItem { Label(item.label, systemImage: ShellSymbols.symbol(for: item.id)) }
                     .tag(item.id)
                     .badge(item.badge)
@@ -620,8 +673,7 @@ struct MoreView: View {
             }
             .navigationTitle("المزيد")
             .navigationDestination(for: String.self) { id in
-                WebSlot(placement: .stack, stopsAtBottomBar: true)
-                    .ignoresSafeArea(edges: [.top, .bottom])
+                MizanContent(model: model, id: id, placement: .stack, stopsAtBottomBar: true, embedded: true)
                     .navigationTitle(model.label(for: id))
                     .navigationBarTitleDisplayMode(.inline)
                     .onAppear {
@@ -700,7 +752,7 @@ struct SplitShell: View {
 
     var body: some View {
         NavigationSplitView(columnVisibility: $visibility) {
-            List(selection: Binding(get: { model.active }, set: choose)) {
+            List(selection: Binding(get: { model.current ?? model.active }, set: choose)) {
                 ForEach(model.grouped(model.destinations), id: \.title) { g in
                     Section(g.title) {
                         ForEach(g.items) { item in ShellRow(item: item).tag(Optional(item.id)) }
@@ -724,8 +776,7 @@ struct SplitShell: View {
         } detail: {
             // Top and bottom only: the sidebar reports itself as a side safe area, so the page
             // stops at it rather than run underneath.
-            WebSlot(placement: .split)
-                .ignoresSafeArea(edges: .vertical)
+            MizanContent(model: model, id: model.current ?? model.active ?? "", placement: .split, ignoredEdges: .vertical)
                 .toolbar(.hidden, for: .navigationBar)
                 .overlay(alignment: .bottom) {
                     if visibility == .detailOnly {
@@ -763,7 +814,7 @@ struct SplitShell: View {
 
     private func choose(_ id: String?) {
         guard let id else { return }
-        if id != ShellScript.accountID && id == model.active { return }
+        if id != ShellScript.accountID && id == (model.current ?? model.active) { return }
         selectionHaptic()
         model.openDestination(id)
         if overlaysPage { withAnimation(.easeInOut(duration: 0.25)) { visibility = .detailOnly } }

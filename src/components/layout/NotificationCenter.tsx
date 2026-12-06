@@ -4,6 +4,8 @@ import { DnaStepper } from '../dna/DnaKit';
 import {Bell,BellRing,Check,CheckCircle2,ChevronDown,ChevronLeft,Clock3,Layers3,Mail,Search,ShieldCheck,Sparkles,UserRound,UsersRound} from 'lucide-react';
 import {auth} from '../../lib/firebase';
 import {useAppStore,IS_DEMO_SESSION} from '../../lib/store';
+import {setNativeDataPart,registerNativeDataActions,toNativeNotifications} from '../../native/nativeData';
+import {isAppleNativeShell} from '../../lib/appleNativeShell';
 import {serverErrorLabel,bilingualName} from '../../lib/ui-language';
 import {Modal} from '../design-system/Modal';
 import {Button} from '../design-system/Button';
@@ -53,6 +55,9 @@ export const NotificationCenter:React.FC=()=>{
  const scopedRows=useMemo(()=>contextKey?rows.filter(n=>(n.contextKey||'platform')===contextKey):rows,[rows,contextKey]);
  const filtered=useMemo(()=>scopedRows.filter(n=>{if(tab==='unread'&&n.readAt)return false;if(tab!=='all'&&tab!=='unread'&&n.category!==tab)return false;const q=query.trim().toLowerCase();return !q||searchMatches(`${n.title} ${n.body} ${n.senderName||''}`,q)}),[scopedRows,tab,query]);
  const scopedUnread=scopedRows.filter(n=>!n.readAt).length;
+ /* الشاشات الأصلية (تطبيق Apple) تقرأ الصندوق نفسه الذي تعرضه هذه الصفحة، وتعلّم «مقروء» بالدالتين نفسيهما: لا مسار ثانٍ. */
+ useEffect(()=>{if(!isAppleNativeShell())return;setNativeDataPart('notifications',toNativeNotifications(rows,unread))},[rows,unread]);
+
  const allowedTargets=useMemo<TargetType[]>(()=>{if(['super_admin','support_agent'].includes(currentUser.role))return ['all','operator','organization','competition','role','user','users'];if(['operator_owner','operator_admin'].includes(currentUser.role))return ['operator','organization','role','user','users'];if(currentUser.role==='org_admin')return ['organization','competition','role','user','users'];return ['competition','role','user','users']},[currentUser.role]);
  useEffect(()=>{if(!allowedTargets.includes(targetType))setTargetType(allowedTargets[0])},[allowedTargets,targetType]);
  const targetLabel=(type:TargetType)=>({all:ar?'كل مستخدمي ميزان':'Everyone',operator:ar?'المشغّل كاملًا':'Operator',organization:ar?'جهة':'Organization',competition:ar?'مسابقة':'Competition',role:ar?'دور محدد':'Role',user:ar?'مستخدم واحد':'One user',users:ar?'مجموعة مستخدمين':'User group'} as Record<TargetType,string>)[type];
@@ -65,6 +70,12 @@ export const NotificationCenter:React.FC=()=>{
  const openNotification=async(n:NotificationRow)=>{try{if(!n.readAt){await api(`/api/notifications/${encodeURIComponent(n.id)}/read`,{method:'POST',body:'{}'});markReadLocal(n)}if(n.actionHref){setOpen(false);const href=n.actionHref;if(href.startsWith('#'))window.location.hash=href.slice(1);else if(href.startsWith('/'))window.location.assign(href);return}if(n.createdBy&&n.createdBy!=='MIZAN_SYSTEM'&&n.createdBy!==currentUser.id){beginReply(n)}}catch(e){setError(serverErrorLabel(e instanceof Error?e.message:'NOTIFICATION_UPDATE_FAILED',ar))}};
  const archive=async(n:NotificationRow)=>{try{await api(`/api/notifications/${encodeURIComponent(n.id)}/archive`,{method:'POST',body:'{}'});setAllRows(x=>x.filter(r=>r.id!==n.id));if(!n.readAt)setUnread(x=>Math.max(0,x-1))}catch(e){setError(serverErrorLabel(e instanceof Error?e.message:'NOTIFICATION_UPDATE_FAILED',ar))}};
  const readAll=async()=>{try{await api('/api/notifications/read-all',{method:'POST',body:JSON.stringify({contextKey:contextKey||undefined})});const at=new Date().toISOString();setAllRows(x=>x.map(r=>(!contextKey||(r.contextKey||'platform')===contextKey)?{...r,readAt:r.readAt||at}:r));setUnread(x=>Math.max(0,x-scopedUnread))}catch(e){setError(serverErrorLabel(e instanceof Error?e.message:'NOTIFICATION_UPDATE_FAILED',ar))}};
+ const nativeRef=useRef({rows:allRows,api,markReadLocal});nativeRef.current={rows:allRows,api,markReadLocal};
+ /* إجراءان فقط للشاشة الأصلية وكلاهما قراءةٌ لا تمسّ درجةً ولا نتيجة: تعليم تنبيه مقروءًا، وتعليم الكل مقروءًا. */
+ useEffect(()=>{if(!isAppleNativeShell())return;return registerNativeDataActions({
+  markNotificationRead:async(id:string)=>{const n=nativeRef.current.rows.find(x=>x.id===id);if(!n||n.readAt)return;await nativeRef.current.api(`/api/notifications/${encodeURIComponent(n.id)}/read`,{method:'POST',body:'{}'});nativeRef.current.markReadLocal(n)},
+  markAllNotificationsRead:async()=>{await nativeRef.current.api('/api/notifications/read-all',{method:'POST',body:'{}'});const at=new Date().toISOString();setAllRows(x=>x.map(r=>({...r,readAt:r.readAt||at})));setUnread(0)},
+ })},[]);
  const buildTarget=()=>{const value=targetValue.trim();if(replyingTo?.createdBy)return {type:'user',userId:replyingTo.createdBy};if(targetType==='all')return {type:'all'};if(targetType==='operator')return {type:'operator',operatorId:['operator_owner','operator_admin'].includes(currentUser.role)?currentUser.operatorId:value};if(targetType==='organization')return {type:'organization',organizationId:currentUser.role==='org_admin'?currentUser.organizationId:value};if(targetType==='competition')return {type:'competition',competitionId:currentUser.role==='comp_admin'?(currentUser.competitionId||competition.id):value||competition.id,organizationId:['org_admin','comp_admin'].includes(currentUser.role)?currentUser.organizationId:undefined};if(targetType==='role'){const t:any={type:'role',role:targetRole};if(['operator_owner','operator_admin'].includes(currentUser.role))t.operatorId=currentUser.operatorId;else if(['org_admin','comp_admin'].includes(currentUser.role))t.organizationId=currentUser.organizationId;if(currentUser.role==='comp_admin')t.competitionId=currentUser.competitionId||competition.id;return t}if(targetType==='user')return {type:'user',userId:selectedUserIds[0]};return {type:'users',userIds:selectedUserIds}};
  const send=async()=>{if(!title.trim()||!body.trim())return;setSending(true);setError('');try{await api('/api/notifications',{method:'POST',body:JSON.stringify({title:title.trim(),body:body.trim(),category,priority,target:buildTarget(),senderName:currentUser.nameArabic||currentUser.name,actionLabel:ar?'فتح':'Open',replyToNotificationId:replyingTo?.id})});resetCompose();setComposeOpen(false);await load(true)}catch(e){setError(serverErrorLabel(e instanceof Error?e.message:'NOTIFICATION_SEND_FAILED',ar))}finally{setSending(false)}};
  if(!production)return null;
