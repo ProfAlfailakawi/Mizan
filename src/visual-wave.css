@@ -150,6 +150,11 @@ html[data-mizan-motion="reduced"] .mz-vw-moment .mz-cer-item{ animation-delay:0m
   --shadow-4:0 30px 80px rgba(0,0,0,.50);
 }
 html[data-mizan-theme="mihrab"] body{ background:var(--canvas); color:var(--ink) }
+/* لون الجهة نصا (مثل عنوان دليل المسابقات): يُفتَّح في المحراب كي لا يكون أخضر داكنا على أخضر داكن. */
+html[data-mizan-theme="mihrab"] .mz-accent-text{ color:color-mix(in srgb, var(--mz-accent, #1f6f4a) 45%, #f3efe4) !important }
+/* شريط البيئة التجريبية في المحراب: نص ذهبي فاتح وقائمة الدور داكنة، لا جزيرة بيضاء. */
+html[data-mizan-theme="mihrab"] .mizan-demo-bar :is([class*="text-[#8a6a1c]"], [class*="text-[#6b5314]"]){ color:#e3c77e !important }
+html[data-mizan-theme="mihrab"] .mizan-demo-bar select{ background-color:var(--surface-soft) !important; border-color:rgba(227,199,126,.35) !important }
 html[data-mizan-theme="mihrab"] .mz-el-header{ background:color-mix(in srgb, var(--venue-2) 92%, transparent) !important; border-color:var(--line) !important }
 
 /* الأسطح المشتركة */
