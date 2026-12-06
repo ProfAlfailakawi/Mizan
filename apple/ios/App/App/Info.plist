@@ -2,6 +2,17 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.dralfailakawi.mizan</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>mizan</string>
+			</array>
+		</dict>
+	</array>
 	<key>CAPACITOR_DEBUG</key>
 	<string>$(CAPACITOR_DEBUG)</string>
 	<key>CFBundleAllowMixedLocalizations</key>
@@ -94,5 +105,7 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>MizanSharedKeychainGroup</key>
+	<string>$(AppIdentifierPrefix)com.dralfailakawi.mizan.shared</string>
 </dict>
 </plist>

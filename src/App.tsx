@@ -22,6 +22,7 @@ import { SplashExperience, splashWasSeen } from './components/public/SplashExper
 import { hostSurface } from './lib/host-surface';
 import { installNativePushNavigation } from './lib/nativePush';
 import { RoleBaseline } from './native/RoleBaseline';
+import { NativeDataPublisher } from './native/NativeDataPublisher';
 import { NativeImmersive } from './native/NativeNavPublisher';
 import { parsePanelKeys, type DisplayBoard } from './lib/display-board';
 
@@ -493,6 +494,8 @@ export default function App() {
     */}
   {/* وجهة الدور في القشرة الأصلية؛ شاشات الأقسام تستبدلها بأقسامها. مشغّل البثّ والدور المجهول بلا قشرة. */}
   {!isBroadcast&&<RoleBaseline role={currentUser.role} ar={language==='ar'}/>}
+  {/* لقطة القراءة للشاشات الأصلية (تطبيق Apple فقط): بلا واجهة، وتُفرَّغ بالخروج. */}
+  {!isBroadcast&&<NativeDataPublisher ar={language==='ar'}/>}
   <main className="mizan-shell-main" data-mz-role={currentUser.role} style={{'--mizan-shell-pb':IS_DEMO_SESSION?DEMO_BAR_SHELL_PADDING:'0px',paddingBottom:'var(--mizan-shell-pb)'} as React.CSSProperties}><Page>{roleView()}</Page></main>
   <VenueSurfaces kiosk={kiosk} waitingBoard={waitingBoard} committeeBoard={committeeBoard} hallMap={hallMap} ceremony={ceremony} close={{kiosk:()=>setKiosk(false),waitingBoard:()=>setWaitingBoard(false),committeeBoard:()=>setCommitteeBoard(false),hallMap:()=>setHallMap(false),ceremony:()=>setCeremony(false)}}/>
   {/* خارج الترويسة عمدًا: شاشة البثّ لا ترويسة لها، ودون ذلك لا مخرج منها. */}
