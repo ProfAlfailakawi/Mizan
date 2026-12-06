@@ -36,14 +36,14 @@ struct MizanNowWidget: Widget {
 }
 
 private extension View {
-    @ViewBuilder var modernBackground: some View {
-        if #available(iOS 17.0, *) { self.containerBackground(for: .widget) { MizanPalette.field } }
-        else { self.padding(14).background(MizanPalette.field) }
-    }
+    /// iOS 17+: containerBackground لكل الأحجام (شفاف لشاشة القفل). iOS 16: خلفية مع حشوة للأحجام الرئيسية فقط.
     @ViewBuilder func fieldBackground(_ family: WidgetFamily) -> some View {
-        switch family {
-        case .accessoryRectangular, .accessoryInline, .accessoryCircular: self
-        default: modernBackground
+        let isAccessory = family == .accessoryRectangular || family == .accessoryInline || family == .accessoryCircular
+        if #available(iOS 17.0, *) {
+            if isAccessory { self.containerBackground(for: .widget) { Color.clear } }
+            else { self.containerBackground(for: .widget) { MizanPalette.field } }
+        } else {
+            if isAccessory { self } else { self.padding(14).background(MizanPalette.field) }
         }
     }
 }
