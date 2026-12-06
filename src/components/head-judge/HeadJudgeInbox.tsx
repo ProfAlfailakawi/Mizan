@@ -20,6 +20,7 @@ import { ReliabilityPanel } from './ReliabilityPanel';
 import { ScaleTendencyChart } from './ScaleTendencyChart';
 import { dualSealActive } from '../admin/ResultsDialogs';
 import { secondsLabel } from '../../lib/display-ids';
+import { NativeNav } from '../../native/NativeNavPublisher';
 type Tab='reviews'|'appeals'|'panel'|'seal'|'conflicts';
 // Severity was printed raw — "medium", "low" — inside an Arabic triage list, and
 // only two of the three levels were ever distinguished by tone.
@@ -82,7 +83,8 @@ export const HeadJudgeInbox: React.FC = () => {
   {store.continuityIncidents.some(x=>x.status!=='RESOLVED')&&<ContinuityRecovery data-duo="aside"/>}
   {/* الأقسام كانت مكدّسة كلها ظاهرة: أربعة أقسام وخمسة رسوم قبل أن يصل رئيس التحكيم إلى عمله.
       صارت خلف تبويب واحد أعلى الشاشة، ويبقى بلاغ الاستمرارية وحده فوق التبويب لأنه حادث جارٍ. */}
-  <div data-duo="aside" className="mizan-tabs mz-bp-tabgrid" role="tablist"><TabButton active={tab==='reviews'} onClick={()=>setTab('reviews')} icon={Gavel} label={ar?'مراجعات التحكيم':'Judging reviews'} count={pending.length}/><TabButton active={tab==='appeals'} onClick={()=>setTab('appeals')} icon={FileCheck2} label={ar?'الاعتراضات':'Appeals'} count={pendingAppeals.length}/><TabButton active={tab==='panel'} onClick={()=>setTab('panel')} icon={Activity} label={ar?'حالة اللجنة':'Panel health'} count={0}/><TabButton active={tab==='seal'} onClick={()=>setTab('seal')} icon={LockKeyhole} label={ar?'الختم والطوارئ':'Seal & emergency'} count={0}/><TabButton active={tab==='conflicts'} onClick={()=>setTab('conflicts')} icon={Scale} label={ar?'تضارب المصالح':'Conflicts'} count={store.conflictCases.filter(c=>c.competitionId===competition.id&&c.status==='open').length}/></div>
+  <NativeNav items={[{id:'reviews',symbol:'checklist',label:ar?'المراجعات':'Reviews',badge:pending.length,tab:true},{id:'appeals',symbol:'doc.text.magnifyingglass',label:ar?'الاعتراضات':'Appeals',badge:pendingAppeals.length,tab:true},{id:'seal',symbol:'lock.shield',label:ar?'الختم والطوارئ':'Seal & emergency',tab:true},{id:'panel',symbol:'waveform.path.ecg',label:ar?'حالة اللجنة':'Panel health',group:ar?'المزيد':'More'},{id:'conflicts',symbol:'scale.3d',label:ar?'تضارب المصالح':'Conflicts',group:ar?'المزيد':'More',badge:store.conflictCases.filter(c=>c.competitionId===competition.id&&c.status==='open').length}]} active={tab} onOpen={id=>setTab(id as Tab)}/>
+  <div data-duo="aside" className="mizan-tabs mz-bp-tabgrid mz-native-dup" role="tablist"><TabButton active={tab==='reviews'} onClick={()=>setTab('reviews')} icon={Gavel} label={ar?'مراجعات التحكيم':'Judging reviews'} count={pending.length}/><TabButton active={tab==='appeals'} onClick={()=>setTab('appeals')} icon={FileCheck2} label={ar?'الاعتراضات':'Appeals'} count={pendingAppeals.length}/><TabButton active={tab==='panel'} onClick={()=>setTab('panel')} icon={Activity} label={ar?'حالة اللجنة':'Panel health'} count={0}/><TabButton active={tab==='seal'} onClick={()=>setTab('seal')} icon={LockKeyhole} label={ar?'الختم والطوارئ':'Seal & emergency'} count={0}/><TabButton active={tab==='conflicts'} onClick={()=>setTab('conflicts')} icon={Scale} label={ar?'تضارب المصالح':'Conflicts'} count={store.conflictCases.filter(c=>c.competitionId===competition.id&&c.status==='open').length}/></div>
   {tab==='conflicts'&&<div className="mizan-surface p-5"><ConflictOfInterestPanel mode="review"/></div>}
   {tab==='panel'&&<>
   <ReliabilityPanel data={reliability} ar={ar}/>

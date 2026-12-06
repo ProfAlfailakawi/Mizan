@@ -603,7 +603,7 @@ export const JudgeOS: React.FC = () => {
  {!!committeeQueue.length&&<div data-duo="aside" className="mizan-surface mt-8 p-5 text-start">
   <h2 className="text-lg font-black">{ar?'من ينتظر دوره':'Who is waiting'}</h2>
   <ul className="mt-4 divide-y divide-[#eceae3] rounded-2xl border border-[#e5e3dc] bg-white">
-   {committeeQueue.slice(0,24).map((p,i)=>{const turn=i===0;return <li key={p.id} className={`flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3 ${turn?'bg-[#F7FAF8]':'opacity-60'}`}>
+   {committeeQueue.slice(0,24).map((p,i)=>{const turn=i===0;return <li key={p.id} className={`flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-3 ${turn?'bg-[#F7FAF8]':''}`}>
     <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-sm font-black tabular-nums ${turn?'bg-[var(--emerald)] text-white':'bg-[#f1efe9] text-[color:var(--muted)]'}`}>{i+1}</span>
     {maskParticipantForJudge(p,blindness,ar).displayName!==p.code&&<span className="font-mono text-xs font-black text-[color:var(--muted)]" dir="ltr">{p.code}</span>}
     <span className="min-w-[5.5rem] flex-1 truncate text-base font-black" dir="auto">{maskParticipantForJudge(p,blindness,ar).displayName}</span>

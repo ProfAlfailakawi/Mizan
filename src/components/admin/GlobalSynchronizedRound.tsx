@@ -57,7 +57,7 @@ export const GlobalSynchronizedRound: React.FC = () => {
           <div className="mt-2 text-[13px] text-[var(--muted)] leading-6">{ar?'لا تُعرض كبسولة أو معرّف افتراضي. يظهر معرّف السؤال فقط داخل جلسة فعلية وبعد شروط الكشف.':'No placeholder capsule or identifier is shown. Question evidence appears only for a real session after reveal conditions are met.'}</div>
         </div>
         <div className="rounded-2xl border border-[var(--line)] bg-[var(--amber-soft)] p-5">
-          <div className="flex items-center gap-2 text-[13px] font-bold text-[var(--amber)]"><Waypoints className="w-4 h-4"/>{ar?'آخر جذر نتائج موثّق':'LATEST VERIFIED RESULT ROOT'}</div>
+          <div className="flex items-center gap-2 text-[13px] font-bold text-[#7d5e34]"><Waypoints className="w-4 h-4"/>{ar?'آخر جذر نتائج موثّق':'LATEST VERIFIED RESULT ROOT'}</div>
           <div className={`mt-3 text-xs sm:text-sm break-all text-[var(--ink)] min-h-[2.5em] ${latestRoot?"font-mono":""}`}>{latestRoot?.merkleRoot || (ar?'لم يُنشأ جذر نتائج بعد':'No result root has been created yet')}</div>
           <div className="mt-2 text-[13px] text-[var(--muted)]">{latestRoot ? displayDateTime(latestRoot.createdAt,ar) : (ar?'يظهر بعد وجود نتائج فعلية قابلة للختم.':'It appears only after actual results can be sealed.')}</div>
         </div>

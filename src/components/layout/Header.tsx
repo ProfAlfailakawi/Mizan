@@ -1,4 +1,4 @@
-import React,{useState} from 'react';
+import React,{useEffect,useState} from 'react';
 import { bilingualName } from '../../lib/ui-language';
 import { Wifi, WifiOff, Search, CircleHelp, Menu, LogOut, Headphones, LifeBuoy } from 'lucide-react';
 import { useAppStore, IS_DEMO_SESSION, exitDemoSession } from '../../lib/store';
@@ -11,12 +11,17 @@ import { Modal } from '../design-system/Modal';
 import { MizanLogo, useBrandInfo } from '../design-system/MizanLogo';
 import { NotificationCenter } from './NotificationCenter';
 import { Button } from '../design-system/Button';
-import { AccountButton } from '../auth/AccountDeletion';
+import { AccountButton, AccountPanel } from '../auth/AccountDeletion';
+import { NativeAccountSheet } from './NativeAccountSheet';
+import { registerNativeBase } from '../../native/nativeNav';
 import { AccessibilityButton, MihrabToggle } from './AccessibilityButton';
 
 export const Header: React.FC = () => {
  const {language,competition,isOffline,emergencyFrozen,currentUser}=useAppStore(); const [searchOpen,setSearchOpen]=useState(false); const [helpOpen,setHelpOpen]=useState(false);
  const brandInfo = useBrandInfo();
+ const [settingsOpen,setSettingsOpen]=useState(false); const [accountOpen,setAccountOpen]=useState(false);
+ // القشرة الأصلية (تطبيق Apple): «الحساب والإعدادات» و«بحث سريع» من «المزيد» والشريط الجانبي تفتح هنا ما تفتحه أزرار الترويسة.
+ useEffect(()=>registerNativeBase({account:()=>setSettingsOpen(true),search:()=>setSearchOpen(true)}),[]);
  const superAdmin=currentUser.role==='super_admin';
  // في البيئة التجريبية لا توجد جلسة هوية تُنهى؛ الخروج يمحو الصندوق التجريبي وحده.
  const logout=()=>{ if(IS_DEMO_SESSION){exitDemoSession();return;} signOutAndReload() };
@@ -76,6 +81,7 @@ export const Header: React.FC = () => {
    <span className={`w-2 h-2 rounded-full shrink-0 ${competition.status==='live'?'bg-[var(--emerald-2)]':'bg-[var(--amber)]'}`}/>
    <span className="text-sm font-black text-[#2b332e] truncate" title={bilingualName(competition,language==='ar')}>{bilingualName(competition,language==='ar')}</span>
   </div>
+  {settingsOpen&&<NativeAccountSheet onClose={()=>setSettingsOpen(false)} onAccount={()=>{setSettingsOpen(false);setAccountOpen(true)}} onSignOut={()=>{setSettingsOpen(false);logout()}}/>}{accountOpen&&<AccountPanel onClose={()=>setAccountOpen(false)}/>}
   <CommandPalette open={searchOpen} onOpenChange={setSearchOpen}/><ClarityGuide open={helpOpen} onClose={()=>setHelpOpen(false)} role={currentUser.role} ar={language==='ar'}/>
   {emergencyFrozen&&<div className="bg-[var(--danger)] text-white text-center text-xs font-bold py-2 px-4">{language==='ar'?'تم إيقاف الاستدعاء الجديد. الجلسات النشطة محفوظة ويمكن استئناف التشغيل بأمان.':'New dispatch paused. Active sessions are preserved and operations can resume safely.'}</div>}
  </header>

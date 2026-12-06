@@ -23,29 +23,78 @@ export type NativeNavState = {
   search?: boolean;
 };
 export type NativeNavActions = { open: (id: string) => void; account?: () => void; search?: () => void };
+/** ما يقدّمه الغلاف لكل دور: الحساب والبحث من ترويسة التطبيق نفسها لا من كل شاشة. */
+export type NativeNavBase = { account?: () => void; search?: () => void };
 
 export type ThemePref = "light" | "dark" | "auto";
 
-/** «المظهر» الذي اختاره المستخدم يبقى معلَنا للغلاف أيا كانت الصفحة التي تنشر وجهاتها. */
-export function publishThemePref(pref: ThemePref) {
+type Pub = { state: NativeNavState; actions?: NativeNavActions };
+const noop = () => {};
+// الشاشة الحالية تنشر أقسامها (page)، والدور نفسه ينشر وجهة افتراضية (baseline) تبقى
+// حين لا تنشر الشاشة شيئًا. «الغامر» (immersive) يُخلي الغلاف كله لسطوح العرض.
+let page: Pub | null = null;
+let baseline: Pub | null = null;
+let base: NativeNavBase = {};
+const immersive = new Set<string>();
+
+function flush() {
   if (typeof window === "undefined") return;
   const w = window as any;
-  w.__themePref = pref;
-  w.__nativeNav = { ...(w.__nativeNav ?? { items: [] }), themePref: pref };
+  const src = immersive.size > 0 ? null : page ?? baseline;
+  const state: NativeNavState = src?.state ?? { items: [] };
+  const hasItems = state.items.length > 0;
+  w.__nativeNav = {
+    ...state,
+    search: hasItems ? (state.search ?? !!base.search) : false,
+    themePref: state.themePref ?? w.__themePref ?? null,
+  };
+  // الفعل يُقرأ لحظة الضغط: الترويسة قد تُركَّب بعد الشاشة التي نشرت.
+  w.__nativeNavActions = {
+    open: (id: string) => (src?.actions?.open ?? noop)(id),
+    account: () => (src?.actions?.account ?? base.account ?? noop)(),
+    search: () => (src?.actions?.search ?? base.search ?? noop)(),
+  };
   try {
     window.dispatchEvent(new Event("native-nav"));
   } catch {}
 }
 
-export function publishNativeNav(state: NativeNavState | null, actions?: NativeNavActions) {
+/** «المظهر» الذي اختاره المستخدم يبقى معلَنا للغلاف أيا كانت الصفحة التي تنشر وجهاتها. */
+export function publishThemePref(pref: ThemePref) {
   if (typeof window === "undefined") return;
-  const w = window as any;
-  const next = state ?? { items: [] };
-  w.__nativeNav = { ...next, themePref: next.themePref ?? w.__themePref ?? null };
-  if (actions) w.__nativeNavActions = actions;
-  try {
-    window.dispatchEvent(new Event("native-nav"));
-  } catch {}
+  (window as any).__themePref = pref;
+  flush();
+}
+
+/** الشاشة الحالية تنشر وجهاتها (أقسامها). `null` يرفعها فتعود الوجهة الافتراضية للدور. */
+export function publishNativeNav(state: NativeNavState | null, actions?: NativeNavActions) {
+  page = state && state.items.length ? { state, actions } : null;
+  flush();
+}
+
+/** وجهة الدور الافتراضية: تضمن أن كل حساب مسجَّل يأخذ القشرة حتى لو لم تنشر شاشته أقسامًا. */
+export function setNativeNavBaseline(state: NativeNavState | null, actions?: NativeNavActions) {
+  baseline = state && state.items.length ? { state, actions } : null;
+  flush();
+}
+
+/** الحساب والبحث (من الترويسة) يخدمان كل الشاشات. */
+export function registerNativeBase(next: NativeNavBase) {
+  base = next;
+  flush();
+  return () => {
+    if (base === next) {
+      base = {};
+      flush();
+    }
+  };
+}
+
+/** سطح عرض ملء الشاشة (شاشة قاعة، حفل): بلا قشرة ما دام مفتوحًا. */
+export function setNativeImmersive(key: string, on: boolean) {
+  if (on) immersive.add(key);
+  else immersive.delete(key);
+  flush();
 }
 
 /** داخل تطبيق Apple: html[data-native-shell] = "tabs" | "stack" | "split". */
