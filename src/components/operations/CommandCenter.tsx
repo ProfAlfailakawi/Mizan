@@ -22,6 +22,7 @@ import { GlobalSynchronizedRound } from '../admin/GlobalSynchronizedRound';
 import type { QuestionCustodyCorridorSnapshot } from '../../types';
 import { Metric } from '../design-system/Metric';
 import { arPlural, AR_NOUNS } from '../../lib/arabic-plural';
+import { NativeNav } from '../../native/NativeNavPublisher';
 import { overrunningSessions } from '../../lib/session-overrun';
 
 // The alert kind was rendered raw, so an Arabic-first screen printed "review",
@@ -70,7 +71,9 @@ export const CommandCenter: React.FC = () => {
  const elastic=s.elasticityRecommendations.find(x=>x.competitionId===competition.id);
  /* 1450px تترك صفوف «عنوان … زر» ممتدّةً على عرض الشاشة، فيسافر النظر ألف بكسل بين شيئين
    مرتبطين. العرض هنا يطابق بقيّة البوابات (1250) فتبقى العلاقة بين الطرفين مقروءة. */
+ const opsNav=[{id:'board',symbol:'exclamationmark.bubble',label:ar?'الاستثناءات':'Exceptions',badge:alerts.length,tab:true},{id:'pulse',symbol:'waveform.path.ecg',label:ar?'النبض':'Pulse',tab:true},{id:'live',symbol:'mic',label:ar?'التلاوة الجارية':'Live recitation',tab:true},{id:'panels',symbol:'rectangle.3.group',label:ar?'اللجان والصحة':'Panels & health',tab:true},{id:'insight',symbol:'chart.bar',label:ar?'الرؤى والطابور':'Insights & queue',group:ar?'المزيد':'More'}];
  return <Spread className="max-w-[1250px] mx-auto px-4 sm:px-6 py-7 space-y-4">
+  <NativeNav items={opsNav} active={expanded?opsTab:'board'} onOpen={id=>{if(id==='board'){setExpanded(false);window.scrollTo({top:0})}else{setExpanded(true);setOpsTab(id as typeof opsTab)}}}/>
   <section data-duo="aside" className="mizan-surface p-6 sm:p-8"><div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5"><div className="flex items-center gap-4"><Pictogram icon={alerts.length?AlertTriangle:BadgeCheck} size="lg" tone={alerts.length?'amber':'emerald'}/><div><div className="mizan-kicker">{ar?'مركز العمليات':'MIZAN COMMAND'}</div><h1 className="text-2xl sm:text-4xl font-black mt-1">{alerts.length?(ar?`${arCount(alerts.length,{one:'حالة واحدة تحتاجك',two:'حالتان تحتاجانك',plural:n=>`${n} حالات تحتاجك`,many:n=>`${n} حالة تحتاجك`})}`:`${alerts.length} exception${alerts.length===1?'':'s'} need you`):(ar?'كل شيء يعمل طبيعيًا':'Everything is operating normally')}</h1><p className="text-xs text-[color:var(--muted)] mt-2">{alerts.length?(ar?'الروتين يعمل وحده. ركّز هنا.':'Routine is automated. Focus here.'):(ar?'لا تدخل مطلوب.':'No intervention required.')}</p></div></div><Button variant="outline" onClick={()=>setExpanded(v=>!v)} icon={<ChevronDown className={`w-4 h-4 transition ${expanded?'rotate-180':''}`}/>}>{ar?'التدفق':'Flow'}</Button></div></section>
 
   <ExceptionBoard items={alerts} ar={ar} severityLabel={v=>uiToken(v,ar)}/>
@@ -83,7 +86,7 @@ export const CommandCenter: React.FC = () => {
 
   {expanded&&<>
    {/* ست كتل كاملة العرض كانت سردًا واحدًا؛ ثلاث نوافذ تشغيلية أوضح من طابور تمرير. */}
-   <div role="tablist" ref={opsTabAnchor} aria-label={ar?'أقسام مركز العمليات':'Command center sections'} className="mizan-tabs">
+   <div role="tablist" ref={opsTabAnchor} aria-label={ar?'أقسام مركز العمليات':'Command center sections'} className="mizan-tabs mz-native-dup">
     {([['pulse',ar?'النبض والمقاييس':'Pulse & metrics'],['live',ar?'التلاوة الجارية':'Live recitation'],['panels',ar?'اللجان والصحة':'Panels & health'],['insight',ar?'الرؤى والطابور':'Insights & queue']] as const).map(([id,label])=><button key={id} type="button" role="tab" aria-selected={opsTab===id} onClick={()=>setOpsTab(id)} className={`mizan-tab ${opsTab===id?'is-active':''}`}>{label}</button>)}
    </div>
    {opsTab==='pulse'&&<>

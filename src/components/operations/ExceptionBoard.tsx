@@ -73,7 +73,7 @@ export const ExceptionBoard: React.FC<{ items: ExceptionItem[]; ar: boolean; sev
             const style = KIND_STYLE[kind];
             const Icon = style.icon;
             return (
-              <span key={kind} className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[13px] font-black" style={{ background: style.tint, color: `color-mix(in srgb, ${style.dot} 62%, #14201c)` }}>
+              <span key={kind} className="mz-exc-chip inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[13px] font-black" style={{ background: style.tint, color: `color-mix(in srgb, ${style.dot} 62%, #14201c)` }}>
                 <Icon className="h-3.5 w-3.5" />
                 <span className="tabular-nums">{counts[kind]}</span>
                 <span className="font-bold">{ar ? style.ar : style.en}</span>
@@ -89,8 +89,8 @@ export const ExceptionBoard: React.FC<{ items: ExceptionItem[]; ar: boolean; sev
           const Icon = style.icon;
           const time = clockOf(item.at);
           return (
-            <li key={`${item.kind}-${item.id}`} className="flex items-start gap-3 rounded-2xl border p-3.5" style={{ borderColor: style.border, background: style.tint }}>
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/80" style={{ color: style.dot }}><Icon className="h-4 w-4" /></span>
+            <li key={`${item.kind}-${item.id}`} className="mz-exc-card flex items-start gap-3 rounded-2xl border p-3.5" style={{ borderColor: style.border, background: style.tint }}>
+              <span className="mz-exc-icon grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-white/80" style={{ color: style.dot }}><Icon className="h-4 w-4" /></span>
               <div className="min-w-0 flex-1">
                 <div className="text-xs font-black leading-5 text-[#2c322e]">{item.title}</div>
                 <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-bold text-[#6b706c]">

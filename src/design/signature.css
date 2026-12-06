@@ -1,6 +1,6 @@
 /* «توقيع ميزان» — last layer. Inside the Apple app the competition sections are a native
    tab bar / sidebar (NativeShell.swift), so the web dock steps aside there only. */
-html[data-native-shell] nav.mz-el-mnav{display:none!important}
+html[data-native-shell] nav.mz-el-mnav,html[data-native-shell] .mz-native-dup{display:none!important}
 html[data-native-shell] body:not(#x) .mz-spread-host{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 24px)!important}
 /* the marketing header logo was washed out on phones */
 @media (max-width:767px){ header img[alt*="ميزان"], header [class*="brand"] img{opacity:1!important;filter:none!important} }
@@ -17,3 +17,22 @@ html[data-native-shell] body:not(#x) .mz-spread-host{padding-bottom:calc(env(saf
 .mz-el-mnav button span{font-size:12px!important}
 /* the splash subtitle is set in the day ink (#3d4741); on the night splash it fell to 1.8:1 */
 :root:root[data-mizan-theme="mihrab"] .mizan-splash-word .mizan-wordmark-tagline{color:#c9d3cc}
+
+/* ── فحص الأدوار (القشرة الأصلية لكل حساب): عيوب التباين في وضع المحراب ──────────────
+   كل بند هنا لون فاتح/داكن مكتوب بقيمة ثابتة لم تترجمه سمة المحراب، فبقي نصٌّ داكن على أرضية داكنة. */
+/* وسوم الحالة: حبر الكهرماني والوردي والزمردي ثابتٌ في الفاتح. */
+:root:root[data-mizan-theme="mihrab"] .bd-emerald{ --bd-ink:#9ad6b8; --bd-line:rgba(134,198,168,.38) }
+:root:root[data-mizan-theme="mihrab"] .bd-amber{ --bd-ink:#ecd29b; --bd-line:rgba(232,203,147,.38) }
+:root:root[data-mizan-theme="mihrab"] .bd-rose{ --bd-ink:#f3b4a9; --bd-line:rgba(224,139,125,.42) }
+/* عنوان الحقل كان رماديًا ثابتًا (#5f6661) على أرضية داكنة: ٢٫٧:١. */
+:root:root[data-mizan-theme="mihrab"] .mizan-field-label{ color:var(--muted) }
+/* خطّ الرحلة: الرقم بحبر النص الفاتح فوق تعبئة الذهب كان ١٫٣:١؛ تعبئة الذهب الفاتح وحبرها داكن. */
+html[data-mizan-theme="mihrab"] .dna-steps[data-journey]{ --journey-fill:var(--gold-light); --journey-on-fill:#10231d }
+/* لوحة الحالات الاستثنائية: بطاقاتها بألوان باستيل مكتوبة inline فكان نصها الفاتح غير مقروء. */
+html[data-mizan-theme="mihrab"] .mz-exc-card{ background:rgba(255,255,255,.045)!important; border-color:var(--line)!important }
+html[data-mizan-theme="mihrab"] .mz-exc-icon{ background:rgba(255,255,255,.08)!important }
+html[data-mizan-theme="mihrab"] .mz-exc-chip{ background:rgba(255,255,255,.07)!important; color:var(--ink)!important }
+/* انجراف المحكّمين: حبر كهرماني ثابت (#92642d) خارج قواعد الترجمة. */
+html[data-mizan-theme="mihrab"] [class*="text-[#92642d]"]{ color:#e8cb93!important }
+/* عُقد خطّ الرحلة (DNA) في المحراب: لون التمييز كان الزمرّدي الداكن فوق أرضية داكنة (١٫٤:١) فلا يُقرأ الرقم الحالي. */
+:root:root[data-mizan-theme="mihrab"]{ --dna-accent:#86c6a8; --dna-on-accent:#10231d }

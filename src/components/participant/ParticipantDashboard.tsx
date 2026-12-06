@@ -41,6 +41,7 @@ const STEP_LABELS=[{ar:'التسجيل',en:'Register'},{ar:'القبول',en:'Ap
  * والتبويب لا يظهر إن لم يكن خلفه شيء: «استعدادك» يختفي بدخوله اللجنة، و«سجلّك» لا يوجد
  * قبل أول شهادة. تبويبٌ فارغ زحمة مثل القسم الفارغ تمامًا.
  */
+import { NativeNav } from '../../native/NativeNavPublisher';
 type Tab='journey'|'prepare'|'record';
 
 export const ParticipantDashboard: React.FC = () => {
@@ -127,9 +128,10 @@ export const ParticipantDashboard: React.FC = () => {
  const practiceEngine=practiceReadingFor(practiceReading);
 
  return <Spread className="max-w-3xl mx-auto px-4 sm:px-6 py-7 space-y-4">
+  <NativeNav items={[{id:'journey',symbol:'mappin.and.ellipse',label:ar?'دورك':'Your turn',tab:true},...(canPrepare?[{id:'prepare',symbol:'sparkles',label:ar?'استعدادك':'Prepare',tab:true}]:[]),...(hasRecord?[{id:'record',symbol:'rosette',label:ar?'سجلّك':'Your record',tab:true}]:[])]} active={activeTab} onOpen={id=>setTab(id as Tab)}/>
   <section data-duo="aside" className="mizan-surface mz-pt-hero p-6 sm:p-8"><div className="flex flex-col-reverse items-start gap-y-2 sm:flex-row sm:flex-wrap-reverse sm:justify-between sm:gap-x-4"><div className="min-w-[12rem] max-w-full flex-1"><div className="mizan-code whitespace-nowrap" dir="ltr">{formatParticipantCode(participant.code)}<small>{ar?'رقم وصولك':'your arrival code'}</small></div><h1 className="font-display text-3xl sm:text-4xl font-black mt-2 [overflow-wrap:anywhere]">{displayParticipantName(ar?participant.fullNameArabic||participant.fullName:participant.fullName||participant.fullNameArabic,participant.code,ar)}</h1><p className="text-xs text-[color:var(--muted)] mt-1">{localizedCountry(participant.country,ar)} · {participant.riwaya}</p></div><Badge>{statusText(status,ar)}</Badge></div><DnaStepper className="!mt-7" size="md" reveal={step<5} playKey={`dash:${participant.id}`} ariaLabel={ar?'مراحل رحلتك':'Your journey'} stateText={ar?{current:'أنت هنا',pending:'لاحقًا'}:{done:'done',current:'you are here',pending:'upcoming',returned:'returned',blocked:'blocked'}} steps={[1,2,3,4,5].map(n=>({key:String(n),label:ar?STEP_LABELS[n-1].ar:STEP_LABELS[n-1].en,state:n<step?'done':n===step?'current':'pending'}))}/></section>
 
-  {(canPrepare||hasRecord)&&<div data-duo="aside" className="mizan-tabs" role="tablist" aria-label={ar?'أقسام صفحتك':'Your sections'}>
+  {(canPrepare||hasRecord)&&<div data-duo="aside" className="mizan-tabs mz-native-dup" role="tablist" aria-label={ar?'أقسام صفحتك':'Your sections'}>
    <TabButton active={activeTab==='journey'} onClick={()=>setTab('journey')} icon={MapPin} label={ar?'دورك':'Your turn'}/>
    {canPrepare&&<TabButton active={activeTab==='prepare'} onClick={()=>setTab('prepare')} icon={Sparkles} label={ar?'استعدادك':'Prepare'}/>}
    {hasRecord&&<TabButton active={activeTab==='record'} onClick={()=>setTab('record')} icon={Award} label={ar?'سجلّك':'Your record'}/>}

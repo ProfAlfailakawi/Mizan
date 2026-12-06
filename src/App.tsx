@@ -21,6 +21,8 @@ import { MizanLogo } from './components/design-system/MizanLogo';
 import { SplashExperience, splashWasSeen } from './components/public/SplashExperience';
 import { hostSurface } from './lib/host-surface';
 import { installNativePushNavigation } from './lib/nativePush';
+import { RoleBaseline } from './native/RoleBaseline';
+import { NativeImmersive } from './native/NativeNavPublisher';
 import { parsePanelKeys, type DisplayBoard } from './lib/display-board';
 
 /*
@@ -158,6 +160,8 @@ const VenueSurfaces:React.FC<{kiosk:boolean;waitingBoard:boolean;committeeBoard:
  const exit=locked?undefined:close[active];
  const surface=VENUE_LABEL[active]||active;
  return <>
+  {/* سطح عرض ملء الشاشة: بلا قشرة أصلية ما دام مفتوحًا (تعود عند إغلاقه). */}
+  <NativeImmersive on id="venue-surface"/>
   <Overlay>
    {kiosk&&<KioskMode onClose={exit}/>}
    {waitingBoard&&<WaitingBoard onClose={exit}/>}
@@ -487,6 +491,8 @@ export default function App() {
     * يوم يتغيّر الشريط. ومصدرُ القيمة هو الشريط نفسه (`DEMO_BAR_SHELL_PADDING`)، فلا
     * يبقى رقمٌ ثانٍ هنا يفترق عن ارتفاعه.
     */}
+  {/* وجهة الدور في القشرة الأصلية؛ شاشات الأقسام تستبدلها بأقسامها. مشغّل البثّ والدور المجهول بلا قشرة. */}
+  {!isBroadcast&&<RoleBaseline role={currentUser.role} ar={language==='ar'}/>}
   <main className="mizan-shell-main" data-mz-role={currentUser.role} style={{'--mizan-shell-pb':IS_DEMO_SESSION?DEMO_BAR_SHELL_PADDING:'0px',paddingBottom:'var(--mizan-shell-pb)'} as React.CSSProperties}><Page>{roleView()}</Page></main>
   <VenueSurfaces kiosk={kiosk} waitingBoard={waitingBoard} committeeBoard={committeeBoard} hallMap={hallMap} ceremony={ceremony} close={{kiosk:()=>setKiosk(false),waitingBoard:()=>setWaitingBoard(false),committeeBoard:()=>setCommitteeBoard(false),hallMap:()=>setHallMap(false),ceremony:()=>setCeremony(false)}}/>
   {/* خارج الترويسة عمدًا: شاشة البثّ لا ترويسة لها، ودون ذلك لا مخرج منها. */}

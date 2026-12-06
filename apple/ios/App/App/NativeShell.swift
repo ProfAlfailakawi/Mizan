@@ -8,16 +8,17 @@ import UniformTypeIdentifiers
 //
 // The app keeps ONE Capacitor web view (MainViewController): passkeys, print,
 // downloads, links and the Duo geometry bridge all live on it and keep working
-// unchanged. The SwiftUI shell only adds native chrome for a signed-in teacher:
+// unchanged. The SwiftUI shell only adds native chrome for a signed-in account:
 //   · compact width (iPhone, Duo closed): TabView with the system tab bar;
 //   · regular width (iPad, Mac, Duo open):  NavigationSplitView with a sidebar.
 // The single web view moves into whichever container is on screen.
 //
 // The shell never decides what a person may open. It reads the destinations the
-// web app itself renders for the signed-in teacher (its dock) and, when one is
-// chosen, presses that same web control. Roles, routes and rules stay in the web
-// app and the server. A student (and anyone signed out) sees the page bare, as
-// before: no native chrome around an exam.
+// web app itself publishes for the signed-in account (src/native/nativeNav.ts:
+// every role has at least its home; sections where the screen has them) and, when
+// one is chosen, presses that same web control. Roles, routes and rules stay in
+// the web app and the server. Signed out, public share links, hall displays (a
+// venue surface opened over a page, #board) and the broadcast role stay bare.
 
 struct ShellNavItem: Identifiable, Hashable {
     let id: String
