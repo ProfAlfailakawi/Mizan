@@ -3,9 +3,14 @@
  *
  * تفضيلٌ لكل جهاز (لا بيانات مسابقة ولا كتابة إلى أي خادم): يُحفظ في التخزين المحلي إن
  * أمكن، ويُطبَّق علامةً على الجذر `html[data-mizan-theme="mihrab"]` قبل أول رسم. وغياب
- * التخزين (وضع خاص) يعني السمة الفاتحة الافتراضية كما كانت.
+ * التخزين يعني «تلقائي»: يتبع مظهر الجهاز. public/theme-boot.js يطبّق العلامة نفسها قبل أول
+ * رسم، والتفضيل يُعلن للغلاف الأصلي themePref (auto|light|dark).
  */
+import { publishThemePref } from '../native/nativeNav';
+
 export type MizanTheme = 'light' | 'mihrab';
+/** «المظهر»: تلقائي (الأصل، يتبع الجهاز) أو نهاري أو ليلي (المحراب). */
+export type ThemePref = 'auto' | 'light' | 'dark';
 const KEY = 'mizan.theme';
 const EVENT = 'mizan:theme';
 
@@ -34,12 +39,31 @@ export function applyTheme(theme: MizanTheme): void {
 export function setTheme(theme: MizanTheme): void {
   try { window.localStorage.setItem(KEY, theme); } catch { /* تخزين غير متاح: يبقى للجلسة */ }
   applyTheme(theme);
+  announce(theme);
+}
+
+/** التفضيل المحفوظ: غياب المفتاح يعني «تلقائي». */
+export function readThemePref(): ThemePref {
+  try { const v = window.localStorage.getItem(KEY); if (v === 'mihrab') return 'dark'; if (v === 'light') return 'light'; } catch { /* */ }
+  return 'auto';
+}
+
+export function setThemePref(pref: ThemePref): void {
+  if (pref === 'auto') {
+    try { window.localStorage.removeItem(KEY); } catch { /* */ }
+    const t = readTheme(); applyTheme(t); announce(t);
+  } else setTheme(pref === 'dark' ? 'mihrab' : 'light');
+}
+
+function announce(theme: MizanTheme): void {
+  publishThemePref(readThemePref());
   window.dispatchEvent(new CustomEvent(EVENT, { detail: theme }));
 }
 
 export function installTheme(): void {
   if (typeof window === 'undefined') return;
   applyTheme(readTheme());
+  publishThemePref(readThemePref());
   // بلا اختيار صريح: يتبدّل المظهر مع الجهاز لحظيًا.
   try {
     const mq = window.matchMedia('(prefers-color-scheme: dark)');

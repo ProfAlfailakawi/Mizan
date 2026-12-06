@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { DnaStepper } from '../dna/DnaKit';
 import { MizanMark } from '../design-system/MizanLogo';
+import { MihrabToggle } from '../layout/ThemePrefControls';
 import { HERO_BAND, MOMENTS } from './photos';
 import { toWesternDigits } from '../../lib/input-normalize';
 import { GOVERNED_ROLES } from '../../lib/permissions';
@@ -231,6 +232,7 @@ export const MarketingSite: React.FC = () => {
               {NAV_LINKS.map(l => <a key={l.href} href={l.href} className="inline-flex min-h-11 items-center rounded-xl px-3 hover:bg-[var(--surface-soft)]">{l.label}</a>)}
             </nav>
             <div className="flex items-center gap-2">
+              <MihrabToggle ar className="inline-flex border border-[var(--line)] bg-[var(--surface)]" />
               <a href="#tawasul" className="hidden sm:grid rounded-xl px-4 h-11 place-items-center text-[12px] font-black" style={{ border: '1px solid var(--line)', background: 'var(--surface)' }}>تواصل معنا</a>
               <a href={DEMO_HREF} data-testid="header-demo-entry" className="rounded-xl px-4 h-11 inline-flex items-center gap-1.5 text-[12px] font-black text-white whitespace-nowrap" style={{ background: 'var(--emerald)' }}>
                 <Play size={14} aria-hidden="true" /> جرّب ميزان الآن

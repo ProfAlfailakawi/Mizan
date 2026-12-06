@@ -80,7 +80,7 @@ export const DiscoverDirectory: React.FC = () => {
         {brand?.logoUrl && <img src={brand.logoUrl} alt="" className="h-12 w-auto" />}
         <div className="min-w-0">
           <div className="mizan-kicker">{ct(locale, 'discover')}</div>
-          <h1 className="font-display mt-1 text-2xl sm:text-3xl font-black leading-snug" style={{ color: accent }}>{brand ? ((locale === 'ar' && brand.directoryNameArabic) || brand.directoryName) : ct(locale, 'discoverTitle')}</h1>
+          <h1 className="mz-accent-text font-display mt-1 text-2xl sm:text-3xl font-black leading-snug" style={{ color: accent, ['--mz-accent' as string]: accent }}>{brand ? ((locale === 'ar' && brand.directoryNameArabic) || brand.directoryName) : ct(locale, 'discoverTitle')}</h1>
         </div>
       </header>
       <div data-duo="aside" className="mizan-surface mz-enter mb-6 flex flex-wrap items-center gap-3 p-3" style={{ ['--i' as string]: 1 }}>
@@ -98,7 +98,7 @@ export const DiscoverDirectory: React.FC = () => {
           {((locale === 'ar' && l.summaryArabic) || l.summary) && <p className="mt-3 text-sm leading-6">{(locale === 'ar' && l.summaryArabic) || l.summary}</p>}
           <p className="mt-3 flex flex-wrap items-center gap-x-1.5 text-xs text-[var(--muted)]"><CalendarDays aria-hidden="true" className="h-3.5 w-3.5" />{dayText(l.startsOn, locale)}{l.endsOn && l.endsOn !== l.startsOn ? ` — ${dayText(l.endsOn, locale)}` : ''}{l.riwayat.length ? ` · ${l.riwayat.join('، ')}` : ''}</p>
           <div className="mt-auto flex items-center justify-between gap-3 pt-4">
-            <span className="text-xs font-bold" style={{ color: l.registrationOpen ? accent : 'var(--muted)' }}>{ct(locale, l.registrationOpen ? 'registrationOpen' : 'registrationClosed')}</span>
+            <span className={`text-xs font-bold ${l.registrationOpen ? 'mz-accent-text' : ''}`} style={{ color: l.registrationOpen ? accent : 'var(--muted)', ['--mz-accent' as string]: accent }}>{ct(locale, l.registrationOpen ? 'registrationOpen' : 'registrationClosed')}</span>
             {l.registrationOpen && l.registrationUrl && <a href={l.registrationUrl} className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-5 text-xs font-bold text-white" style={{ background: accent }}>{ct(locale, 'register')}<Arrow aria-hidden="true" className="h-4 w-4" /></a>}
           </div>
         </li>)}

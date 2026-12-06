@@ -9,6 +9,7 @@ declare module 'lucide-react' {
  export const Feather: any;
  export const Moon: any;
  export const Sun: any;
+ export const SunMoon: any;
  export const Star: any;
  export const Pin: any;
  export const Languages: any;
