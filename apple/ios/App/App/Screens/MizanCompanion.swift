@@ -1,6 +1,5 @@
 import UIKit
 import WidgetKit
-@preconcurrency import CoreSpotlight
 
 /// Everything that lives outside the app's own screens: the widget's reading, Spotlight entries for what the
 /// person has, and `mizan://open/<screen>` links. Home Screen quick actions and the destinations' Spotlight
@@ -30,30 +29,22 @@ final class MizanCompanion {
         lastBriefing = nil
         MizanShared.clear()
         WidgetCenter.shared.reloadAllTimelines()
-        CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [Self.spotlightDomain]) { _ in }
+        KitSpotlight.clear(domain: Self.spotlightDomain)
     }
 
     // MARK: Spotlight (the competition and, for a participant, their own turn; nothing about anyone else)
 
     private func index(_ data: MizanData) {
         guard let s = data.snapshot else { return }
-        var items: [CSSearchableItem] = []
-        func add(_ id: String, _ title: String, _ detail: String) {
-            let a = CSSearchableItemAttributeSet(contentType: .content)
-            a.title = title; a.contentDescription = detail
-            let it = CSSearchableItem(uniqueIdentifier: "shell:" + id, domainIdentifier: Self.spotlightDomain, attributeSet: a)
-            it.expirationDate = Date().addingTimeInterval(14 * 24 * 3600)
-            items.append(it)
-        }
+        // Privacy: no name and no access code anywhere in Spotlight (it is searchable from the lock screen).
+        var entries: [KitSpotlight.Entry] = []
         if let c = s.competition, !c.name.isEmpty {
-            add(s.role == "participant" ? "journey" : s.role == "comp_admin" ? "overview" : "home", "ميزان — " + c.name, MizanText.competitionStatus(c.status))
+            entries.append(.init(id: s.role == "participant" ? "journey" : s.role == "comp_admin" ? "overview" : "home",
+                                 title: "ميزان — " + c.name, detail: MizanText.competitionStatus(c.status), keywords: [c.name]))
         }
-        if let me = s.participant { add("journey", "ميزان — دورك", [me.code, MizanText.participantStatus(me.status)].filter { !$0.isEmpty }.joined(separator: " · ")) }
-        if let j = s.judge?.committee { add("n.panel", "ميزان — لجنتي", [j.name, j.hall].filter { !$0.isEmpty }.joined(separator: " · ")) }
-        // Only what the current person has: the previous list goes first.
-        CSSearchableIndex.default().deleteSearchableItems(withDomainIdentifiers: [Self.spotlightDomain]) { _ in
-            CSSearchableIndex.default().indexSearchableItems(items) { _ in }
-        }
+        if let me = s.participant { entries.append(.init(id: "journey", title: "ميزان — دورك", detail: MizanText.participantStatus(me.status))) }
+        if let j = s.judge?.committee { entries.append(.init(id: "n.panel", title: "ميزان — لجنتي", detail: [j.name, j.hall].filter { !$0.isEmpty }.joined(separator: " · "))) }
+        KitSpotlight.replace(domain: Self.spotlightDomain, appName: "ميزان", entries: entries)
     }
 
     // MARK: Links
