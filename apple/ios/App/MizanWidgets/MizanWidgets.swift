@@ -229,8 +229,9 @@ struct MizanCompetitionLiveActivity: Widget {
 private struct MizanLiveBigNumber: View {
     let state: MizanLiveState
     var body: some View {
-        if let end = state.timerEnd() {
-            Text(timerInterval: Date()...end, pauseTime: nil, countsDown: true, showsHours: false)
+        let now = Date()   // one reading of the clock: a range whose start has passed its end would trap
+        if let end = state.timerEnd(at: now) {
+            Text(timerInterval: now...end, pauseTime: nil, countsDown: true, showsHours: false)
                 .monospacedDigit().multilineTextAlignment(.trailing).latinDigits()
         } else if state.kind == .session {
             Image(systemName: "checkmark").foregroundStyle(MizanPalette.gold)
