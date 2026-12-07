@@ -25,7 +25,7 @@ enum MizanConfig {
             surface: ("#FFFEFB", "#16241E"), surfaceRaised: ("#EFEDE7", "#1D2D26"),
             separator: ("#DCDAD2", "#2B3C34"),
             textPrimary: ("#171B18", "#ECE6D6"), textSecondary: ("#5E655F", "#A9B2AC"),
-            success: ("#2E7D5B", "#86C6A8"), warning: ("#9A6200", "#E0B15A"),
+            success: ("#276B4E", "#86C6A8"), warning: ("#855400", "#E0B15A"),
             danger: ("#B3261E", "#F0867F"), info: ("#2F5F8A", "#8FBCE0"))
     }
 }
@@ -67,6 +67,7 @@ final class MizanNative: ObservableObject {
         if let last = UserDefaults.standard.string(forKey: Self.lastAccountKey) { store.identity = last; account = last }
     }
 
+    private var inFlight = Set<String>()
     private static let lastAccountKey = "mizan.native.lastAccount"
 
     /// The page announced new data (or the person pulled to refresh): read it and settle.
@@ -79,7 +80,10 @@ final class MizanNative: ObservableObject {
                 self.adopt(account: snap.account, role: snap.role)
             }
             await self.resource.load(key: "data", store: self.store, force: force) {
-                guard let json = try await Self.readPage(), let d = MizanData.decode(json), d.snapshot != nil else { throw KitError.offline }
+                guard let json = try await Self.readPage() else { throw await Self.pageNotReady() }
+                guard let d = MizanData.decode(json), d.snapshot != nil else {
+                    throw KitError.server(0, "وصلت من الصفحة بيانات لم يستطع التطبيق قراءتها. حدّث الشاشة بعد لحظات.")
+                }
                 return d
             }
         }
@@ -116,12 +120,22 @@ final class MizanNative: ObservableObject {
 
     @MainActor
     private static func readPage() async throws -> String? {
-        guard let web = ShellModel.shared.bridge.webView else { throw KitError.offline }
+        guard let web = ShellModel.shared.bridge.webView else { throw KitError.server(0, "الصفحة لم تُفتح بعد. انتظر لحظة ثم حدّث.") }
         do {
             let any = try await web.callAsyncJavaScript("return window.__nativeData ? JSON.stringify(window.__nativeData) : null;",
                                                         arguments: [:], in: nil, contentWorld: .page)
             return any as? String
-        } catch { throw KitError.offline }
+        } catch { throw KitError.server(0, "تعذّرت قراءة الصفحة الآن. حدّث بعد لحظات.") }
+    }
+
+    /// The page has published nothing yet: offline only when the page itself says the device is; otherwise it is simply not ready.
+    @MainActor
+    private static func pageNotReady() async -> KitError {
+        if let web = ShellModel.shared.bridge.webView,
+           let online = try? await web.callAsyncJavaScript("return navigator.onLine;", arguments: [:], in: nil, contentWorld: .page) as? Bool, online == false {
+            return .offline
+        }
+        return .server(0, "الصفحة لم تنشر بياناتها بعد. انتظر لحظة ثم حدّث.")
     }
 
     /// The two actions the page allows (`NATIVE_DATA_ACTIONS` in nativeData.ts): reading a notification. Nothing else.
@@ -130,6 +144,10 @@ final class MizanNative: ObservableObject {
     @discardableResult
     func perform(_ action: String, argument: String? = nil) async -> Bool {
         guard Self.allowedActions.contains(action), let web = ShellModel.shared.bridge.webView else { return false }
+        // A double tap while the same action is still running does nothing (reading a notification is idempotent, but one request is enough).
+        let flight = action + "|" + (argument ?? "")
+        guard !inFlight.contains(flight) else { return false }
+        inFlight.insert(flight); defer { inFlight.remove(flight) }
         actionError = nil
         do {
             let ok = try await web.callAsyncJavaScript(

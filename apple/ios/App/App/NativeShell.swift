@@ -151,11 +151,12 @@ final class ShellModel: ObservableObject {
             var tabsLeft = 4 - webDestinations.filter(\.tab).count
             for screen in MizanScreen.extras(for: MizanNative.shared.role) where !merged.contains(where: { $0.id == screen.destination }) {
                 // «لجنتي» and «التنبيهات» take a free tab on the iPhone; the rest live under «المزيد».
-                let wantsTab = (screen == .judgePanel || screen == .alerts) && tabsLeft > 0
+                let wantsTab = (screen == .judgePanel || screen == .alerts || screen == .orgOverview) && tabsLeft > 0
                 if wantsTab { tabsLeft -= 1 }
                 merged.append(ShellNavItem(id: screen.destination, label: screen.title,
                                            badge: screen == .alerts ? MizanNative.shared.unread : 0,
-                                           symbol: screen.symbol, tab: wantsTab, group: screen == .judgePanel ? "التحكيم" : "الأدوات"))
+                                           symbol: screen.symbol, tab: wantsTab,
+                                           group: screen == .judgePanel ? "التحكيم" : [.orgOverview, .orgParticipants, .orgResults].contains(screen) ? "المسابقة" : "الأدوات"))
             }
         }
         guard merged != destinations else { return }
@@ -531,6 +532,7 @@ struct ShellRoot: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
 
     @State private var curtain = true
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -545,8 +547,9 @@ struct ShellRoot: View {
             }
             if curtain {
                 LaunchCurtain()
-                    .transition(.asymmetric(insertion: .identity,
-                                            removal: .opacity.combined(with: .scale(scale: 1.08))))
+                    .transition(reduceMotion ? .opacity
+                                : .asymmetric(insertion: .identity,
+                                              removal: .opacity.combined(with: .scale(scale: 1.04))))
                     .zIndex(1)
             }
         }
@@ -554,13 +557,14 @@ struct ShellRoot: View {
         .onAppear { lift(after: 15) }   // never hold the page hostage
         .tint(Color("ShellAccent"))
         .environment(\.layoutDirection, .rightToLeft)
-        .environment(\.locale, Locale(identifier: "ar"))
+        .environment(\.locale, Locale(identifier: "ar-u-nu-latn"))
     }
 
     private func lift(after delay: Double) {
         DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
             guard curtain else { return }
-            withAnimation(.spring(response: 0.6, dampingFraction: 0.9)) { curtain = false }
+            // Reduce Motion: a plain short fade, no spring and no scale.
+            withAnimation(reduceMotion ? .easeOut(duration: 0.2) : .spring(response: 0.6, dampingFraction: 0.9)) { curtain = false }
         }
     }
 }
@@ -736,6 +740,7 @@ struct SplitShell: View {
     @ObservedObject var model: ShellModel
     @State private var visibility: NavigationSplitViewVisibility = .all
     @State private var hingeSidebarWidth: CGFloat?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var width: CGFloat = 0
 
     /// Too narrow for the sidebar and the page side by side (an iPad in portrait, a narrow
@@ -775,7 +780,7 @@ struct SplitShell: View {
                 .toolbar(.hidden, for: .navigationBar)
                 .overlay(alignment: .bottom) {
                     if visibility == .detailOnly {
-                        SidebarButton { withAnimation(.easeInOut(duration: 0.25)) { visibility = .all } }
+                        SidebarButton { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { visibility = .all } }
                             .padding(16)
                             .transition(.scale.combined(with: .opacity))
                     }
@@ -812,7 +817,7 @@ struct SplitShell: View {
         if id != ShellScript.accountID && id == (model.current ?? model.active) { return }
         selectionHaptic()
         model.openDestination(id)
-        if overlaysPage { withAnimation(.easeInOut(duration: 0.25)) { visibility = .detailOnly } }
+        if overlaysPage { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { visibility = .detailOnly } }
     }
 }
 

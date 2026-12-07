@@ -77,6 +77,16 @@ final class MizanLogicTests: XCTestCase {
         XCTAssertEqual(MizanScreen.extras(for: "judge"), [.judgePanel, .alerts, .search])
         XCTAssertEqual(MizanScreen.extras(for: "comp_admin"), [.competitions, .alerts, .search])
         XCTAssertEqual(MizanScreen.extras(for: nil), [])
+        // The roles without the manager's own page sections get the same read-only sections from the shell.
+        XCTAssertEqual(MizanScreen.extras(for: "org_admin"), [.orgOverview, .orgParticipants, .orgResults, .competitions, .alerts, .search])
+        XCTAssertEqual(MizanScreen.extras(for: "ops_manager"), [.orgOverview, .orgParticipants, .orgResults, .competitions, .alerts, .search])
+        XCTAssertEqual(MizanScreen.extras(for: "super_admin"), [.orgOverview, .competitions, .alerts, .search])
+        XCTAssertEqual(MizanScreen.screen(for: "n.participants", role: "org_admin"), .orgParticipants)
+        XCTAssertNil(MizanScreen.screen(for: "n.participants", role: "super_admin"), "the name list is only where the web shows it")
+        XCTAssertNil(MizanScreen.screen(for: "n.overview", role: "judge"))
+        XCTAssertNil(MizanScreen.screen(for: "n.results", role: "participant"))
+        XCTAssertEqual(MizanScreen.overview(for: "comp_admin"), .adminOverview)
+        XCTAssertEqual(MizanScreen.overview(for: "ops_manager"), .orgOverview)
     }
 
     func testNoScreenAndNoLinkCanReachAScoringOrDrawPath() {

@@ -568,19 +568,9 @@ export const JudgeOS: React.FC = () => {
    if(!result.ok){setSecureError(revealRefusalText(result.reason,ar));return}
    if(result.revealed&&policy.questions.openingPrompt?.autoplay!==false)window.setTimeout(()=>void playOpeningAudio(),30);return}if(!activeSession.secureRuntimeSessionId)return;try{setMyRevealApproved(true);const runtime=await approveSecureQuestion(activeSession.secureRuntimeSessionId,activeSession.currentQuestionIndex);setSecureRuntime(runtime);const state=runtime.escrow.questions.find(x=>x.index===activeSession.currentQuestionIndex);if(state?.released){const revealed=await revealSecureQuestion(activeSession.secureRuntimeSessionId,activeSession.currentQuestionIndex);setSecureQuestion(revealed.payload);setSecureError('')}}catch(e){setMyRevealApproved(false);setSecureError(e instanceof Error?e.message:'SECURE_APPROVAL_FAILED')}};
  const approveReplacement=async()=>{if(!secureMode||!activeSession.secureRuntimeSessionId)return;setReplacementBusy(true);try{const result=await approveEmergencyQuestionReplacement(activeSession.secureRuntimeSessionId,activeSession.currentQuestionIndex);setSecureRuntime(result);if(result.replacementReady){setSecureQuestion(null);setMyRevealApproved(false);setOpeningAudioState('idle')}setSecureError('')}catch(e){setSecureError(e instanceof Error?e.message:'QUESTION_REPLACEMENT_FAILED')}finally{setReplacementBusy(false)}};
- const speakTransition=()=>{if(!store.finishCurrentQuestionSegment())return;const transition=passageTransitionPlan({isLastQuestion,ar,cue:policy.questions.transitionCue});const proceed=()=>{if(transition.autoAdvance)nextQuestion()};const afterCue=()=>window.setTimeout(proceed,transition.delayMs);if(!transition.enabled){afterCue();return;}let fallbackUsed=false;const speakFallback=()=>{if(fallbackUsed)return;fallbackUsed=true;if(typeof window!=='undefined'&&'speechSynthesis'in window){window.speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(transition.phrase);u.lang=ar?'ar-SA':'en-US';
-  /* صوت المتصفح الافتراضي يبدو آليًا؛ نختار أقرب صوت عربي طبيعي متاح (Natural/Enhanced/Premium)
-     ونضبط السرعة والنبرة لنبرة ألطف. هذا fallback فقط بعد فشل صوت ميزان المطابق. */
-  /* المنادي في القاعة رجل: يُقدَّم الصوت الذكوري على غيره، ثم يُفاضَل بين الذكورية على الجودة. */
-  try{const voices=window.speechSynthesis.getVoices()||[];const want=ar?'ar':'en';
-   const pool=voices.filter(v=>v.lang?.toLowerCase().startsWith(want));
-   const male=(v:SpeechSynthesisVoice)=>/male|رجل|ذكر|hamed|majed|maged|omar|khalid|tarik|amr|daniel|fred|george|rishi/i.test(v.name)&&!/female|امرأة|أنثى/i.test(v.name);
-   const fine=(v:SpeechSynthesisVoice)=>/natural|enhanced|premium|neural/i.test(v.name);
-   const men=pool.filter(male);
-   const best=men.find(fine)||men[0]||pool.find(fine)||pool[0];if(best)u.voice=best;}catch{}
-  u.rate=.9;u.pitch=.92;u.onend=afterCue;u.onerror=afterCue;window.speechSynthesis.speak(u);}else afterCue()};
+ const speakTransition=()=>{if(!store.finishCurrentQuestionSegment())return;const transition=passageTransitionPlan({isLastQuestion,ar,cue:policy.questions.transitionCue});const proceed=()=>{if(transition.autoAdvance)nextQuestion()};const afterCue=()=>window.setTimeout(proceed,transition.delayMs);if(!transition.enabled){afterCue();return;}let fallbackUsed=false;/* لا نطق آليّ من المتصفح (قاعدة المالك: لا صوت منطوق من البرنامج): إن تعذّر مقطع الخادم نُكمل الانتقال بصمت. */const speakFallback=()=>{if(fallbackUsed)return;fallbackUsed=true;afterCue()};
  const playCueUrl=(url:string,onFail:()=>void)=>{if(typeof Audio==='undefined'){onFail();return}try{transitionAudioRef.current?.pause();const player=new Audio(url);transitionAudioRef.current=player;player.onended=afterCue;player.onerror=onFail;void player.play().catch(onFail)}catch{onFail()}};
- /* العبارة ثابتة «حسبك»: صوت الخادم لها (مخزَّن بعد أول توليد)، ثم نطق الجهاز.
+ /* العبارة ثابتة «حسبك»: صوت الخادم لها (مخزَّن بعد أول توليد)، وإن تعذّر يُكمل الانتقال بصمت.
     لا مقطع مدمج لها بعد، ولا نص قرآني في TTS. */
  playCueUrl(`/api/public/cue-audio?text=${encodeURIComponent(transition.phrase)}`,speakFallback)};
 

@@ -250,8 +250,8 @@ test('the spoken cue is a male voice everywhere it is produced', () => {
   assert.match(read('server/cue-tts.ts'), /MIZAN_CUE_TTS_VOICE \|\| 'Algenib'/);
   assert.match(read('scripts/generate-cue-audio.mjs'), /MIZAN_CUE_TTS_VOICE \|\| 'Algenib'/);
   const judge = read('src/components/judge/JudgeOS.tsx');
-  assert.match(judge, /const men=pool\.filter\(male\)/, 'the device fallback prefers a male voice before quality');
-  assert.match(judge, /const best=men\.find\(fine\)\|\|men\[0\]\|\|pool\.find\(fine\)\|\|pool\[0\]/);
+  // The owner's rule is no spoken output from the program: the browser's own voice (speechSynthesis) is gone, so there is no device fallback to prefer a voice in.
+  assert.doesNotMatch(judge, /speechSynthesis|SpeechSynthesisUtterance/, 'no device speech in the judge surface');
 });
 
 /* ── ٦ — البوابة للموضع الأول وحده ────────────────────────────────────── */
