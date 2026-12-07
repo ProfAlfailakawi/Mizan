@@ -113,7 +113,11 @@ final class MizanNative: ObservableObject {
 
     private func readingChanged() {
         guard let d = resource.value else { return }
-        MizanCompanion.shared.update(d)
+        // A reading shown from the offline cache is not an event: it never starts or changes a Live Activity.
+        var fresh = true
+        var readAt = Date()
+        if case .loaded(_, let stale, let savedAt) = resource.state { fresh = !stale; readAt = savedAt ?? readAt }
+        MizanCompanion.shared.update(d, fresh: fresh, readAt: readAt)
     }
 
     // MARK: Page
