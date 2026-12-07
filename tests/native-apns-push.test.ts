@@ -70,7 +70,7 @@ test('request: HTTP/2 headers, ES256 provider token, payload with url', async ()
   assert.equal(JSON.parse(Buffer.from(p, 'base64url').toString()).iss, 'TEAMID1234');
   assert.ok(verify('sha256', Buffer.from(`${h}.${p}`), { key: publicKey, dsaEncoding: 'ieee-p1363' }, Buffer.from(sig, 'base64url')));
   const body = JSON.parse(c.body);
-  assert.equal(body.aps.alert.title, 'عنوان'); assert.equal(body.url, '#identity?tab=x');
+  assert.equal(body.aps.alert.title, 'عنوان'); assert.equal(body.url, '#identity?tab=x'); assert.equal(body.aps.category, 'MIZAN_ALERT');
   const sb = fakeApple(() => ({ status: 200 }));
   await createApnsSender({ env: () => ({ ...ENV, APNS_ENV: 'sandbox' }), connect: sb.connect }).send(T1, { title: 't' });
   assert.equal(sb.calls[0].origin, APNS_SANDBOX_ORIGIN);

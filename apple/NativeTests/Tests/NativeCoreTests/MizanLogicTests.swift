@@ -95,6 +95,9 @@ final class MizanLogicTests: XCTestCase {
         let json = String(decoding: try JSONEncoder().encode(b), as: UTF8.self)
         XCTAssertFalse(json.contains("score"))
         XCTAssertFalse(json.contains("@"))
+        XCTAssertFalse(json.contains("A-101"), "the access code never reaches the lock screen")
+        XCTAssertFalse(json.contains("علي"), "the name never reaches the lock screen")
+        XCTAssertFalse(json.contains("\"name\""))
     }
 
     func testBriefingForJudgeAndAdmin() throws {

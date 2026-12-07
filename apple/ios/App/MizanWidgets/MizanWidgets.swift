@@ -20,7 +20,7 @@ struct MizanProvider: TimelineProvider {
         let now = Date()
         completion(Timeline(entries: [MizanEntry(date: now, briefing: MizanShared.readBriefing())], policy: .after(now.addingTimeInterval(30 * 60))))
     }
-    static let sample = MizanBriefing(account: "", role: "participant", name: "", updatedAt: Date(), headline: "قبلك 3 في الطابور",
+    static let sample = MizanBriefing(account: "", role: "participant", updatedAt: Date(), headline: "قبلك 3 في الطابور",
                                       detail: "انتظار تقريبي 24 دقيقة", primary: 1, primaryLabel: "تنبيه جديد", secondary: 3, secondaryLabel: "قبلك", destination: "journey")
 }
 

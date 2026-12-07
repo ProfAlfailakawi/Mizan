@@ -3,12 +3,11 @@ import Foundation
 // MARK: - What the widgets show (a reading of what the person's own screens already show)
 //
 // Written by the app, read by the widget extension. It holds no token, cookie or password, and no score:
-// not even a published one (a Lock Screen is a poor place for a result). Foundation only, so tests run it.
+// not even a published one (a Lock Screen is a poor place for a result), and no name and no access code. Foundation only, so tests run it.
 
 struct MizanBriefing: Codable, Equatable {
     var account: String
     var role: String
-    var name: String
     var updatedAt: Date
     /// The one line that matters now, and the quieter line under it.
     var headline: String

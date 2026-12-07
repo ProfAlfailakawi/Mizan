@@ -50,7 +50,7 @@ export function apnsProviderToken(config: Pick<ApnsConfig, 'key' | 'keyId' | 'te
 /** العنوان والنص، والرابط (داخل الموقع) في url ليفتحه التطبيق عند اللمس. */
 export function apnsPayload(message: PushMessage): string {
   return JSON.stringify({
-    aps: { alert: { title: message.title, ...(message.body ? { body: message.body } : {}) }, sound: 'default', ...(message.tag ? { 'thread-id': message.tag } : {}) },
+    aps: { alert: { title: message.title, ...(message.body ? { body: message.body } : {}) }, sound: 'default', category: 'MIZAN_ALERT', ...(message.tag ? { 'thread-id': message.tag } : {}) },
     ...(message.url ? { url: message.url } : {}),
   });
 }
