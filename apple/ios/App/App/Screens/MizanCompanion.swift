@@ -1,5 +1,8 @@
 import UIKit
 import WidgetKit
+#if canImport(ActivityKit)
+import ActivityKit
+#endif
 
 /// Everything that lives outside the app's own screens: the widget's reading, Spotlight entries for what the
 /// person has, and `mizan://open/<screen>` links. Home Screen quick actions and the destinations' Spotlight
@@ -12,7 +15,9 @@ final class MizanCompanion {
 
     // MARK: A new reading
 
-    func update(_ data: MizanData) {
+    func update(_ data: MizanData, fresh: Bool = true, readAt: Date = Date()) {
+        // `readAt` is when the page's answer arrived, so a card is never made to look fresher than the data behind it.
+        if fresh { MizanLive.shared.sync(MizanLiveState.make(from: data, now: readAt), role: data.snapshot?.role ?? "") }
         guard let b = MizanBriefing.make(from: data) else { return }
         // A different person than the one the widget shows must never see it: replace it whole.
         var previous = lastBriefing
@@ -27,6 +32,7 @@ final class MizanCompanion {
     /// Signed out (or another account): nothing of the last person remains outside the app.
     func forget() {
         lastBriefing = nil
+        MizanLive.shared.end()
         MizanShared.clear()
         WidgetCenter.shared.reloadAllTimelines()
         KitSpotlight.clear(domain: Self.spotlightDomain)
@@ -59,4 +65,37 @@ final class MizanCompanion {
         }
         return true
     }
+}
+
+// MARK: - Live Activity (Lock Screen and Dynamic Island)
+
+/// Starts, updates and ends the one Live Activity of the person's own competition event, locally (no push, no server, no App Group).
+/// It follows what the page publishes: it starts when the turn (or the judging session) starts, and ends the moment the data says it is over,
+/// on sign-out, or when another account signs in.
+@MainActor
+final class MizanLive {
+    static let shared = MizanLive()
+    #if canImport(ActivityKit)
+    func sync(_ state: MizanLiveState?, role: String) {
+        guard #available(iOS 16.2, *) else { return }
+        // A card left by a run that was killed is judged by the same rule as any other: kept only if the reading still shows the event.
+        guard let state, ActivityAuthorizationInfo().areActivitiesEnabled else { end(); return }
+        let content = ActivityContent(state: state, staleDate: state.staleDate)
+        let kind = role == "judge" || role == "head_judge" ? "judge" : "participant"
+        let running = Activity<MizanLiveAttributes>.activities
+        // The same kind of card is updated in place; a card of the other kind (another account) is replaced.
+        let same = running.first { $0.attributes.role == kind && $0.activityState == .active }
+        for other in running where other.id != same?.id { Task { await other.end(nil, dismissalPolicy: .immediate) } }
+        if let same { if same.content.state != state { Task { await same.update(content) } } }
+        else { _ = try? Activity.request(attributes: MizanLiveAttributes(role: kind), content: content, pushType: nil) }
+    }
+
+    func end() {
+        guard #available(iOS 16.2, *) else { return }
+        for a in Activity<MizanLiveAttributes>.activities { Task { await a.end(nil, dismissalPolicy: .immediate) } }
+    }
+    #else
+    func sync(_ state: MizanLiveState?, role: String) {}
+    func end() {}
+    #endif
 }

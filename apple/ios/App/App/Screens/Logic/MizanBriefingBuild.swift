@@ -30,3 +30,35 @@ extension MizanBriefing {
         return b
     }
 }
+
+// MARK: - The Live Activity's reading (only a real event the page has published)
+
+extension MizanLiveState {
+    /// Nil when nothing is happening that deserves a card: a participant not in the queue or the committee, a judge whose
+    /// committee is not testing, any manager, a competition that is paused or over.
+    static func make(from data: MizanData, now: Date = Date()) -> MizanLiveState? {
+        guard let s = data.snapshot, !s.account.isEmpty else { return nil }
+        // A paused or finished competition has no turn running, whatever a stale row still says.
+        if let c = s.competition, !c.status.isEmpty, c.status != "live" { return nil }
+        let english = !s.ar
+        if let me = s.participant {
+            switch me.status {
+            case "in_queue":
+                guard let q = me.queue else { return nil }
+                var expected = MizanText.parse(q.expectedAt)
+                if expected == nil || expected! <= now { expected = q.waitMinutes > 0 ? now.addingTimeInterval(Double(q.waitMinutes) * 60) : nil }
+                return MizanLiveState(kind: .queue, english: english, place: me.committee?.hall ?? "", count: max(0, q.ahead), done: 0, expected: expected, asOf: now)
+            case "in_session":
+                return MizanLiveState(kind: .session, english: english, place: me.committee?.hall ?? "", count: 0, done: 0, expected: nil, asOf: now)
+            default: return nil
+            }
+        }
+        if let j = s.judge, j.inSession {
+            let c = j.committee
+            // A rough clearing time, only when the committee has an average to go by.
+            let estimate: Date? = (c?.averageMinutes ?? 0) > 0 && j.waiting > 0 ? now.addingTimeInterval(Double(j.waiting * (c?.averageMinutes ?? 0)) * 60) : nil
+            return MizanLiveState(kind: .panel, english: english, place: c?.name ?? "", count: max(0, j.waiting), done: max(0, c?.completed ?? 0), expected: estimate, asOf: now)
+        }
+        return nil
+    }
+}

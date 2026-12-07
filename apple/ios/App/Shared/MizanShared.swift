@@ -52,6 +52,18 @@ enum MizanShared {
     static func clear() { SecItemDelete(query() as CFDictionary) }
 }
 
+#if canImport(ActivityKit) && os(iOS)
+import ActivityKit
+
+/// Shared by the app (which starts it) and the widget extension (which draws it).
+@available(iOS 16.1, *)
+struct MizanLiveAttributes: ActivityAttributes {
+    typealias ContentState = MizanLiveState
+    /// "participant" or "judge": only for telling the two kinds of card apart.
+    var role: String
+}
+#endif
+
 /// The shell's own colours (Assets ShellAccent / ShellBackground), not new ones.
 enum MizanPalette {
     static let green = Color(red: 15 / 255, green: 92 / 255, blue: 74 / 255)

@@ -1,9 +1,15 @@
 import WidgetKit
 import SwiftUI
+#if canImport(ActivityKit) && os(iOS)
+import ActivityKit
+#endif
 
 @main
 struct MizanWidgetsBundle: WidgetBundle {
-    var body: some Widget { MizanNowWidget() }
+    var body: some Widget {
+        MizanNowWidget()
+        if #available(iOS 16.2, *) { MizanCompetitionLiveActivity() }
+    }
 }
 
 struct MizanEntry: TimelineEntry {
@@ -134,3 +140,160 @@ struct MizanNowView: View {
         }
     }
 }
+
+// MARK: - Live Activity: a turn in the queue, a turn in the committee, a judging session
+
+#if canImport(ActivityKit) && os(iOS)
+/// Contrast: white (and white at 80 %) on the green-to-deep-green ground is >= 7:1; the gold is the shell's own and reads at >= 6:1 on
+/// the deep green. The card keeps its own dark ground in light and dark appearance alike. Digits are always Latin.
+private enum LiveInk {
+    static let secondary = Color.white.opacity(0.80)
+    static let track = Color.white.opacity(0.22)
+}
+
+private extension View {
+    /// The system's clock follows the device's numerals; the site uses Latin digits everywhere, so the card does too.
+    func latinDigits() -> some View { environment(\.locale, Locale(identifier: "en_US_POSIX")) }
+}
+
+private enum MizanLiveText {
+    static func title(_ s: MizanLiveState) -> String {
+        switch s.kind {
+        case .queue: return s.english ? "Your turn in the queue" : "دورك في الطابور"
+        case .session: return s.english ? "Your turn is on" : "دورك الآن"
+        case .panel: return s.english ? "Judging in progress" : "جلسة التحكيم جارية"
+        }
+    }
+    static func symbol(_ s: MizanLiveState) -> String {
+        switch s.kind {
+        case .queue: return "person.3.sequence.fill"
+        case .session: return "checkmark.seal.fill"
+        case .panel: return "scalemass.fill"
+        }
+    }
+    /// «قبلك 3» / «3 waiting · 12 done»
+    static func countLine(_ s: MizanLiveState) -> String {
+        switch s.kind {
+        case .queue: return s.english ? "\(s.count) before you" : "قبلك \(s.count)"
+        case .session: return s.english ? "Inside the committee" : "داخل اللجنة"
+        case .panel: return s.english ? "\(s.count) waiting · \(s.done) done" : "\(s.count) في الانتظار · \(s.done) منجز"
+        }
+    }
+    static func place(_ s: MizanLiveState) -> String { s.place }
+    static func staleHint(_ english: Bool) -> String { english ? "Open the app to refresh" : "افتح التطبيق للتحديث" }
+    static func timerCaption(_ s: MizanLiveState) -> String {
+        s.kind == .panel ? (s.english ? "Estimated" : "تقدير") : (s.english ? "Expected" : "المتوقع")
+    }
+}
+
+@available(iOS 16.2, *)
+struct MizanCompetitionLiveActivity: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: MizanLiveAttributes.self) { context in
+            MizanLiveCard(state: context.state, stale: context.isStale)
+                .padding(16)
+                .background(MizanPalette.field)
+                .activityBackgroundTint(MizanPalette.deep)
+                .activitySystemActionForegroundColor(MizanPalette.gold)
+                .widgetURL(MizanLink.url(context.state.destination))
+        } dynamicIsland: { context in
+            let s = context.state
+            return DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) { MizanLiveGlyph(state: s).frame(width: 34, height: 34) }
+                DynamicIslandExpandedRegion(.trailing) {
+                    MizanLiveBigNumber(state: s).font(.title3.weight(.bold).monospacedDigit()).foregroundStyle(.white)
+                        .frame(maxWidth: 84, alignment: .trailing)
+                }
+                DynamicIslandExpandedRegion(.center) {
+                    Text(MizanLiveText.title(s)).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
+                }
+                DynamicIslandExpandedRegion(.bottom) {
+                    Text([MizanLiveText.countLine(s), MizanLiveText.place(s)].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.caption).foregroundStyle(LiveInk.secondary).lineLimit(2)
+                }
+            } compactLeading: {
+                Image(systemName: MizanLiveText.symbol(s)).foregroundStyle(MizanPalette.gold)
+            } compactTrailing: {
+                MizanLiveCompactValue(state: s).font(.caption.weight(.semibold).monospacedDigit()).frame(maxWidth: 48)
+            } minimal: {
+                Image(systemName: MizanLiveText.symbol(s)).foregroundStyle(MizanPalette.gold)
+            }
+            .keylineTint(MizanPalette.gold)
+            .widgetURL(MizanLink.url(s.destination))
+        }
+    }
+}
+
+/// The big number: the time left when the page gave one, else the count.
+@available(iOS 16.2, *)
+private struct MizanLiveBigNumber: View {
+    let state: MizanLiveState
+    var body: some View {
+        let now = Date()   // one reading of the clock: a range whose start has passed its end would trap
+        if let end = state.timerEnd(at: now) {
+            Text(timerInterval: now...end, pauseTime: nil, countsDown: true, showsHours: false)
+                .monospacedDigit().multilineTextAlignment(.trailing).latinDigits()
+        } else if state.kind == .session {
+            Image(systemName: "checkmark").foregroundStyle(MizanPalette.gold)
+        } else {
+            Text(verbatim: String(state.count)).monospacedDigit()
+        }
+    }
+}
+
+@available(iOS 16.2, *)
+private struct MizanLiveCompactValue: View {
+    let state: MizanLiveState
+    var body: some View {
+        if state.kind == .session { Image(systemName: "checkmark").foregroundStyle(MizanPalette.gold) }
+        else { Text(verbatim: String(state.count)).monospacedDigit() }
+    }
+}
+
+@available(iOS 16.2, *)
+private struct MizanLiveGlyph: View {
+    let state: MizanLiveState
+    var body: some View {
+        ZStack {
+            Circle().fill(Color.white.opacity(0.14))
+            Image(systemName: MizanLiveText.symbol(state)).font(.system(size: 15, weight: .bold)).foregroundStyle(MizanPalette.gold)
+        }
+    }
+}
+
+@available(iOS 16.2, *)
+private struct MizanLiveCard: View {
+    let state: MizanLiveState
+    let stale: Bool
+    @Environment(\.dynamicTypeSize) private var type
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 12) {
+                MizanLiveGlyph(state: state).frame(width: 40, height: 40)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(state.english ? "Mizan" : "ميزان").font(.caption.weight(.semibold)).foregroundStyle(MizanPalette.gold)
+                    Text(MizanLiveText.title(state)).font(.headline).foregroundStyle(.white)
+                        .lineLimit(type.isAccessibilitySize ? 3 : 2).fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .trailing, spacing: 2) {
+                    MizanLiveBigNumber(state: state).font(.title2.weight(.bold).monospacedDigit()).foregroundStyle(.white)
+                    if state.timerEnd() != nil {
+                        Text(MizanLiveText.timerCaption(state)).font(.caption2).foregroundStyle(LiveInk.secondary)
+                    }
+                }
+                .frame(minWidth: 56, alignment: .trailing)
+            }
+            Text([MizanLiveText.countLine(state), MizanLiveText.place(state)].filter { !$0.isEmpty }.joined(separator: " · "))
+                .font(.subheadline).foregroundStyle(LiveInk.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            if stale {
+                Label(MizanLiveText.staleHint(state.english), systemImage: "arrow.triangle.2.circlepath").font(.caption2).foregroundStyle(MizanPalette.gold)
+            }
+        }
+        // The queue position is about one person: the system's own redaction applies where it applies it.
+        .privacySensitive()
+        .latinDigits()
+        .environment(\.layoutDirection, state.english ? .leftToRight : .rightToLeft)
+    }
+}
+#endif
