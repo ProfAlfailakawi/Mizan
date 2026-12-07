@@ -83,8 +83,8 @@ enum KitTheme {
     static var textPrimary: Color { pick(palette.textPrimary, "#171C1A", "#ECEFE9") }
     static var textSecondary: Color { pick(palette.textSecondary, "#5B635E", "#A3ABA5") }
     // Meaning (never decorative)
-    static var success: Color { pick(palette.success, "#2E7D5B", "#58B88C") }
-    static var warning: Color { pick(palette.warning, "#A66A00", "#E0A53C") }
+    static var success: Color { pick(palette.success, "#276B4E", "#58B88C") }
+    static var warning: Color { pick(palette.warning, "#855400", "#E0A53C") }
     static var danger: Color { pick(palette.danger, "#B3261E", "#F0867F") }
     static var info: Color { pick(palette.info, "#2F5F8A", "#7FB0DD") }
 
@@ -98,22 +98,41 @@ enum KitTheme {
     static func number(_ style: Font.TextStyle = .title2) -> Font { .system(style, design: .rounded).weight(.bold).monospacedDigit() }
 }
 
-/// The same card everywhere: surface, quiet hairline, soft shadow.
+/// The same card everywhere: surface, a hairline that catches light along its top edge, and a two-layer shadow for depth.
 struct KitCard: ViewModifier {
     var padding: CGFloat = KitTheme.Space.l
+    @Environment(\.colorScheme) private var scheme
     func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: KitTheme.Radius.m, style: .continuous)
         content
             .padding(padding)
-            .background(KitTheme.surface, in: RoundedRectangle(cornerRadius: KitTheme.Radius.m, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: KitTheme.Radius.m, style: .continuous).strokeBorder(KitTheme.separator.opacity(0.7), lineWidth: 0.5))
-            .shadow(color: .black.opacity(0.04), radius: 6, y: 2)
+            .background(
+                shape.fill(LinearGradient(colors: [KitTheme.surface, KitTheme.surface.opacity(scheme == .dark ? 0.94 : 0.97)], startPoint: .top, endPoint: .bottom))
+            )
+            .overlay(shape.strokeBorder(
+                LinearGradient(colors: [KitTheme.accent.opacity(scheme == .dark ? 0.30 : 0.18), KitTheme.separator.opacity(0.7)], startPoint: .top, endPoint: .bottom),
+                lineWidth: 0.6))
+            .shadow(color: .black.opacity(scheme == .dark ? 0.35 : 0.05), radius: 12, y: 6)
+            .shadow(color: .black.opacity(scheme == .dark ? 0.25 : 0.04), radius: 2, y: 1)
     }
 }
 
 extension View {
     func kitCard(padding: CGFloat = KitTheme.Space.l) -> some View { modifier(KitCard(padding: padding)) }
-    /// The screen's own backdrop, edge to edge.
-    func kitBackdrop() -> some View { background(KitTheme.background.ignoresSafeArea()) }
+    /// The screen's own backdrop, edge to edge: the app's background with a soft wash of its brand colour from the top.
+    func kitBackdrop() -> some View { background(KitBackdrop().ignoresSafeArea()) }
+}
+
+struct KitBackdrop: View {
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        ZStack(alignment: .top) {
+            KitTheme.background
+            RadialGradient(colors: [KitTheme.accent.opacity(scheme == .dark ? 0.16 : 0.10), .clear], center: .top, startRadius: 0, endRadius: 420)
+                .frame(height: 460)
+                .allowsHitTesting(false)
+        }
+    }
 }
 
 /// A small coloured label: status, tone, count.

@@ -63,6 +63,8 @@ struct MizanNowView: View {
             }
         }
         .environment(\.layoutDirection, .rightToLeft)
+        // Queue position and status are about one person: redacted when the widget sits on the Lock Screen.
+        .privacySensitive()
         .fieldBackground(family)
     }
 

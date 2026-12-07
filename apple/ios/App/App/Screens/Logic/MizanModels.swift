@@ -323,6 +323,9 @@ enum MizanScreen: String, CaseIterable, Identifiable {
     case participantJourney, participantRecord
     case judgePanel
     case adminOverview, adminParticipants, adminResults
+    /// The same three read-only sections for the roles that do not have the manager's own page sections
+    /// (organization admin, operations manager, platform and operator owners): the shell adds them (`n.*`).
+    case orgOverview, orgParticipants, orgResults
     case competitions, alerts, search
 
     var id: String { rawValue }
@@ -336,6 +339,9 @@ enum MizanScreen: String, CaseIterable, Identifiable {
         case .adminOverview: return "overview"
         case .adminParticipants: return "participants"
         case .adminResults: return "results"
+        case .orgOverview: return "n.overview"
+        case .orgParticipants: return "n.participants"
+        case .orgResults: return "n.results"
         case .competitions: return "n.competitions"
         case .alerts: return "n.alerts"
         case .search: return "n.search"
@@ -350,6 +356,9 @@ enum MizanScreen: String, CaseIterable, Identifiable {
         case .adminOverview: return "نظرة عامة"
         case .adminParticipants: return "المشاركون"
         case .adminResults: return "النتائج"
+        case .orgOverview: return "نظرة المسابقة"
+        case .orgParticipants: return "المشاركون"
+        case .orgResults: return "النتائج"
         case .competitions: return "المسابقات"
         case .alerts: return "التنبيهات"
         case .search: return "بحث"
@@ -364,6 +373,9 @@ enum MizanScreen: String, CaseIterable, Identifiable {
         case .adminOverview: return "square.grid.2x2"
         case .adminParticipants: return "person.3"
         case .adminResults: return "rosette"
+        case .orgOverview: return "square.grid.2x2"
+        case .orgParticipants: return "person.3"
+        case .orgResults: return "rosette"
         case .competitions: return "trophy"
         case .alerts: return "bell"
         case .search: return "magnifyingglass"
@@ -373,6 +385,10 @@ enum MizanScreen: String, CaseIterable, Identifiable {
     static let judgeRoles: Set<String> = ["judge", "head_judge"]
     static let adminRoles: Set<String> = ["comp_admin", "org_admin", "ops_manager", "super_admin", "operator_owner", "operator_admin"]
     static let rosterRoles: Set<String> = ["comp_admin", "org_admin", "ops_manager"]
+
+    /// Where a search hit for the current competition opens: the manager's own page sections, or the shell's for the other roles.
+    static func overview(for role: String) -> MizanScreen { role == "comp_admin" ? .adminOverview : .orgOverview }
+    static func participants(for role: String) -> MizanScreen { role == "comp_admin" ? .adminParticipants : .orgParticipants }
 
     /// The native screen for a destination, only for a role that owns it. Anything else stays web.
     static func screen(for id: String?, role: String?) -> MizanScreen? {
@@ -385,6 +401,10 @@ enum MizanScreen: String, CaseIterable, Identifiable {
         case "overview": return role == "comp_admin" ? .adminOverview : nil
         case "participants": return role == "comp_admin" ? .adminParticipants : nil
         case "results": return role == "comp_admin" ? .adminResults : nil
+        // The overview of the current competition for every administrative role; the name list and the sealed results only where the web shows them.
+        case "n.overview": return adminRoles.contains(role) && role != "comp_admin" ? .orgOverview : nil
+        case "n.participants": return rosterRoles.contains(role) && role != "comp_admin" ? .orgParticipants : nil
+        case "n.results": return rosterRoles.contains(role) && role != "comp_admin" ? .orgResults : nil
         case "n.competitions": return adminRoles.contains(role) ? .competitions : nil
         case "n.alerts": return .alerts
         case "n.search": return .search
@@ -397,6 +417,8 @@ enum MizanScreen: String, CaseIterable, Identifiable {
         guard let role, !role.isEmpty else { return [] }
         var out: [MizanScreen] = []
         if judgeRoles.contains(role) { out.append(.judgePanel) }
+        if adminRoles.contains(role), role != "comp_admin" { out.append(.orgOverview) }
+        if rosterRoles.contains(role), role != "comp_admin" { out.append(contentsOf: [.orgParticipants, .orgResults]) }
         if adminRoles.contains(role) { out.append(.competitions) }
         out.append(.alerts)
         out.append(.search)
@@ -432,11 +454,11 @@ enum MizanSearch {
             for p in admin.participants where match(p.name, p.code, p.category) {
                 out.append(MizanHit(id: "p:" + p.id, title: p.name.isEmpty ? p.code : p.name,
                                     subtitle: [p.code, MizanText.participantStatus(p.status), p.category].filter { !$0.isEmpty }.joined(separator: " · "),
-                                    symbol: "person", screen: .adminParticipants))
+                                    symbol: "person", screen: MizanScreen.participants(for: snap.role)))
             }
             for c in admin.committees where match(c.name, c.code, c.hall) {
                 out.append(MizanHit(id: "c:" + c.id, title: c.name, subtitle: [c.code, c.hall, MizanText.committeeStatus(c.status)].filter { !$0.isEmpty }.joined(separator: " · "),
-                                    symbol: "person.3.sequence", screen: .adminOverview))
+                                    symbol: "person.3.sequence", screen: MizanScreen.overview(for: snap.role)))
             }
         }
         for c in snap.competitions where match(c.name, c.edition, c.venue) {

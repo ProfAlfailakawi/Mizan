@@ -8,6 +8,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { auth } from '../../lib/firebase';
 import { IS_DEMO_SESSION, useAppStore } from '../../lib/store';
+import { isAppleNativeShell } from '../../lib/appleNativeShell';
 import { ct, commercialErrorText, formatDate, formatMoney, termLastDay, type CommercialKey } from '../../lib/commercial-i18n';
 import { CLONE_PARTS, suggestNextEditionLabel, type ClonePart } from '../../lib/competition-clone';
 import { Check, Gauge, Building2, UsersRound, WalletCards } from 'lucide-react';
@@ -83,7 +84,7 @@ const inputCls = 'w-full rounded-xl border border-[#d8d6ce] bg-white px-3 py-2 t
 
 /* ═════════════════════ اشتراك الجهة ═════════════════════ */
 
-export const OrganizationSubscriptionPanel: React.FC<{ organizationId?: string }> = ({ organizationId }) => {
+const OrganizationSubscriptionPanelWeb: React.FC<{ organizationId?: string }> = ({ organizationId }) => {
   const locale = useLocale();
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState<ApiError | null>(null);
@@ -166,7 +167,7 @@ export const OrganizationSubscriptionPanel: React.FC<{ organizationId?: string }
 
 /* ═════════════════════ لوحة المشغّل ═════════════════════ */
 
-export const OperatorCommercialPanel: React.FC = () => {
+const OperatorCommercialPanelWeb: React.FC = () => {
   const locale = useLocale();
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState<ApiError | null>(null);
@@ -381,6 +382,11 @@ const OperatorPricing: React.FC<{ data: any; reload: () => Promise<void>; onErro
 
 /* ═════════════════════ العلامة والنطاق ═════════════════════ */
 
+/* App Store 3.1.1: plans, prices, wallet and subscription surfaces are not shown inside the iOS app (the website keeps them). */
+export const OrganizationSubscriptionPanel: React.FC<{ organizationId?: string }> = (props) => isAppleNativeShell() ? null : <OrganizationSubscriptionPanelWeb {...props} />;
+export const OperatorCommercialPanel: React.FC = () => isAppleNativeShell() ? null : <OperatorCommercialPanelWeb />;
+export const PlatformCommercialPanel: React.FC = () => isAppleNativeShell() ? null : <PlatformCommercialPanelWeb />;
+
 export const BrandEditor: React.FC<{ ownerType: 'operator' | 'organization'; ownerId: string }> = ({ ownerType, ownerId }) => {
   const locale = useLocale();
   const [data, setData] = useState<any>(null);
@@ -433,7 +439,7 @@ export const BrandEditor: React.FC<{ ownerType: 'operator' | 'organization'; own
 
 /* ═════════════════════ لوحة المنصّة ═════════════════════ */
 
-export const PlatformCommercialPanel: React.FC = () => {
+const PlatformCommercialPanelWeb: React.FC = () => {
   const locale = useLocale();
   const [data, setData] = useState<any>(null);
   const [error, setError] = useState<ApiError | null>(null);
