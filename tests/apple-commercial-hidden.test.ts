@@ -16,3 +16,8 @@ test('the commercial panels render nothing in the Apple shell and the judge surf
   const judge = fs.readFileSync('src/components/judge/JudgeOS.tsx', 'utf8');
   assert.doesNotMatch(judge, /speechSynthesis|SpeechSynthesisUtterance/);
 });
+
+test('the Apple shell never plays the spoken passage cue', () => {
+  const judge = fs.readFileSync('src/components/judge/JudgeOS.tsx', 'utf8');
+  assert.match(judge, /!transition\.enabled\|\|isAppleNativeShell\(\)/);
+});
