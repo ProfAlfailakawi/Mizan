@@ -25,6 +25,7 @@ import { Badge } from '../design-system/Badge';
 import { QuranIntelligenceDock } from './QuranIntelligenceDock';
 import { type ReplayMark } from './RecitationReplay';
 import { SessionStrip } from './SessionStrip';
+import { LiveBalance } from './LiveBalance';
 import { fetchJudgeFollowStatus, fetchQuranIntelligenceCapabilities, fetchQuranPassageIntelligence, fetchQuranReadingGuard, fetchQuranSessionEvidence, postQuranHumanMarker, quranReadingIdForPackage, resetQuranAlignment, submitJudgeFollowChunk, submitQuranAlignmentChunk, type QuranAlignmentResult, type QuranPassageIntelligence, type QuranReadingGuard, type QuranReadingId, type QuranSessionEvidence } from '../../lib/quran-intelligence';
 import { framedChunk, microphoneErrorNote } from '../../lib/microphone-capture';
 
@@ -777,6 +778,8 @@ export const JudgeOS: React.FC = () => {
 
    <div className="mizan-judge-hud">
     <div className="m" data-loss="true" data-zero={deductions===0?'true':undefined}>
+     {/* توقيع ميزان: الميزان يميل حيًّا مع الخصم، ويبقى متّزنًا حين تُخفي السياسة الحصيلة. */}
+     <LiveBalance deductions={deductions} fullScore={ruleSet.criteria.reduce((sum,c)=>sum+(Number(c.maxScore)||0),0)} visible={showRunningScore}/>
      <b dir="ltr">{showRunningScore?(deductions.toFixed(2)==='0.00'?'0.00':`−${deductions.toFixed(2)}`):String(activeSession.events.filter(e=>!e.reversed).length)}</b>
      <span>{showRunningScore?(ar?'الخصم':'Deducted'):(ar?'الملاحظات':'Marks')}</span>
     </div>

@@ -239,8 +239,9 @@ export const MarketingSite: React.FC = () => {
               </a>
             </div>
           </div>
-          <nav aria-label="أقسام الصفحة" className="md:hidden -mx-4 flex gap-1.5 overflow-x-auto px-4 pb-2.5 text-[12px] font-bold [scrollbar-width:none]">
-            {NAV_LINKS.map(l => <a key={l.href} href={l.href} className="inline-flex min-h-10 shrink-0 items-center rounded-full px-3.5" style={{ border: '1px solid var(--line)', background: 'var(--surface)' }}>{l.label}</a>)}
+          {/* الهاتف: سطرٌ هادئ من أربع كلمات بلا كبسولات — كانت أربع كبسولات بحدود تبدو صفّاً ثانياً من الأزرار. */}
+          <nav aria-label="أقسام الصفحة" className="md:hidden -mx-4 flex justify-between gap-1 overflow-x-auto px-3 pb-1 text-[13px] font-bold [scrollbar-width:none]">
+            {NAV_LINKS.map(l => <a key={l.href} href={l.href} className="inline-flex min-h-10 shrink-0 items-center rounded-lg px-2.5 mizan-muted hover:text-[var(--ink)]">{l.label}</a>)}
           </nav>
         </div>
       </header>

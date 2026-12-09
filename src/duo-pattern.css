@@ -28,6 +28,9 @@ html[data-device="duo"]{
   --duo-glass-line:color-mix(in srgb, var(--line, #dfded7) 80%, transparent);
   --duo-glass-shadow:0 10px 30px rgba(20,36,30,.14);
 }
+/* تطبيق Apple، الدوو المغلق: الغلاف الأصلي يضع الصفحة تحت كبسولة الشريط الجانبي ويكتب data-duo-rail="1"
+   (TabsSide.railScript في NativeShell.swift)، فلا تحجز الصفحة أعلاها مرةً ثانية. */
+html[data-device="duo"][data-duo-rail="1"]{ --duo-safe-t:0px; --duo-pin-top:calc(3.5rem + 1rem) }
 
 /* ── 1) الترويسة: شريطٌ علوي بعرض الصفحة، مضغوط، بارتفاعه الطبيعي ───────────────────────── */
 html[data-device="duo"] header.mz-el-header{ position:sticky; top:0; padding-top:var(--duo-safe-t) }

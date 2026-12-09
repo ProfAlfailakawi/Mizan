@@ -3,6 +3,35 @@ import XCTest
 @testable import MizanLogic
 
 final class MizanLogicTests: XCTestCase {
+
+    /// The Duo rail shows only on positive evidence that the tabs run down the side.
+    func testTabsSideNeedsPositiveEvidence() {
+        XCTAssertTrue(TabsSide.onSide(visible: true, inWindow: true, width: 80, height: 620))
+        XCTAssertFalse(TabsSide.onSide(visible: true, inWindow: true, width: 390, height: 83), "bottom bar")
+        XCTAssertFalse(TabsSide.onSide(visible: false, inWindow: true, width: 80, height: 620), "hidden bar")
+        XCTAssertFalse(TabsSide.onSide(visible: true, inWindow: false, width: 80, height: 620), "bar not in a window")
+        XCTAssertFalse(TabsSide.onSide(visible: true, inWindow: true, width: 0, height: 0), "not laid out yet")
+        XCTAssertFalse(TabsSide.onSide(visible: true, inWindow: true, width: 0, height: 620), "zero width")
+        XCTAssertFalse(TabsSide.onSide(visible: true, inWindow: true, width: 90, height: 90), "square: no evidence")
+    }
+
+    /// Rail shown: the page sits below the bar and is told so; rail hidden: nothing changes.
+    func testDuoRailInsetsThePageAndMarksIt() {
+        XCTAssertFalse(TabsSide.ignoresTop(requested: true, railShown: true), "never under the bar")
+        XCTAssertTrue(TabsSide.ignoresTop(requested: true, railShown: false), "hidden bar: unchanged")
+        XCTAssertFalse(TabsSide.ignoresTop(requested: false, railShown: false))
+        XCTAssertEqual(TabsSide.railScript(true), "document.documentElement.setAttribute('data-duo-rail','1')")
+        XCTAssertEqual(TabsSide.railScript(false), "document.documentElement.removeAttribute('data-duo-rail')")
+    }
+
+    /// `data-duo-rail` has one owner: bar shown + web view in a top-level web tab + signed in, nothing less.
+    func testDuoRailAttributeHasOneRule() {
+        XCTAssertTrue(TabsSide.railAttribute(barShown: true, webInRailedTab: true, signedIn: true))
+        XCTAssertFalse(TabsSide.railAttribute(barShown: false, webInRailedTab: true, signedIn: true), "bar hidden")
+        XCTAssertFalse(TabsSide.railAttribute(barShown: true, webInRailedTab: false, signedIn: true), "«المزيد», split, bare or a native screen")
+        XCTAssertFalse(TabsSide.railAttribute(barShown: true, webInRailedTab: true, signedIn: false), "signed out")
+    }
+
     private let full = """
     {"snapshot":{"v":1,"role":"participant","account":"u1","name":"علي","ar":true,
       "competition":{"id":"c1","name":"كأس القرآن","edition":"2027","status":"live","start":"2027-03-01","end":"2027-03-03","venue":"القاعة","registered":3,"approved":2,"attended":1,"day":1,"days":3},
@@ -58,13 +87,14 @@ final class MizanLogicTests: XCTestCase {
     }
 
     func testScreensBelongToTheirRoleOnly() {
-        XCTAssertEqual(MizanScreen.screen(for: "journey", role: "participant"), .participantJourney)
+        XCTAssertNil(MizanScreen.screen(for: "journey", role: "participant"), "web-first: the page is the screen")
+        XCTAssertNil(MizanScreen.screen(for: "record", role: "participant"))
         XCTAssertNil(MizanScreen.screen(for: "journey", role: "judge"))
         XCTAssertNil(MizanScreen.screen(for: "participants", role: "participant"))
         // The manager's work surfaces are the page itself (approve, bulk, export; seal, publish, ties, certificates).
         XCTAssertNil(MizanScreen.screen(for: "participants", role: "comp_admin"))
         XCTAssertNil(MizanScreen.screen(for: "results", role: "comp_admin"))
-        XCTAssertEqual(MizanScreen.screen(for: "overview", role: "comp_admin"), .adminOverview)
+        XCTAssertNil(MizanScreen.screen(for: "overview", role: "comp_admin"), "web-first: the manager's overview is the page")
         XCTAssertNil(MizanScreen.screen(for: "judging", role: "comp_admin"), "panels and judges stay in the page")
         XCTAssertNil(MizanScreen.screen(for: "home", role: "judge"), "live judging stays in the page")
         XCTAssertEqual(MizanScreen.screen(for: "n.panel", role: "head_judge"), .judgePanel)
@@ -110,9 +140,10 @@ final class MizanLogicTests: XCTestCase {
     }
 
     func testWebHandoffPicksAPageDestinationTheRoleSeesAsThePage() {
-        XCTAssertEqual(MizanScreen.webHandoff(destinations: ["journey", "prepare", "record", "n.alerts"], role: "participant"), "prepare")
-        XCTAssertNil(MizanScreen.webHandoff(destinations: ["journey", "record", "n.alerts", "__more"], role: "participant"), "no page underneath: no hand-off")
-        XCTAssertEqual(MizanScreen.webHandoff(destinations: ["overview", "engine", "participants"], role: "comp_admin"), "engine")
+        // Web-first (Dec 9 2026): journey, record and overview are the web pages themselves, so they are valid hand-offs.
+        XCTAssertEqual(MizanScreen.webHandoff(destinations: ["journey", "prepare", "record", "n.alerts"], role: "participant"), "journey")
+        XCTAssertNil(MizanScreen.webHandoff(destinations: ["n.alerts", "__more"], role: "participant"), "no page underneath: no hand-off")
+        XCTAssertEqual(MizanScreen.webHandoff(destinations: ["overview", "engine", "participants"], role: "comp_admin"), "overview")
         XCTAssertEqual(MizanScreen.webHandoff(destinations: ["home", "n.panel"], role: "judge"), "home")
     }
 

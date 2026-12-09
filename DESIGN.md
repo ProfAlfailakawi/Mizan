@@ -20,7 +20,7 @@ typography:
   latin:   { family: '"Inter", ui-sans-serif, system-ui, sans-serif', weight: "400–800" }
 rounded: { sm: "10px", md: "14px", lg: "20px", btn: "12px", input: "13px", pill: "999px" }
 spacing: { control-h: "46px", touch-min: "44px", touch-xl: "52px", header-h: "64px", shell-max: "1500px", page-x: "16px / 24px", dock-pad: "64px" }
-motion: { ease: "cubic-bezier(0.2, 0.7, 0.2, 1)", d1: "120ms", d2: "180ms", d3: "260ms", step: "40ms", ease-brand: "cubic-bezier(.22,.75,.22,1)" }
+motion: { ease: "cubic-bezier(0.2, 0.7, 0.2, 1)", d1: "120ms", d2: "180ms", d3: "260ms", step: "40ms", ease-brand: "cubic-bezier(.22,.75,.22,1)", ease-weigh: "cubic-bezier(.34,1.42,.5,1)" }
 ---
 
 # DESIGN.md — ميزان
@@ -244,6 +244,7 @@ Tailwind v4 بلا `@theme`: الرموز متغيّرات CSS في `:root` (`sr
 **الحركة**
 
 - ثلاث مدد: 120ms و180ms و260ms، ومنحنى واحد `cubic-bezier(.2,.7,.2,1)`.
+- استثناءٌ واحد: `--mz-ease-weigh` (`cubic-bezier(.34,1.42,.5,1)`، 900ms) للميزان الحيّ في لوحة المحكّم وحده — نابضُ وزنٍ يتجاوز قليلًا ثم يستقرّ، ولا يعمل مع تقليل الحركة.
 - `prefers-reduced-motion` يوقف الانتقالات والحركات معاً.
 
 **اللمس والتجاوب**
