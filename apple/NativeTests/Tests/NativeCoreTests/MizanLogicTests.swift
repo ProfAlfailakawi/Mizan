@@ -24,6 +24,14 @@ final class MizanLogicTests: XCTestCase {
         XCTAssertEqual(TabsSide.railScript(false), "document.documentElement.removeAttribute('data-duo-rail')")
     }
 
+    /// `data-duo-rail` has one owner: bar shown + web view in a top-level web tab + signed in, nothing less.
+    func testDuoRailAttributeHasOneRule() {
+        XCTAssertTrue(TabsSide.railAttribute(barShown: true, webInRailedTab: true, signedIn: true))
+        XCTAssertFalse(TabsSide.railAttribute(barShown: false, webInRailedTab: true, signedIn: true), "bar hidden")
+        XCTAssertFalse(TabsSide.railAttribute(barShown: true, webInRailedTab: false, signedIn: true), "«المزيد», split, bare or a native screen")
+        XCTAssertFalse(TabsSide.railAttribute(barShown: true, webInRailedTab: true, signedIn: false), "signed out")
+    }
+
     private let full = """
     {"snapshot":{"v":1,"role":"participant","account":"u1","name":"علي","ar":true,
       "competition":{"id":"c1","name":"كأس القرآن","edition":"2027","status":"live","start":"2027-03-01","end":"2027-03-03","venue":"القاعة","registered":3,"approved":2,"attended":1,"day":1,"days":3},

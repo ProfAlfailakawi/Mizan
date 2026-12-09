@@ -77,8 +77,28 @@ final class ShellModel: ObservableObject {
     @Published var tabsOnSide = false
     /// The Duo-closed rail bar is on screen above the selected web tab (set by `WebTabRail`).
     @Published private(set) var duoRailShown = false
+    /// The web view is hosted by a top-level web tab's slot and is the page on screen (set by `WebSlotController`).
+    @Published private(set) var webInRailedTab = false
+    private var railApplied = false
+    /// The single owner of `html[data-duo-rail]` (`TabsSide.railAttribute`); the slot's top edge follows it too.
+    var duoRailActive: Bool { TabsSide.railAttribute(barShown: duoRailShown, webInRailedTab: webInRailedTab, signedIn: signedIn) }
     func setDuoRail(_ on: Bool) {
         if duoRailShown != on { duoRailShown = on }
+        syncDuoRail()
+    }
+    func noteWebHost(railed: Bool) {
+        if webInRailedTab != railed { webInRailedTab = railed }
+        syncDuoRail()
+    }
+    /// The tabs went away (split, signed out): the hook never outlives them.
+    func clearDuoRail() {
+        if duoRailShown { duoRailShown = false }
+        syncDuoRail()
+    }
+    private func syncDuoRail() {
+        let on = duoRailActive
+        guard on != railApplied else { return }
+        railApplied = on
         run(TabsSide.railScript(on))
     }
     @Published var request: ShellRequest?
@@ -121,7 +141,8 @@ final class ShellModel: ObservableObject {
         }
         if (dict["kind"] as? String) == "ready" {
             if !pageReady { pageReady = true }
-                if duoRailShown { run(TabsSide.railScript(true)) }  // a reloaded page gets the hook again
+            // A loaded page starts without the hook: give it again, under the same rule.
+            if duoRailActive { run(TabsSide.railScript(true)) }
             #if DEBUG
             ShellDebug.readyHook(signedIn: signedIn)
             #endif
@@ -147,6 +168,7 @@ final class ShellModel: ObservableObject {
         let a = dict["active"] as? String
         if a != active { active = a; if a != nil { current = a } }
         if list.isEmpty, current != nil { current = nil }
+        if wasSignedIn && !signedIn { clearDuoRail() }  // signed out: the bare root never keeps the hook
         if !wasSignedIn && signedIn {
             pageReady = true
             let queue = pending
@@ -307,6 +329,7 @@ enum ShellScript {
 /// A container that takes the shared web view when it appears on screen.
 final class WebSlotController: UIViewController {
     var placement: ShellPlacement = .bare
+    var railed = false
     /// iPhone tabs: the page ends above the glass tab bar, so no web control sits under it.
     var stopsAtBottomBar = false
     private var bottom: NSLayoutConstraint?
@@ -384,6 +407,9 @@ final class WebSlotController: UIViewController {
         let model = ShellModel.shared
         let web = model.bridge
         model.placement = placement
+        // Wherever the web view goes, the rail hook follows (cleared in «المزيد», split, bare, under a native screen).
+        let railed = self.railed
+        DispatchQueue.main.async { model.noteWebHost(railed: railed) }
         #if DEBUG
         NSLog("[NativeShell] adopt placement=%@ already=%d", placement.rawValue, web.parent === self ? 1 : 0)
         #endif
@@ -433,15 +459,25 @@ final class WebSlotController: UIViewController {
 struct WebSlot: UIViewControllerRepresentable {
     var placement: ShellPlacement
     var stopsAtBottomBar = false
+    /// A top-level web tab's slot with the page on screen (the only place `data-duo-rail` may be set).
+    var railed = false
 
     func makeUIViewController(context: Context) -> WebSlotController {
         let c = WebSlotController()
         c.placement = placement
         c.stopsAtBottomBar = stopsAtBottomBar
+        c.railed = railed
         return c
     }
 
     func updateUIViewController(_ c: WebSlotController, context: Context) {
+        if c.railed != railed {
+            c.railed = railed
+            if ShellModel.shared.bridge.parent === c {
+                let on = railed
+                DispatchQueue.main.async { ShellModel.shared.noteWebHost(railed: on) }
+            }
+        }
         if c.placement != placement || c.stopsAtBottomBar != stopsAtBottomBar {
             c.placement = placement
             c.stopsAtBottomBar = stopsAtBottomBar
@@ -490,6 +526,7 @@ struct ShellRoot: View {
                     SplitShell(model: model)
                 } else {
                     TabsShell(model: model)
+                        .onDisappear { model.clearDuoRail() }
                 }
             }
             if curtain {
@@ -537,10 +574,6 @@ private func selectionHaptic() {
     UISelectionFeedbackGenerator().selectionChanged()
 }
 
-/// iPhone (and Duo closed): the system tab bar.
-/// Web-first tab roots (owner, Dec 9 2026): the page fills the tab. On iPhone Duo closed (tabs down the side) the rail's
-/// top capsule stays, exactly where a native screen's toolbar used to put it; everywhere else the bar stays hidden, so
-/// nothing native sits over the page and there is no second header.
 /// The web slot's safe-area edges. While the Duo-closed rail bar is shown the page never runs under the top edge,
 /// so it starts below the bar (`TabsSide.ignoresTop`); otherwise the slot keeps the edges it asked for.
 struct WebSlotEdges: ViewModifier {
@@ -548,11 +581,15 @@ struct WebSlotEdges: ViewModifier {
     @ObservedObject private var shell = ShellModel.shared
     func body(content: Content) -> some View {
         var e = edges
-        if !TabsSide.ignoresTop(requested: e.contains(.top), railShown: shell.duoRailShown) { e.remove(.top) }
+        if !TabsSide.ignoresTop(requested: e.contains(.top), railShown: shell.duoRailActive) { e.remove(.top) }
         return content.ignoresSafeArea(edges: e)
     }
 }
 
+/// iPhone (and Duo closed): the system tab bar.
+/// Web-first tab roots (owner, Dec 9 2026): the page fills the tab. On iPhone Duo closed (tabs down the side) the rail's
+/// top capsule stays, exactly where a native screen's toolbar used to put it; everywhere else the bar stays hidden, so
+/// nothing native sits over the page and there is no second header.
 struct WebTabRail<Buttons: View>: ViewModifier {
     let active: Bool
     /// Read again on every change of the shell: the bar shows only when at least one button will be drawn,
