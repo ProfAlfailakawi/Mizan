@@ -35,9 +35,11 @@ enum MizanTone {
 /// The journey as five quiet stations; the current one is marked and the finished ones are filled.
 struct MizanJourneyBar: View {
     let stage: Int
+    /// The participant's five stations by default; the competition's six on the overview.
+    var steps: [String] = MizanText.journeySteps
     var body: some View {
         HStack(alignment: .top, spacing: 0) {
-            ForEach(Array(MizanText.journeySteps.enumerated()), id: \.offset) { i, label in
+            ForEach(Array(steps.enumerated()), id: \.offset) { i, label in
                 let n = i + 1
                 VStack(spacing: 6) {
                     ZStack {

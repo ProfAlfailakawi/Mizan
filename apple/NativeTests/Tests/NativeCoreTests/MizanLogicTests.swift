@@ -61,7 +61,10 @@ final class MizanLogicTests: XCTestCase {
         XCTAssertEqual(MizanScreen.screen(for: "journey", role: "participant"), .participantJourney)
         XCTAssertNil(MizanScreen.screen(for: "journey", role: "judge"))
         XCTAssertNil(MizanScreen.screen(for: "participants", role: "participant"))
-        XCTAssertEqual(MizanScreen.screen(for: "participants", role: "comp_admin"), .adminParticipants)
+        // The manager's work surfaces are the page itself (approve, bulk, export; seal, publish, ties, certificates).
+        XCTAssertNil(MizanScreen.screen(for: "participants", role: "comp_admin"))
+        XCTAssertNil(MizanScreen.screen(for: "results", role: "comp_admin"))
+        XCTAssertEqual(MizanScreen.screen(for: "overview", role: "comp_admin"), .adminOverview)
         XCTAssertNil(MizanScreen.screen(for: "judging", role: "comp_admin"), "panels and judges stay in the page")
         XCTAssertNil(MizanScreen.screen(for: "home", role: "judge"), "live judging stays in the page")
         XCTAssertEqual(MizanScreen.screen(for: "n.panel", role: "head_judge"), .judgePanel)
@@ -93,7 +96,76 @@ final class MizanLogicTests: XCTestCase {
         // The native layer exposes no destination that records or changes a score, a result or a draw.
         let ids = MizanScreen.allCases.map(\.destination)
         for id in ids { XCTAssertFalse(id.contains("score") || id.contains("draw") || id.contains("seal") || id.contains("publish"), id) }
-        XCTAssertEqual(MizanNativeActions.allowed, Set(["markNotificationRead", "markAllNotificationsRead"]))
+        XCTAssertEqual(MizanNativeActions.allowed, Set(["markNotificationRead", "markAllNotificationsRead", "archiveNotification",
+                                                         "openNotificationReply", "openNotificationCompose", "selectCompetition"]))
+        for a in MizanNativeActions.allowed {
+            for word in ["score", "result", "seal", "publish", "draw", "question", "approve", "checkIn"] { XCTAssertFalse(a.localizedCaseInsensitiveContains(word), a) }
+        }
+    }
+
+    func testCompetitionJourneyStepFollowsThePage() {
+        XCTAssertEqual(["draft", "registration_open", "registration_closed", "live", "results_sealed", "results_published", "archived", "??"].map(MizanText.competitionStep),
+                       [0, 1, 2, 3, 4, 5, 6, 0])
+        XCTAssertEqual(MizanText.competitionSteps.count, 6)
+    }
+
+    func testWebHandoffPicksAPageDestinationTheRoleSeesAsThePage() {
+        XCTAssertEqual(MizanScreen.webHandoff(destinations: ["journey", "prepare", "record", "n.alerts"], role: "participant"), "prepare")
+        XCTAssertNil(MizanScreen.webHandoff(destinations: ["journey", "record", "n.alerts", "__more"], role: "participant"), "no page underneath: no hand-off")
+        XCTAssertEqual(MizanScreen.webHandoff(destinations: ["overview", "engine", "participants"], role: "comp_admin"), "engine")
+        XCTAssertEqual(MizanScreen.webHandoff(destinations: ["home", "n.panel"], role: "judge"), "home")
+    }
+
+    func testParticipantJourneyExtrasDecode() throws {
+        let d = try XCTUnwrap(MizanData.decode(#"""
+        {"snapshot":{"role":"participant","account":"u","participant":{"code":"A-1","status":"in_queue","stage":3,
+          "queue":{"number":3,"ticket":7,"size":5,"ahead":2,"waitMinutes":9,"expectedAt":""},
+          "transfer":{"from":"C2","to":"C1","waitedMinutes":12,"equity":true,"wouldBe":9,"fair":3,"reason":"عطل"},
+          "scope":{"text":"الأجزاء ١–٥","juz":5,"ayat":600,"blocked":false},
+          "passport":[{"competition":"الكأس","year":"2026","category":"الحفظ","verified":true}],
+          "selfCheckIn":true,"appeals":true,
+          "result":{"score":91.5,"status":"published","category":"الحفظ","sealed":true,"rank":2,"standing":{"percentage":91.5,"text":"ضمن المنافسة","threshold":80}}}}}
+        """#))
+        let p = try XCTUnwrap(d.snapshot?.participant)
+        XCTAssertEqual(p.queue?.ticketNumber, 7)
+        XCTAssertEqual(p.queue?.size, 5)
+        XCTAssertEqual(p.transfer?.fair, 3)
+        XCTAssertEqual(p.scope?.ayat, 600)
+        XCTAssertEqual(p.passport.first?.verified, true)
+        XCTAssertEqual(p.result?.rank, 2)
+        XCTAssertEqual(p.result?.standing?.threshold, 80)
+        XCTAssertTrue(p.selfCheckIn && p.appeals)
+        XCTAssertFalse(p.finished)
+        // A page a version behind: every new field is optional.
+        let old = try XCTUnwrap(MizanData.decode(#"{"snapshot":{"role":"participant","participant":{"code":"A-1","status":"tested","queue":{"number":4},"result":{"score":80}}}}"#))
+        XCTAssertEqual(old.snapshot?.participant?.queue?.ticketNumber, 4)
+        XCTAssertNil(old.snapshot?.participant?.result?.rank)
+        XCTAssertNil(old.snapshot?.participant?.result?.standing)
+        XCTAssertEqual(old.snapshot?.participant?.pass, "")
+        XCTAssertTrue(old.snapshot?.participant?.finished ?? false)
+    }
+
+    func testOverviewAttentionOrderAndAlertsBoxes() throws {
+        let d = try XCTUnwrap(MizanData.decode(#"""
+        {"snapshot":{"role":"comp_admin","admin":{"attention":[{"id":"a","title":"إعداد","kind":"setup","tone":"info"},{"id":"b","title":"عطل","kind":"incident","tone":"warning","count":3},{"id":"c","title":"مراجعة","kind":"review","tone":"critical"}],
+          "seal":{"approvals":1,"required":2},"registrationLink":"https://mizan-quran.web.app/#register?comp=c1",
+          "setup":[{"id":"identity","title":"الهوية","note":"","done":true},{"id":"open","title":"فتح التسجيل","note":"","done":false}],
+          "certificates":[{"number":"MZ-0001","code":"A-102","name":"عمر"}]}},
+         "notifications":{"canCompose":true,"rows":[{"id":"1","title":"أ","category":"admin","read":false,"replyable":true},{"id":"2","title":"ب","category":"system","read":true},{"id":"3","title":"موعد","category":"admin","read":true}]}}
+        """#))
+        let a = try XCTUnwrap(d.snapshot?.admin)
+        XCTAssertEqual(a.attentionSorted.map(\.id), ["c", "b", "a"])
+        XCTAssertEqual(a.seal.required, 2)
+        XCTAssertEqual(a.setup.filter(\.done).count, 1)
+        let n = try XCTUnwrap(d.notifications)
+        XCTAssertTrue(n.canCompose)
+        XCTAssertEqual(n.boxes().map(\.id), ["admin", "system"])
+        XCTAssertEqual(n.boxes().first?.unread, 1)
+        XCTAssertEqual(n.filtered("admin", query: "").map(\.id), ["1", "3"])
+        XCTAssertEqual(n.filtered("unread", query: "").map(\.id), ["1"])
+        XCTAssertEqual(n.filtered("all", query: "موعد").map(\.id), ["3"])
+        XCTAssertEqual(MizanSearch.hits("MZ-0001", data: d).first?.id, "cert:MZ-0001")
+        XCTAssertEqual(MizanSearch.hits("MZ-0001", data: d).first?.screen, .adminResults)
     }
 
     func testBriefingForParticipantCarriesNoResult() throws {
