@@ -8,7 +8,7 @@ import {buildStamp} from './scripts/build-stamp.mjs';
 
 // Default Firebase Web config matching Dockerfile / Cloud Build for local development
 const DEFAULT_FIREBASE_WEB_CONFIG: Record<string, string> = {
-  VITE_FIREBASE_API_KEY: 'AIzaSyAU13efq58hCJirGDyu9dZf8lzRatbhwcY',
+  VITE_FIREBASE_API_KEY: 'AIzaSyDJ1dmXgBf1-3RC5Ej4sNqqWH1BhK78Rz8',
   VITE_FIREBASE_AUTH_DOMAIN: 'mizan-f2ce3.firebaseapp.com',
   VITE_FIREBASE_PROJECT_ID: 'mizan-f2ce3',
   VITE_FIREBASE_STORAGE_BUCKET: 'mizan-f2ce3.firebasestorage.app',

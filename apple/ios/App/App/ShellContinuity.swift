@@ -15,6 +15,7 @@ final class ShellContinuity {
 
     /// Called whenever the page publishes to the shell (the web view exists by then).
     func pageChanged() {
+        if let link = pendingLink, ShellModel.shared.bridge.webView != nil { pendingLink = nil; Self.assign(link) }
         if let web = ShellModel.shared.bridge.webView, web !== watched {
             watched = web
             observation = web.observe(\.url, options: [.new]) { [weak self] _, _ in
@@ -44,13 +45,26 @@ final class ShellContinuity {
     }
 
     /// The person continued this app's page from another device: open the same page once signed in.
+    /// A link to the site tapped elsewhere (universal link, see firebase-hosting/.well-known/apple-app-site-association) opens
+    /// in the web view as soon as the page is there, signed in or not: a certificate check (#verify) or a registration link is
+    /// public, and the page itself decides what a signed-out visitor may see.
     func continueActivity(_ activity: NSUserActivity) -> Bool {
-        guard let url = KitContinuity.incoming(activity, bundleID: bundleID, base: KitConfig.current.baseURL) else { return false }
-        let literal = (try? JSONSerialization.data(withJSONObject: [url.absoluteString])).map { String(decoding: $0, as: UTF8.self) } ?? "[]"
-        ShellModel.shared.whenSignedIn {
-            // `literal` is a one-element JSON array holding the validated address.
-            ShellModel.shared.bridge.webView?.evaluateJavaScript("window.location.assign(\(literal)[0])", completionHandler: nil)
+        let base = KitConfig.current.baseURL
+        if let url = KitContinuity.incoming(activity, bundleID: bundleID, base: base) {
+            ShellModel.shared.whenSignedIn { Self.assign(url) }
+            return true
         }
+        guard let url = KitContinuity.universalLink(activity, base: base) else { return false }
+        if ShellModel.shared.bridge.webView != nil { Self.assign(url) } else { pendingLink = url }
         return true
+    }
+
+    /// A universal link that arrived before the web view existed (cold launch): opened on the page's first word to the shell.
+    private var pendingLink: URL?
+
+    private static func assign(_ url: URL) {
+        // `literal` is a one-element JSON array holding the validated address.
+        let literal = (try? JSONSerialization.data(withJSONObject: [url.absoluteString])).map { String(decoding: $0, as: UTF8.self) } ?? "[]"
+        ShellModel.shared.bridge.webView?.evaluateJavaScript("window.location.assign(\(literal)[0])", completionHandler: nil)
     }
 }

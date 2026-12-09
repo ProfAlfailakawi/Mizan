@@ -212,6 +212,14 @@ export function createLiveActivityService(deps: { repo: LiveRepo; sender: ApnsSe
         const reg = data as Partial<LiveRegistration>;
         const created = Date.parse(str(reg.createdAt));
         if (!Number.isFinite(created) || now - created > LIVE_REGISTRATION_TTL_MS || !APNS_TOKEN_PATTERN.test(str(reg.token))) {
+          // A registration forgotten for its age still has a card on the person's Lock Screen: end it first, with the same
+          // immediate dismissal as every other end (the app ends its own card with `.immediate` too), so it is not left to go stale.
+          // A token that is not a token cannot be reached, so that row is only removed. One try: the row goes either way.
+          if (APNS_TOKEN_PATTERN.test(str(reg.token))) {
+            const state: LiveCardState = { kind: 'session', english: reg.language === 'en', place: '', count: 0, done: 0, asOf: appleReferenceSeconds(now) };
+            const result = await sender.sendLiveActivity(str(reg.token), { event: 'end', contentState: state as unknown as Record<string, unknown>, staleSeconds: 0, dismissAfterSeconds: 0 }).catch(() => null);
+            if (result?.ok) report.ended++;
+          }
           await repo.delete(path).catch(() => undefined);
           continue;
         }

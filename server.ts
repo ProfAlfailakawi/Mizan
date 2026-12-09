@@ -3091,7 +3091,7 @@ app.delete('/api/competitions/:competitionId',auditRateLimit,requireGovernanceRo
      * fails as a missing file, the service worker refuses to cache it, and the shell can reload
      * itself onto the current build.
      */
-    const ASSET_LIKE=/^\/assets\/|\.(?:js|mjs|css|map|json|png|jpe?g|webp|avif|svg|ico|woff2?|ttf|mp3|m4a|txt|webmanifest)$/i;
+    const ASSET_LIKE=/^\/assets\/|\.(?:js|mjs|css|map|json|png|jpe?g|webp|avif|svg|ico|woff2?|ttf|mp3|m4a|txt|xml|webmanifest)$/i;
     app.get('*',(req,res)=>{
       if(ASSET_LIKE.test(req.path))return res.status(404).type('text/plain').send('Not Found');
       // The shell is never cached: a stale one names chunks that a later deploy has removed.
