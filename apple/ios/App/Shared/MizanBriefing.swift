@@ -19,6 +19,85 @@ struct MizanBriefing: Codable, Equatable {
     var secondaryLabel: String
     /// Destination the widget opens (`mizan://open/<id>`).
     var destination: String
+    /// Participant only: their own turn status as the page publishes it (`in_queue`, `in_session`, …). Optional, so a
+    /// reading saved by an older build still decodes.
+    var turn: String? = nil
+}
+
+// MARK: - «دوري الآن؟» (App Intent): a silent card built from the same reading the widget shows
+
+/// What the «دوري الآن؟» card says. Built only from the widget's reading (no score, no name, no access code, nothing of
+/// anyone else), and only for a participant: any other role gets a neutral line and none of its own data, so a judge's
+/// committee or a manager's counts never appear here.
+struct MizanTurnSummary: Equatable {
+    enum State: Equatable { case queue, session, other, notParticipant, unknown }
+    var state: State
+    var headline: String
+    var detail: String
+    /// Waiting: how many are before them.
+    var ahead: Int?
+    /// When the app last read the page (the card is honest about its age).
+    var asOf: Date?
+    var destination: String
+
+    static func make(from briefing: MizanBriefing?) -> MizanTurnSummary {
+        guard let b = briefing, !b.account.isEmpty else {
+            return MizanTurnSummary(state: .unknown, headline: "افتح ميزان مرة واحدة", detail: "بعدها تظهر حالة دورك هنا.", ahead: nil, asOf: nil, destination: "journey")
+        }
+        guard b.role == "participant" else {
+            return MizanTurnSummary(state: .notParticipant, headline: "هذا للمتسابقين", detail: "افتح ميزان لمتابعة عملك.", ahead: nil, asOf: nil, destination: b.destination)
+        }
+        switch b.turn ?? "" {
+        case "in_queue":
+            return MizanTurnSummary(state: .queue, headline: b.headline, detail: b.detail, ahead: max(0, b.secondary), asOf: b.updatedAt, destination: "journey")
+        case "in_session":
+            return MizanTurnSummary(state: .session, headline: "دورك الآن", detail: b.detail.isEmpty ? "داخل اللجنة" : "داخل اللجنة · " + b.detail, ahead: nil, asOf: b.updatedAt, destination: "journey")
+        default:
+            return MizanTurnSummary(state: .other, headline: b.headline, detail: b.detail, ahead: nil, asOf: b.updatedAt, destination: "journey")
+        }
+    }
+}
+
+// MARK: - Destinations offered to Shortcuts and Siri (App Intents entities)
+
+/// The destinations the page published for the signed-in account (labels and SF Symbols only), kept so Shortcuts can list them
+/// while the app is closed. Written by the shell, emptied on sign-out.
+struct MizanDestination: Codable, Equatable, Hashable {
+    var id: String
+    var label: String
+    var symbol: String
+}
+
+enum MizanDestinationStore {
+    static let key = "mizan.intents.destinations"
+    static func save(_ list: [MizanDestination], in defaults: UserDefaults = .standard) {
+        if list.isEmpty { defaults.removeObject(forKey: key); return }
+        defaults.set(try? JSONEncoder().encode(list), forKey: key)
+    }
+    static func load(from defaults: UserDefaults = .standard) -> [MizanDestination] {
+        guard let data = defaults.data(forKey: key) else { return [] }
+        return (try? JSONDecoder().decode([MizanDestination].self, from: data)) ?? []
+    }
+    /// Shortcuts' search box: the label contains the text, ignoring case and Arabic/Latin diacritics.
+    static func matching(_ text: String, in list: [MizanDestination]) -> [MizanDestination] {
+        let q = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return list }
+        return list.filter { $0.label.range(of: q, options: [.caseInsensitive, .diacriticInsensitive]) != nil }
+    }
+}
+
+// MARK: - Live Activity push token (server updates while the app is closed)
+
+enum MizanLivePushToken {
+    /// ActivityKit's push token as the server stores it: lowercase hex.
+    static func hex(_ data: Data) -> String { data.map { String(format: "%02x", $0) }.joined() }
+
+    /// The only fields handed to the page for registration (src/native/nativeLiveActivity.ts accepts exactly these).
+    static func registration(activityID: String, token: Data, participantID: String, english: Bool) -> [String: String]? {
+        let id = participantID.trimmingCharacters(in: .whitespaces)
+        guard !id.isEmpty, !token.isEmpty, !activityID.isEmpty else { return nil }
+        return ["activityId": activityID, "token": hex(token), "participantId": id, "language": english ? "en" : "ar"]
+    }
 }
 
 enum MizanLink {

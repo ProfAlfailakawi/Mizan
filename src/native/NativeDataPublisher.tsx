@@ -1,5 +1,7 @@
 import { useEffect, useMemo } from 'react';
-import { useAppStore } from '../lib/store';
+import { IS_DEMO_SESSION, useAppStore } from '../lib/store';
+import { auth } from '../lib/firebase';
+import { installNativeLiveActivityBridge } from './nativeLiveActivity';
 import { getCompetitionPolicy } from '../lib/competition-config';
 import { buildNativeSnapshot, stageOfStatus } from './nativeSnapshot';
 import { clearNativeData, setNativeDataPart } from './nativeData';
@@ -35,6 +37,20 @@ export function NativeDataPublisher({ ar }: { ar: boolean }) {
     return () => window.clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [native, ar, currentUser, competition, competitions, participants, committees, judges, results, certificates, policy, mine?.status, myResult?.status, queue?.ahead]);
+
+  // Lock Screen turn card: the app hands its ActivityKit token here and the page registers it with the participant's own session.
+  const participantSignedIn = native && !IS_DEMO_SESSION && currentUser.role === 'participant' && !!currentUser.id && currentUser.id !== 'unauthenticated';
+  useEffect(() => {
+    if (!participantSignedIn) return;
+    return installNativeLiveActivityBridge(async (path, body) => {
+      const user = auth.currentUser;
+      if (!user) throw new Error('IDENTITY_REQUIRED');
+      const token = await user.getIdToken();
+      const r = await fetch(path, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
+      if (!r.ok) throw new Error(`HTTP_${r.status}`);
+      return r.json().catch(() => ({}));
+    });
+  }, [participantSignedIn, currentUser.id]);
 
   useEffect(() => () => { if (native) clearNativeData(); }, [native]);
   return null;

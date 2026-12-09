@@ -1,0 +1,6 @@
+/* Siri and Shortcuts phrases in Arabic (MizanShortcuts in Intents/MizanIntents.swift). */
+"Is it my turn in ${applicationName}?" = "هل جاء دوري في ${applicationName}؟";
+"My turn in ${applicationName}" = "دوري الآن في ${applicationName}";
+"Open my turn in ${applicationName}" = "افتح دوري في ${applicationName}";
+"Open ${applicationName} alerts" = "افتح تنبيهات ${applicationName}";
+"Open ${screen} in ${applicationName}" = "افتح ${screen} في ${applicationName}";
