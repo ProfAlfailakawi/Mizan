@@ -125,6 +125,9 @@ struct MizanToolbar: ToolbarContent {
                 if let openWeb { Button { openWeb() } label: { Label("افتح هذه الشاشة في الويب", systemImage: "safari") } }
             } label: { Image(systemName: "ellipsis.circle") }
                 .accessibilityLabel("المزيد من الخيارات")
+        }
+        ShellRailSpacer()
+        ToolbarItemGroup(placement: .primaryAction) {
             ShellRailButtons()
         }
     }
