@@ -58,13 +58,14 @@ final class MizanLogicTests: XCTestCase {
     }
 
     func testScreensBelongToTheirRoleOnly() {
-        XCTAssertEqual(MizanScreen.screen(for: "journey", role: "participant"), .participantJourney)
+        XCTAssertNil(MizanScreen.screen(for: "journey", role: "participant"), "web-first: the page is the screen")
+        XCTAssertNil(MizanScreen.screen(for: "record", role: "participant"))
         XCTAssertNil(MizanScreen.screen(for: "journey", role: "judge"))
         XCTAssertNil(MizanScreen.screen(for: "participants", role: "participant"))
         // The manager's work surfaces are the page itself (approve, bulk, export; seal, publish, ties, certificates).
         XCTAssertNil(MizanScreen.screen(for: "participants", role: "comp_admin"))
         XCTAssertNil(MizanScreen.screen(for: "results", role: "comp_admin"))
-        XCTAssertEqual(MizanScreen.screen(for: "overview", role: "comp_admin"), .adminOverview)
+        XCTAssertNil(MizanScreen.screen(for: "overview", role: "comp_admin"), "web-first: the manager's overview is the page")
         XCTAssertNil(MizanScreen.screen(for: "judging", role: "comp_admin"), "panels and judges stay in the page")
         XCTAssertNil(MizanScreen.screen(for: "home", role: "judge"), "live judging stays in the page")
         XCTAssertEqual(MizanScreen.screen(for: "n.panel", role: "head_judge"), .judgePanel)
@@ -110,9 +111,10 @@ final class MizanLogicTests: XCTestCase {
     }
 
     func testWebHandoffPicksAPageDestinationTheRoleSeesAsThePage() {
-        XCTAssertEqual(MizanScreen.webHandoff(destinations: ["journey", "prepare", "record", "n.alerts"], role: "participant"), "prepare")
-        XCTAssertNil(MizanScreen.webHandoff(destinations: ["journey", "record", "n.alerts", "__more"], role: "participant"), "no page underneath: no hand-off")
-        XCTAssertEqual(MizanScreen.webHandoff(destinations: ["overview", "engine", "participants"], role: "comp_admin"), "engine")
+        // Web-first (Dec 9 2026): journey, record and overview are the web pages themselves, so they are valid hand-offs.
+        XCTAssertEqual(MizanScreen.webHandoff(destinations: ["journey", "prepare", "record", "n.alerts"], role: "participant"), "journey")
+        XCTAssertNil(MizanScreen.webHandoff(destinations: ["n.alerts", "__more"], role: "participant"), "no page underneath: no hand-off")
+        XCTAssertEqual(MizanScreen.webHandoff(destinations: ["overview", "engine", "participants"], role: "comp_admin"), "overview")
         XCTAssertEqual(MizanScreen.webHandoff(destinations: ["home", "n.panel"], role: "judge"), "home")
     }
 

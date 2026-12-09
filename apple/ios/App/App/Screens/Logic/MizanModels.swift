@@ -535,13 +535,13 @@ enum MizanScreen: String, CaseIterable, Identifiable {
     static func screen(for id: String?, role: String?) -> MizanScreen? {
         guard let id, let role, !role.isEmpty else { return nil }
         switch id {
-        case "journey": return role == "participant" ? .participantJourney : nil
-        case "record": return role == "participant" ? .participantRecord : nil
+        // Web-first (owner, Dec 9 2026: «كل الويب جميل … التطبيقات تلوث بصري»): a destination the page itself announces
+        // is the page inside the native chrome — «دورك», «سجلّك» and the manager's «نظرة عامة» included, since the web
+        // pages carry the mushaf board, the live balance and the full journey. Only the shell's own additions (`n.*`),
+        // which have no page of their own, stay native. A page destination returns here only when its native screen is
+        // shown, side by side, to be more beautiful than the page.
+        case "journey", "record", "overview": return nil
         case "n.panel": return judgeRoles.contains(role) ? .judgePanel : nil
-        // The competition manager's own sections (CompetitionOverview). Only the overview is native: «المشاركون» and
-        // «النتائج» are the manager's work surfaces (approve, bulk, edit, export; seal, publish, ties, print, certificates),
-        // so they stay the page itself in the same tab, with nothing lost.
-        case "overview": return role == "comp_admin" ? .adminOverview : nil
         // The overview of the current competition for every administrative role; the name list and the sealed results only where the web shows them.
         case "n.overview": return adminRoles.contains(role) && role != "comp_admin" ? .orgOverview : nil
         case "n.participants": return rosterRoles.contains(role) && role != "comp_admin" ? .orgParticipants : nil
