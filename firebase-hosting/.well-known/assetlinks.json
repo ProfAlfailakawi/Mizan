@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "kw.edu.mizan.app",
+      "sha256_cert_fingerprints": [
+        "B0:14:EC:C6:DB:05:F3:56:77:A6:B0:21:9D:8B:D3:23:CD:8D:A6:85:08:5B:02:BF:BE:BF:92:D3:A5:04:5D:45"
+      ]
+    }
+  }
+]
