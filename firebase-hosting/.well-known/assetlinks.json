@@ -7,7 +7,8 @@
       "namespace": "android_app",
       "package_name": "kw.edu.mizan.app",
       "sha256_cert_fingerprints": [
-        "B0:14:EC:C6:DB:05:F3:56:77:A6:B0:21:9D:8B:D3:23:CD:8D:A6:85:08:5B:02:BF:BE:BF:92:D3:A5:04:5D:45"
+        "B0:14:EC:C6:DB:05:F3:56:77:A6:B0:21:9D:8B:D3:23:CD:8D:A6:85:08:5B:02:BF:BE:BF:92:D3:A5:04:5D:45",
+        "F8:31:4A:A8:C3:AC:02:FC:8F:7F:9B:A8:B2:60:6A:88:5A:5D:03:CA:0F:D2:13:EE:54:20:AB:F4:47:2E:F0:8F"
       ]
     }
   }
