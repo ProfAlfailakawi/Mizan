@@ -112,3 +112,40 @@ html[data-mizan-motion="reduced"] body .mz-leaf-b > .mizan-tabs[data-dm-ready] >
     background:rgba(16,26,22,.78); border-top-color:rgba(255,255,255,.08);
   }
 }
+
+/* ==========================================================================
+   «الزجاج»: تبويبات صفحة المتسابق على قطعة زجاج واحدة في الهاتف (glisse TabBar، GlassTabBar.tsx).
+   الهاتف فقط (تحت 640 وخارج الدوو): هناك يُخفى الشريط الأصلي (`.mz-has-glass`) ويظهر الزجاج مكانه.
+   في كل ما عدا ذلك (حاسوب، دوو، تطبيق Apple عبر `.mz-native-dup`، طباعة) الزجاج غائب والأصلي كما هو.
+   هذا الملف يضع الزجاج ويسلّمه رموز ميزان فقط؛ الزجاج نفسه من glisse.
+   شريط أقسام المسابقة (8 أقسام) وتبويبات رئيس التحكيم وغرفة القيادة تبقى على شكلها: لا تسعها قطعة الزجاج.
+   ========================================================================== */
+.mz-glassbar{ display:none }
+@media (max-width:639.98px){
+  html:not([data-device="duo"]) .mizan-shell-main .mz-leaf-b > .mizan-tabs.mz-has-glass{ display:none }
+  html:not([data-device="duo"]) .mizan-shell-main .mz-glassbar{
+    position:fixed; z-index:45; inset-inline:0; bottom:0; margin:0;
+    display:flex; justify-content:center;
+    padding:0 max(12px, env(safe-area-inset-right, 0px)) calc(8px + env(safe-area-inset-bottom, 0px)) max(12px, env(safe-area-inset-left, 0px));
+    pointer-events:none; /* الزجاج وحده يأخذ اللمس؛ الصفحة تُرى وتُمرَّر بجواره */
+    transition:transform .32s cubic-bezier(.32,.72,0,1), opacity .22s ease;
+  }
+  /* الزجاج أعلى من الشريط السابق: 60 + 8 + هامش. */
+  html:not([data-device="duo"]):not([data-native-shell]) body:has(.mizan-shell-main .mz-glassbar){ padding-bottom:calc(76px + env(safe-area-inset-bottom, 0px)) }
+  /* لوحة المفاتيح: يتنحّى مع الشريط الأصلي (dock-motion.ts يعلّمه بـ`dm-kb`). */
+  html:not([data-device="duo"]) .mizan-shell-main .mz-glassbar:has(+ .mizan-tabs.dm-kb){ transform:translateY(calc(100% + 28px)); opacity:0 }
+  html:not([data-device="duo"]) .mizan-shell-main .mz-glassbar:has(+ .mizan-tabs.dm-kb) .lg-tab-bar{ pointer-events:none }
+}
+.mz-glassbar .lg-tab-bar[data-icons]{
+  pointer-events:auto;
+  --lg-fill:var(--emerald, #214c40);
+  --lg-foreground:var(--ink, #171b18);
+  --lg-tab-width:min(72px, calc((100vw - 32px) / 3));
+}
+.mz-glassbar[data-tabs="2"] .lg-tab-bar[data-icons]{ --lg-tab-width:min(72px, calc((100vw - 32px) / 2)) }
+/* في المحراب الزمرّدي العميق يضيع نصًّا على الداكن؛ يأخذ الزمرّدي المُضاء (كما في signature.css). */
+html[data-mizan-theme="mihrab"] .mz-glassbar .lg-tab-bar[data-icons]{ --lg-fill:#86c6a8 }
+/* glisse يرسم التسميات بـ10px؛ أدنى مقاس في ميزان 12px. */
+.mz-glassbar .lg-tab-bar[data-icons] :is(.lg-tab, .lg-tab-copy){ font-size:12px; font-weight:800 }
+@media (prefers-reduced-motion:reduce){ .mz-glassbar{ transition:none !important } }
+@media print{ .mz-glassbar{ display:none !important } }

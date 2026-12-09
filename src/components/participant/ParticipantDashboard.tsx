@@ -1,3 +1,4 @@
+import { GlassTabBar } from '../layout/GlassTabBar';
 import { Spread } from '../layout/Spread';
 import { displayTime, displayNumber } from '../../lib/display-format';
 import React, { useMemo, useRef, useState } from 'react';
@@ -131,7 +132,9 @@ export const ParticipantDashboard: React.FC = () => {
   <NativeNav items={[{id:'journey',symbol:'mappin.and.ellipse',label:ar?'دورك':'Your turn',tab:true},...(canPrepare?[{id:'prepare',symbol:'sparkles',label:ar?'استعدادك':'Prepare',tab:true}]:[]),...(hasRecord?[{id:'record',symbol:'rosette',label:ar?'سجلّك':'Your record',tab:true}]:[])]} active={activeTab} onOpen={id=>setTab(id as Tab)}/>
   <section data-duo="aside" className="mizan-surface mz-pt-hero p-6 sm:p-8"><div className="flex flex-col-reverse items-start gap-y-2 sm:flex-row sm:flex-wrap-reverse sm:justify-between sm:gap-x-4"><div className="min-w-[12rem] max-w-full flex-1"><div className="mizan-code whitespace-nowrap" dir="ltr">{formatParticipantCode(participant.code)}<small>{ar?'رقم وصولك':'your arrival code'}</small></div><h1 className="font-display text-3xl sm:text-4xl font-black mt-2 [overflow-wrap:anywhere]">{displayParticipantName(ar?participant.fullNameArabic||participant.fullName:participant.fullName||participant.fullNameArabic,participant.code,ar)}</h1><p className="text-xs text-[color:var(--muted)] mt-1">{localizedCountry(participant.country,ar)} · {participant.riwaya}</p></div><Badge>{statusText(status,ar)}</Badge></div><DnaStepper className="!mt-7" size="md" reveal={step<5} playKey={`dash:${participant.id}`} ariaLabel={ar?'مراحل رحلتك':'Your journey'} stateText={ar?{current:'أنت هنا',pending:'لاحقًا'}:{done:'done',current:'you are here',pending:'upcoming',returned:'returned',blocked:'blocked'}} steps={[1,2,3,4,5].map(n=>({key:String(n),label:ar?STEP_LABELS[n-1].ar:STEP_LABELS[n-1].en,state:n<step?'done':n===step?'current':'pending'}))}/></section>
 
-  {(canPrepare||hasRecord)&&<div data-duo="aside" className="mizan-tabs mz-native-dup" role="tablist" aria-label={ar?'أقسام صفحتك':'Your sections'}>
+  {/* الهاتف: التبويبات نفسها على قطعة زجاج واحدة؛ الشريط الأصلي بعدها يبقى للحاسوب والدوو (dock-motion.css). */}
+  {(canPrepare||hasRecord)&&<GlassTabBar data-duo="aside" rtl={ar} label={ar?'أقسام صفحتك':'Your sections'} active={activeTab} onSelect={id=>setTab(id as Tab)} tabs={[{id:'journey',icon:MapPin,label:ar?'دورك':'Your turn'},...(canPrepare?[{id:'prepare',icon:Sparkles,label:ar?'استعدادك':'Prepare'}]:[]),...(hasRecord?[{id:'record',icon:Award,label:ar?'سجلّك':'Your record'}]:[])]}/>}
+  {(canPrepare||hasRecord)&&<div data-duo="aside" className="mizan-tabs mz-native-dup mz-has-glass" role="tablist" aria-label={ar?'أقسام صفحتك':'Your sections'}>
    <TabButton active={activeTab==='journey'} onClick={()=>setTab('journey')} icon={MapPin} label={ar?'دورك':'Your turn'}/>
    {canPrepare&&<TabButton active={activeTab==='prepare'} onClick={()=>setTab('prepare')} icon={Sparkles} label={ar?'استعدادك':'Prepare'}/>}
    {hasRecord&&<TabButton active={activeTab==='record'} onClick={()=>setTab('record')} icon={Award} label={ar?'سجلّك':'Your record'}/>}
