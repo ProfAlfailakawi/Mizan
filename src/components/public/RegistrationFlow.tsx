@@ -14,6 +14,7 @@ import { isFieldVisible, isFieldRequired, validateAnswers, type Answers } from '
 import type { RegistrationFieldDefinition } from '../../types';
 import { pl, plf, publicLocale, usePublicLocale } from '../../lib/public-i18n';
 import { PublicLanguageSwitcher } from './PublicLanguageSwitcher';
+import { hapticError, hapticSuccess } from '../../lib/nativeHaptics';
 
 const hashParam=(name:string)=>{if(typeof window==='undefined')return '';const raw=window.location.hash.split('?')[1]||'';return new URLSearchParams(raw).get(name)||''};
 
@@ -112,8 +113,10 @@ export const RegistrationFlow: React.FC<{onSuccess?:(participant:Participant)=>v
         throw new Error(String(body.code||`HTTP_${response.status}`));
       }
       try{window.localStorage.removeItem(draftKey)}catch{/* لا شيء */}
-      setSubmitted({...body.participant,journeyAccessToken:body.journeyAccessToken,guardianAccessToken:body.guardianAccessToken,journeyUrl:body.journeyUrl,guardianUrl:body.guardianUrl})
+      setSubmitted({...body.participant,journeyAccessToken:body.journeyAccessToken,guardianAccessToken:body.guardianAccessToken,journeyUrl:body.journeyUrl,guardianUrl:body.guardianUrl});
+      hapticSuccess()
     }catch(error){
+      hapticError();
       const code=error instanceof Error?error.message:'SERVER_ERROR';
       setSubmitError(registrationError(code,ar))
     }finally{
