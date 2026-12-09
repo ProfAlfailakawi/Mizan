@@ -154,8 +154,8 @@ struct MizanNowView: View {
 // MARK: - Interactive widget buttons (iOS 17) and Control Center controls (iOS 18)
 
 /// «دوري / لجنتي / المسابقات» and «التنبيهات»: each opens the app on that screen (the intents run in the app, which checks the
-/// destination against the signed-in account). The labels name a screen, never anyone's data, so they stay readable when the
-/// rest of the widget is redacted on the Lock Screen.
+/// destination against the signed-in account). The first label names the role's own place, so, like the rest of the widget,
+/// it is redacted while the device is locked (no role is revealed).
 @available(iOS 17.0, *)
 private struct MizanWidgetButtons: View {
     let briefing: MizanBriefing?
@@ -172,7 +172,6 @@ private struct MizanWidgetButtons: View {
         .lineLimit(1)
         .buttonStyle(.bordered)
         .tint(MizanPalette.gold)
-        .unredacted()
     }
 }
 

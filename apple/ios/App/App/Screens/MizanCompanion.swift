@@ -18,7 +18,10 @@ final class MizanCompanion {
 
     func update(_ data: MizanData, fresh: Bool = true, readAt: Date = Date()) {
         // `readAt` is when the page's answer arrived, so a card is never made to look fresher than the data behind it.
-        if fresh { MizanLive.shared.sync(MizanLiveState.make(from: data, now: readAt), role: data.snapshot?.role ?? "", participantID: data.snapshot?.participant?.id ?? "") }
+        if fresh {
+            let event = MizanLiveDismissal.event(account: data.snapshot?.account ?? "", competition: data.snapshot?.competition?.id ?? "")
+            MizanLive.shared.sync(MizanLiveState.make(from: data, now: readAt), role: data.snapshot?.role ?? "", participantID: data.snapshot?.participant?.id ?? "", event: event)
+        }
         guard let b = MizanBriefing.make(from: data) else { return }
         // A different person than the one the widget shows must never see it: replace it whole.
         var previous = lastBriefing
@@ -34,6 +37,7 @@ final class MizanCompanion {
     func forget() {
         lastBriefing = nil
         MizanLive.shared.end()
+        MizanLiveDismissal.clear()
         MizanShared.clear()
         WidgetCenter.shared.reloadAllTimelines()
         KitSpotlight.clear(domain: Self.spotlightDomain)
@@ -85,12 +89,13 @@ final class MizanLive {
     /// Activities whose token the page registered (unregistered when the card ends).
     private var registered = Set<String>()
 
-    func sync(_ state: MizanLiveState?, role: String, participantID: String = "") {
+    func sync(_ state: MizanLiveState?, role: String, participantID: String = "", event: String = "") {
         guard #available(iOS 16.2, *) else { return }
         // A card left by a run that was killed is judged by the same rule as any other: kept only if the reading still shows the event.
         // The person hid this event's card («إخفاء» on the card): not started again until the event changes or ends.
+        UserDefaults.standard.set(event, forKey: MizanLiveDismissal.eventKey)
         let hidden = UserDefaults.standard.string(forKey: MizanLiveDismissal.key)
-        let decision = MizanLiveDismissal.decide(state, hidden: hidden)
+        let decision = MizanLiveDismissal.decide(state, event: event, hidden: hidden)
         if decision.hidden != hidden { UserDefaults.standard.set(decision.hidden, forKey: MizanLiveDismissal.key) }
         guard decision.show, let state, ActivityAuthorizationInfo().areActivitiesEnabled else { end(); return }
         let content = ActivityContent(state: state, staleDate: state.staleDate)
@@ -162,7 +167,7 @@ final class MizanLive {
         return (result as? Bool) == true
     }
     #else
-    func sync(_ state: MizanLiveState?, role: String, participantID: String = "") {}
+    func sync(_ state: MizanLiveState?, role: String, participantID: String = "", event: String = "") {}
     func end() {}
     #endif
 }

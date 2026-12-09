@@ -207,15 +207,26 @@ enum MizanQuickOpen {
 
 // MARK: - «إخفاء» on the Live Activity: the person hides the card of the current event
 
-/// The card's «إخفاء» button ends it; the app must not start it again for the same event. The hidden kind is remembered until the
-/// event changes kind (the queue becomes the session) or ends; then a new card may start. Foundation only, so tests run it.
+/// The card's «إخفاء» button ends it; the app must not start it again for the same event. The hidden token is the card's kind
+/// plus the event it belongs to (account and competition), so another competition's or another account's card always shows,
+/// and a new kind (the queue becomes the session) shows again. Signing out clears it. Foundation only, so tests run it.
 enum MizanLiveDismissal {
     static let key = "mizan.live.hiddenKind"
+    /// The event of the card the app last drove (written by the app, read by the hide intent in the app's process).
+    static let eventKey = "mizan.live.currentEvent"
 
-    /// Whether to show a card for `state`, and what to remember as hidden afterwards.
-    static func decide(_ state: MizanLiveState?, hidden: String?) -> (show: Bool, hidden: String?) {
+    static func event(account: String, competition: String) -> String { account + "|" + competition }
+    static func token(_ kind: MizanLiveState.Kind, event: String) -> String { kind.rawValue + "|" + event }
+
+    /// Whether to show a card for `state` in `event`, and what to remember as hidden afterwards.
+    static func decide(_ state: MizanLiveState?, event: String, hidden: String?) -> (show: Bool, hidden: String?) {
         guard let state else { return (false, nil) }
-        if let hidden, hidden == state.kind.rawValue { return (false, hidden) }
+        if let hidden, hidden == token(state.kind, event: event) { return (false, hidden) }
         return (true, nil)
+    }
+
+    static func clear(_ defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: key)
+        defaults.removeObject(forKey: eventKey)
     }
 }

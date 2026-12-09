@@ -84,8 +84,9 @@ struct HideMizanLiveCardIntent: LiveActivityIntent {
 
     func perform() async throws -> some IntentResult {
         let running = Activity<MizanLiveAttributes>.activities
-        if let kind = running.first?.content.state.kind.rawValue {
-            UserDefaults.standard.set(kind, forKey: MizanLiveDismissal.key)
+        if let kind = running.first?.content.state.kind {
+            let event = UserDefaults.standard.string(forKey: MizanLiveDismissal.eventKey) ?? ""
+            UserDefaults.standard.set(MizanLiveDismissal.token(kind, event: event), forKey: MizanLiveDismissal.key)
         }
         for activity in running { await activity.end(nil, dismissalPolicy: .immediate) }
         return .result()
