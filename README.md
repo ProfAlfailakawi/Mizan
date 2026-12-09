@@ -94,7 +94,7 @@ Key server endpoints (all in [server.ts](server.ts)):
 | `/api/public/passports/*` | Reciter passport |
 | `/api/saas/*`, `/api/owner/*`, `/api/v1/*` | Multi-tenant control plane and public plan / discover API |
 
-More design documents: [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODEL.md](DATA_MODEL.md), [TRUST_ARCHITECTURE.md](TRUST_ARCHITECTURE.md), [SCOPE_ENGINE.md](SCOPE_ENGINE.md), [COMMITTEE_DISTRIBUTION_ENGINE.md](COMMITTEE_DISTRIBUTION_ENGINE.md), [QURAN-INTELLIGENCE.md](QURAN-INTELLIGENCE.md), [docs/QURAN-READING-ARCHITECTURE.md](docs/QURAN-READING-ARCHITECTURE.md).
+Design system (read before any UI change): [DESIGN.md](DESIGN.md). More design documents: [ARCHITECTURE.md](ARCHITECTURE.md), [DATA_MODEL.md](DATA_MODEL.md), [TRUST_ARCHITECTURE.md](TRUST_ARCHITECTURE.md), [SCOPE_ENGINE.md](SCOPE_ENGINE.md), [COMMITTEE_DISTRIBUTION_ENGINE.md](COMMITTEE_DISTRIBUTION_ENGINE.md), [QURAN-INTELLIGENCE.md](QURAN-INTELLIGENCE.md), [docs/QURAN-READING-ARCHITECTURE.md](docs/QURAN-READING-ARCHITECTURE.md).
 
 ---
 
