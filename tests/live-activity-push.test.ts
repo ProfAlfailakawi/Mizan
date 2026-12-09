@@ -6,9 +6,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EventEmitter } from 'node:events';
 import { generateKeyPairSync } from 'node:crypto';
+import express from 'express';
 import { createApnsSender, liveActivityPayload, type ApnsClientLike, type ApnsSender } from '../server/apns-push';
 import {
-  LIVE_COLLECTION, MAX_LIVE_ACTIVITIES_PER_USER, LiveActivityError, appleReferenceSeconds,
+  LIVE_COLLECTION, LIVE_PAGE_SIZE, MAX_LIVE_ACTIVITIES_PER_USER, registerLiveActivityRoutes, LiveActivityError, appleReferenceSeconds,
   createLiveActivityService, planQueueLivePush, type LiveRepo,
 } from '../server/live-activity-push';
 import { installNativeLiveActivityBridge, liveRegistrationFrom } from '../src/native/nativeLiveActivity';
@@ -105,11 +106,17 @@ function memoryRepo(seed: Record<string, Record<string, unknown>> = {}) {
     async get(path) { if (repo.failGet) throw new Error('FIRESTORE_UNAVAILABLE'); return docs.get(path) ?? null; },
     async commitAtomically({ upserts = [], deletes = [] }) { for (const u of upserts) docs.set(u.path, u.data); for (const d of deletes) docs.delete(d); },
     async delete(path) { docs.delete(path); },
-    async queryEquals(collection, equals, limit = 500) {
+    async patchFields(path, fields) {
+      const current = docs.get(path);
+      if (!current) throw new Error('FIRESTORE_NOT_FOUND');
+      docs.set(path, { ...current, ...fields });
+    },
+    async queryEquals(collection, equals, limit = 500, after) {
       const out: { path: string; data: Record<string, unknown> }[] = [];
-      for (const [path, data] of docs) {
+      for (const path of [...docs.keys()].sort()) {
+        const data = docs.get(path)!;
         const parent = path.split('/').slice(0, -1).join('/');
-        if (parent !== collection) continue;
+        if (parent !== collection || (after !== undefined && path <= after)) continue;
         if (Object.entries(equals).every(([k, v]) => data[k] === v)) out.push({ path, data });
       }
       return out.slice(0, limit);
@@ -234,4 +241,77 @@ test('page bridge: closed shape, posts with the page session, removable', async 
   assert.deepEqual(posts.map(x => x[0]), ['/api/live-activity/register', '/api/live-activity/unregister']);
   remove();
   assert.equal(win.__nativeLiveActivity, undefined);
+});
+
+test('look: a row removed meanwhile (unregister, account deletion) is never brought back nor pushed to', async () => {
+  const repo = memoryRepo(seed());
+  const { sender, sent } = fakeSender();
+  const svc = createLiveActivityService({ repo, sender, now: () => NOW });
+  await svc.register(me, body);
+  const regPath = (await repo.queryEquals(LIVE_COLLECTION, {}))[0].path;
+  // The account is deleted while the look is reading the participant.
+  const get = repo.get.bind(repo);
+  repo.get = async (path: string) => { if (path.endsWith('/participants/me')) await svc.purgeUser('u-me'); return get(path); };
+  await svc.tick();
+  assert.equal(sent.length, 0, 'no claim, no push');
+  assert.equal(repo.docs.has(regPath), false, 'not resurrected');
+});
+
+test('look: a failed send after an unregister does not restore the row; a re-registered token is kept', async () => {
+  const repo = memoryRepo(seed());
+  let svc!: ReturnType<typeof createLiveActivityService>;
+  const sender = {
+    configured: () => true,
+    send: async () => ({ ok: true, gone: false, status: 200 }),
+    sendLiveActivity: async () => { await svc.unregister(me, { activityId: ACT }); return { ok: false, gone: false, status: 500 }; },
+  } as unknown as ApnsSender;
+  svc = createLiveActivityService({ repo, sender, now: () => NOW, log: () => undefined });
+  await svc.register(me, body);
+  const regPath = (await repo.queryEquals(LIVE_COLLECTION, {}))[0].path;
+  await svc.tick();
+  assert.equal(repo.docs.has(regPath), false);
+
+  // Re-registered with a new token while a send to the old one fails: the new token stays.
+  const repo2 = memoryRepo(seed());
+  const NEW = 'cd'.repeat(40);
+  let svc2!: ReturnType<typeof createLiveActivityService>;
+  const sender2 = {
+    configured: () => true,
+    send: async () => ({ ok: true, gone: false, status: 200 }),
+    sendLiveActivity: async () => { await svc2.register(me, { ...body, token: NEW }); return { ok: false, gone: false, status: 500 }; },
+  } as unknown as ApnsSender;
+  svc2 = createLiveActivityService({ repo: repo2, sender: sender2, now: () => NOW, log: () => undefined });
+  await svc2.register(me, body);
+  await svc2.tick();
+  const row = (await repo2.queryEquals(LIVE_COLLECTION, {}))[0];
+  assert.equal(row.data.token, NEW);
+  assert.equal(row.data.uid, 'u-me');
+});
+
+test('look: pages through every registration, beyond one page', async () => {
+  const docs = seed() as Record<string, Record<string, unknown>>;
+  const total = LIVE_PAGE_SIZE + 7;
+  for (let i = 0; i < total; i++) {
+    docs[`${LIVE_COLLECTION}/${String(i).padStart(6, '0')}`] = { uid: `u${i}`, token: TOKEN, createdAt: '2020-01-01T00:00:00Z' };
+  }
+  const repo = memoryRepo(docs);
+  const svc = createLiveActivityService({ repo, sender: fakeSender().sender, now: () => NOW });
+  await svc.tick();
+  assert.equal((await repo.queryEquals(LIVE_COLLECTION, {}, 10_000)).length, 0, 'every expired row was reached');
+});
+
+test('routes: 503 and nothing stored while APNs is not configured', async () => {
+  const repo = memoryRepo(seed());
+  const svc = createLiveActivityService({ repo, sender: createApnsSender({ env: () => ({}) }), now: () => NOW });
+  const app = express(); app.use(express.json());
+  const requireParticipant = (req: any, _res: any, next: any) => { req.mizanIdentity = me; next(); };
+  registerLiveActivityRoutes(app, { requireParticipant, rateLimit: (_q, _s, n) => n(), service: () => svc });
+  const server = app.listen(0);
+  try {
+    const port = (server.address() as any).port;
+    const r = await fetch(`http://127.0.0.1:${port}/api/live-activity/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    assert.equal(r.status, 503);
+    assert.equal((await r.json()).code, 'LIVE_ACTIVITY_NOT_CONFIGURED');
+    assert.equal((await repo.queryEquals(LIVE_COLLECTION, {})).length, 0);
+  } finally { server.close(); }
 });

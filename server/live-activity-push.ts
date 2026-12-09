@@ -105,8 +105,14 @@ export interface LiveRepo {
   get(path: string): Promise<Record<string, unknown> | null>;
   commitAtomically(input: { upserts?: Array<{ path: string; data: Record<string, unknown> }>; deletes?: string[] }): Promise<void>;
   delete(path: string): Promise<void>;
-  queryEquals(collectionPath: string, equals: Record<string, string | number | boolean>, limit?: number): Promise<{ path: string; data: Record<string, unknown> }[]>;
+  /** Ordered by document path; `after` continues past that path (paging). */
+  queryEquals(collectionPath: string, equals: Record<string, string | number | boolean>, limit?: number, after?: string): Promise<{ path: string; data: Record<string, unknown> }[]>;
+  /** Writes only the named fields, and only if the document still exists (throws FIRESTORE_NOT_FOUND otherwise). */
+  patchFields(path: string, fields: Record<string, unknown>): Promise<void>;
 }
+
+/** Registrations read per page by the periodic look (it pages through all of them). */
+export const LIVE_PAGE_SIZE = 300;
 
 export type LiveIdentity = { uid: string; email?: string; organizationId: string; competitionId?: string };
 export type LiveRegistration = {
@@ -189,7 +195,14 @@ export function createLiveActivityService(deps: { repo: LiveRepo; sender: ApnsSe
     const report = { pushed: 0, ended: 0, skipped: false };
     try {
       const now = clock();
-      const rows = await repo.queryEquals(LIVE_COLLECTION, {}, 500);
+      // Every registration, page by page in document order, so expiry and pushes reach all of them.
+      const rows: { path: string; data: Record<string, unknown> }[] = [];
+      for (let after: string | undefined; ;) {
+        const page = await repo.queryEquals(LIVE_COLLECTION, {}, LIVE_PAGE_SIZE, after);
+        rows.push(...page);
+        if (page.length < LIVE_PAGE_SIZE) break;
+        after = page[page.length - 1].path;
+      }
       const cache = new Map<string, Promise<any>>();
       const once = <T>(key: string, read: () => Promise<T>): Promise<T> => {
         if (!cache.has(key)) cache.set(key, read().catch(() => undefined));
@@ -232,8 +245,12 @@ export function createLiveActivityService(deps: { repo: LiveRepo; sender: ApnsSe
           now,
         });
         if (!plan || plan.fingerprint === str(reg.lastFingerprint)) continue;
-        // Claim before sending, so a second look while this one is in flight does not send the same state again.
-        await repo.commitAtomically({ upserts: [{ path, data: { ...reg, lastFingerprint: plan.fingerprint, lastPushAt: new Date(now).toISOString() } }] }).catch(() => undefined);
+        // Claim before sending, so a second look while this one is in flight does not send the same state again. Only these two
+        // fields are written, and only if the row still exists: a row removed meanwhile (unregister, account deletion) is never
+        // brought back, and a token re-registered meanwhile is never overwritten. A row that is gone (or cannot be claimed) is skipped.
+        try {
+          await repo.patchFields(path, { lastFingerprint: plan.fingerprint, lastPushAt: new Date(now).toISOString() });
+        } catch { continue; }
         const result = await sender.sendLiveActivity(str(reg.token), {
           event: plan.event, contentState: plan.state as unknown as Record<string, unknown>,
           staleSeconds: plan.staleSeconds, dismissAfterSeconds: 0,
@@ -243,7 +260,7 @@ export function createLiveActivityService(deps: { repo: LiveRepo; sender: ApnsSe
         if (result.ok) { report.pushed++; continue; }
         if (result.gone) { await repo.delete(path).catch(() => undefined); continue; }
         // Not delivered: forget the claim so the next look tries again.
-        await repo.commitAtomically({ upserts: [{ path, data: { ...reg, lastFingerprint: str(reg.lastFingerprint) } }] }).catch(() => undefined);
+        await repo.patchFields(path, { lastFingerprint: str(reg.lastFingerprint) }).catch(() => undefined);
         log(`[live-activity] ${crypto.createHash('sha256').update(str(reg.token)).digest('hex').slice(0, 8)} → ${result.status}${result.error ? ` ${result.error}` : ''}`);
       }
     } catch (error) {
@@ -267,7 +284,8 @@ export function registerLiveActivityRoutes(app: AppLike, deps: { requireParticip
   const handle = (fn: (s: LiveActivityService, identity: LiveIdentity, body: Rec) => Promise<unknown>): RequestHandler => async (req, res) => {
     const service = deps.service();
     res.setHeader('Cache-Control', 'no-store');
-    if (!service) return res.status(503).json({ code: 'LIVE_ACTIVITY_NOT_CONFIGURED' });
+    // No APNs key bound: nothing could ever be pushed, so nothing is stored either.
+    if (!service || !service.configured()) return res.status(503).json({ code: 'LIVE_ACTIVITY_NOT_CONFIGURED' });
     const identity = identityOf(req);
     if (!identity.uid) return res.status(401).json({ code: 'IDENTITY_REQUIRED' });
     try { return res.json(await fn(service, identity, req.body || {})); } catch (error) {
