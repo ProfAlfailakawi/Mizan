@@ -140,10 +140,12 @@ struct MizanToolbar: ToolbarContent {
             if let openWeb { Button { openWeb() } label: { Label("افتح في الويب", systemImage: "globe") }.help("افتح هذه الشاشة في الويب") }
             #endif
         }
+#if canImport(UIKit) // Duo rail: the shell that defines these buttons is iPhone/iPad only
         ShellRailSpacer()
         ToolbarItemGroup(placement: .primaryAction) {
             ShellRailButtons()
         }
+#endif
     }
 }
 
