@@ -85,7 +85,7 @@ struct MizanContent: View {
                 .transition(KitMotion.page(reduce: reduceMotion))
             } else {
                 WebSlot(placement: placement, stopsAtBottomBar: stopsAtBottomBar)
-                    .ignoresSafeArea(edges: ignoredEdges)
+                    .modifier(WebSlotEdges(edges: ignoredEdges))
                     // Web-first tab root: the Duo-closed rail keeps its capsule (search, bell), as the native screens had it.
                     .modifier(WebTabRail(active: placement == .tabs, hasButtons: { ShellRailButtons.drawsAny() }) { ShellRailButtons() })
                     .transition(KitMotion.page(reduce: reduceMotion))

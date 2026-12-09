@@ -15,6 +15,15 @@ final class MizanLogicTests: XCTestCase {
         XCTAssertFalse(TabsSide.onSide(visible: true, inWindow: true, width: 90, height: 90), "square: no evidence")
     }
 
+    /// Rail shown: the page sits below the bar and is told so; rail hidden: nothing changes.
+    func testDuoRailInsetsThePageAndMarksIt() {
+        XCTAssertFalse(TabsSide.ignoresTop(requested: true, railShown: true), "never under the bar")
+        XCTAssertTrue(TabsSide.ignoresTop(requested: true, railShown: false), "hidden bar: unchanged")
+        XCTAssertFalse(TabsSide.ignoresTop(requested: false, railShown: false))
+        XCTAssertEqual(TabsSide.railScript(true), "document.documentElement.setAttribute('data-duo-rail','1')")
+        XCTAssertEqual(TabsSide.railScript(false), "document.documentElement.removeAttribute('data-duo-rail')")
+    }
+
     private let full = """
     {"snapshot":{"v":1,"role":"participant","account":"u1","name":"علي","ar":true,
       "competition":{"id":"c1","name":"كأس القرآن","edition":"2027","status":"live","start":"2027-03-01","end":"2027-03-03","venue":"القاعة","registered":3,"approved":2,"attended":1,"day":1,"days":3},
