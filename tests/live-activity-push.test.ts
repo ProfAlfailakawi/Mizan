@@ -1,0 +1,237 @@
+/**
+ * بطاقة «دورك في الطابور» من الخادم: القرار (ما يُرسل ومتى)، الحمولة الصامتة، إثبات الملكية عند التسجيل،
+ * والدورة الدورية بمخزن ومُرسِل محاكَيين (لا شبكة ولا Firestore).
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { generateKeyPairSync } from 'node:crypto';
+import { createApnsSender, liveActivityPayload, type ApnsClientLike, type ApnsSender } from '../server/apns-push';
+import {
+  LIVE_COLLECTION, MAX_LIVE_ACTIVITIES_PER_USER, LiveActivityError, appleReferenceSeconds,
+  createLiveActivityService, planQueueLivePush, type LiveRepo,
+} from '../server/live-activity-push';
+import { installNativeLiveActivityBridge, liveRegistrationFrom } from '../src/native/nativeLiveActivity';
+
+const NOW = Date.parse('2026-12-10T09:00:00Z');
+const TOKEN = 'ab'.repeat(40);
+const ACT = 'A1B2C3D4-0000-4000-8000-000000000001';
+const ROOT = 'organizations/org1/competitions/comp1';
+
+const committee = { id: 'c1', venueHall: 'القاعة 2', status: 'testing', averageSessionMinutes: 10 };
+const p = (id: string, n: number, extra: Record<string, unknown> = {}) => ({ id, status: 'in_queue', assignedCommitteeId: 'c1', queueNumber: n, ...extra });
+
+// MARK: - The decision
+
+test('queue: count before me, hall, expected time; nothing about anyone else', () => {
+  const plan = planQueueLivePush({
+    participant: p('me', 3, { email: 'me@x.kw', fullName: 'سرّي' }), committee, committeeQueue: [p('a', 1), p('b', 2), p('me', 3), p('z', 9)],
+    competition: { status: 'live' }, english: false, now: NOW,
+  })!;
+  assert.equal(plan.event, 'update');
+  assert.equal(plan.state.kind, 'queue');
+  assert.equal(plan.state.count, 2);
+  assert.equal(plan.state.place, 'القاعة 2');
+  assert.equal(plan.state.asOf, appleReferenceSeconds(NOW));
+  // 2 ahead × 10 min + 55 % of the running session = 26 min.
+  assert.equal(plan.state.expected, appleReferenceSeconds(NOW + 26 * 60_000));
+  assert.deepEqual(Object.keys(plan.state).sort(), ['asOf', 'count', 'done', 'english', 'expected', 'kind', 'place']);
+  assert.ok(!JSON.stringify(plan.state).includes('سرّي'));
+  assert.ok(!JSON.stringify(plan.state).includes('@'));
+});
+
+test('the fingerprint ignores the clock: the same turn is not pushed again a minute later', () => {
+  const input = { participant: p('me', 2), committee, committeeQueue: [p('a', 1), p('me', 2)], competition: { status: 'live' }, english: false };
+  const a = planQueueLivePush({ ...input, now: NOW })!;
+  const b = planQueueLivePush({ ...input, now: NOW + 60_000 })!;
+  assert.equal(a.fingerprint, b.fingerprint);
+  const c = planQueueLivePush({ ...input, committeeQueue: [p('me', 2)], now: NOW + 60_000 })!;
+  assert.notEqual(a.fingerprint, c.fingerprint);
+  assert.equal(c.state.count, 0);
+});
+
+test('in the committee: «دورك الآن»; over, paused, gone or someone else: end; a failed read: nothing', () => {
+  const s = planQueueLivePush({ participant: p('me', 1, { status: 'in_session' }), committee, committeeQueue: null, competition: { status: 'live' }, english: true, now: NOW })!;
+  assert.equal(s.event, 'update'); assert.equal(s.state.kind, 'session'); assert.equal(s.state.english, true);
+  for (const status of ['completed', 'withdrawn', 'checked_in', 'absent']) {
+    assert.equal(planQueueLivePush({ participant: p('me', 1, { status }), committee, committeeQueue: [], competition: { status: 'live' }, english: false, now: NOW })!.event, 'end');
+  }
+  assert.equal(planQueueLivePush({ participant: p('me', 1), committee, committeeQueue: [p('me', 1)], competition: { status: 'paused' }, english: false, now: NOW })!.event, 'end');
+  assert.equal(planQueueLivePush({ participant: null, committee, committeeQueue: [], competition: null, english: false, now: NOW })!.event, 'end');
+  assert.equal(planQueueLivePush({ participant: undefined, committee, committeeQueue: [], competition: null, english: false, now: NOW }), null);
+  // Queue read failed, or raced a move (I am not in it yet): say nothing rather than «0 before you».
+  assert.equal(planQueueLivePush({ participant: p('me', 1), committee, committeeQueue: null, competition: null, english: false, now: NOW }), null);
+  assert.equal(planQueueLivePush({ participant: p('me', 1), committee, committeeQueue: [p('a', 1)], competition: null, english: false, now: NOW }), null);
+});
+
+// MARK: - The payload
+
+test('ActivityKit payload is silent: no alert, no sound; stale and dismissal dates', () => {
+  const update = JSON.parse(liveActivityPayload({ event: 'update', contentState: { kind: 'queue' }, staleSeconds: 1200 }, 1000));
+  assert.deepEqual(update, { aps: { timestamp: 1000, event: 'update', 'content-state': { kind: 'queue' }, 'stale-date': 2200 } });
+  const end = JSON.parse(liveActivityPayload({ event: 'end', contentState: { kind: 'session' } }, 1000));
+  assert.equal(end.aps['dismissal-date'], 1000);
+  for (const body of [update, end]) { assert.equal(body.aps.alert, undefined); assert.equal(body.aps.sound, undefined); }
+});
+
+test('sender: liveactivity push type and topic', async () => {
+  const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  const env = { APNS_KEY_P8: privateKey.export({ type: 'pkcs8', format: 'pem' }).toString(), APNS_KEY_ID: 'K', APNS_TEAM_ID: 'T', APNS_TOPIC: 'com.dralfailakawi.mizan' };
+  const headers: Record<string, string>[] = [];
+  const connect = (): ApnsClientLike => {
+    const client = new EventEmitter() as any;
+    client.request = (h: Record<string, string>) => {
+      headers.push(h);
+      const req = new EventEmitter() as any;
+      req.setEncoding = () => undefined;
+      req.end = () => setImmediate(() => { req.emit('response', { ':status': 200 }); req.emit('end'); });
+      return req;
+    };
+    client.close = () => undefined;
+    return client;
+  };
+  const r = await createApnsSender({ env: () => env, connect }).sendLiveActivity(TOKEN, { event: 'update', contentState: {} });
+  assert.equal(r.ok, true);
+  assert.equal(headers[0]['apns-push-type'], 'liveactivity');
+  assert.equal(headers[0]['apns-topic'], 'com.dralfailakawi.mizan.push-type.liveactivity');
+});
+
+// MARK: - Registration and the periodic look
+
+function memoryRepo(seed: Record<string, Record<string, unknown>> = {}) {
+  const docs = new Map(Object.entries(seed));
+  const repo: LiveRepo & { docs: typeof docs; failGet?: boolean } = {
+    docs,
+    async get(path) { if (repo.failGet) throw new Error('FIRESTORE_UNAVAILABLE'); return docs.get(path) ?? null; },
+    async commitAtomically({ upserts = [], deletes = [] }) { for (const u of upserts) docs.set(u.path, u.data); for (const d of deletes) docs.delete(d); },
+    async delete(path) { docs.delete(path); },
+    async queryEquals(collection, equals, limit = 500) {
+      const out: { path: string; data: Record<string, unknown> }[] = [];
+      for (const [path, data] of docs) {
+        const parent = path.split('/').slice(0, -1).join('/');
+        if (parent !== collection) continue;
+        if (Object.entries(equals).every(([k, v]) => data[k] === v)) out.push({ path, data });
+      }
+      return out.slice(0, limit);
+    },
+  };
+  return repo;
+}
+
+function fakeSender(answer: () => { ok: boolean; gone?: boolean } = () => ({ ok: true })) {
+  const sent: { token: string; event: string; state: any }[] = [];
+  const sender = {
+    configured: () => true,
+    send: async () => ({ ok: true, gone: false, status: 200 }),
+    sendLiveActivity: async (token: string, u: any) => { sent.push({ token, event: u.event, state: u.contentState }); const a = answer(); return { ok: a.ok, gone: !!a.gone, status: a.ok ? 200 : 410 }; },
+  } as unknown as ApnsSender;
+  return { sender, sent };
+}
+
+const seed = () => ({
+  [ROOT]: { competition: { status: 'live', ruleSet: { questionDurationMinutes: 8 } } },
+  [`${ROOT}/committees/c1`]: { venueHall: 'القاعة 2', status: 'testing', averageSessionMinutes: 10 },
+  [`${ROOT}/participants/me`]: { email: 'Me@X.kw', status: 'in_queue', assignedCommitteeId: 'c1', queueNumber: 3 },
+  [`${ROOT}/participants/a`]: { email: 'a@x.kw', status: 'in_queue', assignedCommitteeId: 'c1', queueNumber: 1 },
+  [`${ROOT}/participants/other`]: { email: 'other@x.kw', status: 'in_queue', assignedCommitteeId: 'c1', queueNumber: 2 },
+});
+const me = { uid: 'u-me', email: 'me@x.kw', organizationId: 'org1', competitionId: 'comp1' };
+const body = { activityId: ACT, token: TOKEN, participantId: 'me', language: 'ar' };
+
+test('register: only the session owner\'s own participant document; one answer for wrong and missing', async () => {
+  const repo = memoryRepo(seed());
+  const svc = createLiveActivityService({ repo, sender: fakeSender().sender, now: () => NOW });
+  await assert.rejects(svc.register(me, { ...body, participantId: 'other' }), (e: any) => e instanceof LiveActivityError && e.status === 403 && e.code === 'LIVE_ACTIVITY_NOT_YOURS');
+  await assert.rejects(svc.register(me, { ...body, participantId: 'nobody' }), (e: any) => e.code === 'LIVE_ACTIVITY_NOT_YOURS');
+  await assert.rejects(svc.register({ ...me, email: undefined }, body), (e: any) => e.code === 'LIVE_ACTIVITY_NOT_YOURS');
+  await assert.rejects(svc.register(me, { ...body, token: 'nothex' }), (e: any) => e.status === 400);
+  await assert.rejects(svc.register(me, { ...body, participantId: '../x' }), (e: any) => e.status === 400);
+  await svc.register(me, body);
+  const rows = await repo.queryEquals(LIVE_COLLECTION, { uid: 'u-me' });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].data.participantId, 'me');
+  assert.ok(!JSON.stringify(rows[0].data).includes('me@x.kw'), 'the email is kept only as a hash');
+  // Another account cannot take over or remove the same activity.
+  const intruder = { ...me, uid: 'u-other', email: 'other@x.kw' };
+  await assert.rejects(svc.register(intruder, { ...body, participantId: 'other' }), (e: any) => e.code === 'LIVE_ACTIVITY_NOT_YOURS');
+  assert.deepEqual(await svc.unregister(intruder, { activityId: ACT }), { ok: true, removed: 0 });
+  assert.deepEqual(await svc.unregister(me, { activityId: ACT }), { ok: true, removed: 1 });
+});
+
+test('register: a few devices per person, the oldest gives way', async () => {
+  let t = NOW;
+  const repo = memoryRepo(seed());
+  const svc = createLiveActivityService({ repo, sender: fakeSender().sender, now: () => (t += 1000) });
+  for (let i = 0; i < MAX_LIVE_ACTIVITIES_PER_USER + 2; i++) await svc.register(me, { ...body, activityId: `A1B2C3D4-0000-4000-8000-00000000000${i}` });
+  const rows = await repo.queryEquals(LIVE_COLLECTION, { uid: 'u-me' });
+  assert.equal(rows.length, MAX_LIVE_ACTIVITIES_PER_USER);
+  assert.ok(!rows.some(r => r.data.activityId === 'A1B2C3D4-0000-4000-8000-000000000000'));
+  await svc.purgeUser('u-me');
+  assert.equal((await repo.queryEquals(LIVE_COLLECTION, { uid: 'u-me' })).length, 0);
+});
+
+test('look: pushes a change once, then ends and forgets when the turn is over', async () => {
+  let now = NOW;
+  const repo = memoryRepo(seed());
+  const { sender, sent } = fakeSender();
+  const svc = createLiveActivityService({ repo, sender, now: () => now });
+  await svc.register(me, body);
+  await svc.tick();
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].state.count, 2);
+  now += 60_000; await svc.tick();
+  assert.equal(sent.length, 1, 'same turn, nothing new');
+  repo.docs.set(`${ROOT}/participants/a`, { ...repo.docs.get(`${ROOT}/participants/a`)!, status: 'in_session' });
+  now += 60_000; await svc.tick();
+  assert.equal(sent.length, 2); assert.equal(sent[1].state.count, 1);
+  repo.docs.set(`${ROOT}/participants/me`, { ...repo.docs.get(`${ROOT}/participants/me`)!, status: 'completed' });
+  now += 60_000; await svc.tick();
+  assert.equal(sent[2].event, 'end');
+  assert.equal((await repo.queryEquals(LIVE_COLLECTION, {})).length, 0);
+});
+
+test('look: a failed read pushes nothing; a dead token is forgotten; a re-assigned document ends the card', async () => {
+  const repo = memoryRepo(seed());
+  const dead = fakeSender(() => ({ ok: false, gone: true }));
+  const svc = createLiveActivityService({ repo, sender: dead.sender, now: () => NOW, log: () => undefined });
+  await svc.register(me, body);
+  repo.failGet = true; await svc.tick(); repo.failGet = false;
+  assert.equal(dead.sent.length, 0);
+  await svc.tick();
+  assert.equal(dead.sent.length, 1);
+  assert.equal((await repo.queryEquals(LIVE_COLLECTION, {})).length, 0);
+
+  const repo2 = memoryRepo(seed());
+  const ok = fakeSender();
+  const svc2 = createLiveActivityService({ repo: repo2, sender: ok.sender, now: () => NOW });
+  await svc2.register(me, body);
+  repo2.docs.set(`${ROOT}/participants/me`, { ...repo2.docs.get(`${ROOT}/participants/me`)!, email: 'someone@else.kw' });
+  await svc2.tick();
+  assert.equal(ok.sent[0].event, 'end');
+});
+
+test('look: nothing at all without APNs configuration', async () => {
+  const repo = memoryRepo(seed());
+  let reads = 0;
+  const counting = { ...repo, queryEquals: async (...a: any[]) => { reads++; return (repo.queryEquals as any)(...a); } } as LiveRepo;
+  const svc = createLiveActivityService({ repo: counting, sender: createApnsSender({ env: () => ({}) }), now: () => NOW });
+  const r = await svc.tick();
+  assert.equal(r.skipped, true); assert.equal(reads, 0);
+});
+
+// MARK: - The page bridge
+
+test('page bridge: closed shape, posts with the page session, removable', async () => {
+  assert.equal(liveRegistrationFrom({ ...body, token: 'x' }), null);
+  assert.equal(liveRegistrationFrom({ ...body, participantId: 'a/b' }), null);
+  assert.deepEqual(liveRegistrationFrom({ ...body, token: TOKEN.toUpperCase(), extra: 'ignored', language: 'en' }), { activityId: ACT, token: TOKEN, participantId: 'me', language: 'en' });
+  const posts: [string, Record<string, unknown>][] = [];
+  const win: any = {};
+  const remove = installNativeLiveActivityBridge(async (path, b) => { posts.push([path, b]); return {}; }, win);
+  assert.equal(await win.__nativeLiveActivity.register(body), true);
+  assert.equal(await win.__nativeLiveActivity.register({ token: TOKEN }), false);
+  assert.equal(await win.__nativeLiveActivity.unregister({ activityId: ACT }), true);
+  assert.deepEqual(posts.map(x => x[0]), ['/api/live-activity/register', '/api/live-activity/unregister']);
+  remove();
+  assert.equal(win.__nativeLiveActivity, undefined);
+});

@@ -141,6 +141,26 @@ export class FirestoreRestRepository{
     }while(pageToken);
     return [...new Set(out)];
   }
+  /**
+   * Documents of one collection whose top-level fields equal the given values (equality only, so Firestore's automatic
+   * single-field indexes serve it; no composite index to deploy). Empty `equals` = the first `limit` documents.
+   */
+  async queryEquals(collectionPath:string,equals:Record<string,string|number|boolean>,limit=500):Promise<{path:string;data:Record<string,unknown>}[]>{
+    const segments=collectionPath.split('/').filter(Boolean);if(!segments.length||segments.length%2!==1)throw new Error('FIRESTORE_BAD_COLLECTION');
+    const collectionId=segments[segments.length-1];const parent=segments.slice(0,-1).join('/');
+    const encoded=encodeFields(equals);
+    const filters=Object.keys(encoded).map(fieldPath=>({fieldFilter:{field:{fieldPath},op:'EQUAL',value:encoded[fieldPath]}}));
+    const where=filters.length===0?undefined:filters.length===1?filters[0]:{compositeFilter:{op:'AND',filters}};
+    const token=await this.tokenProvider();
+    const response=await fetch(`${parent?this.url(parent):this.root}:runQuery`,{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify({structuredQuery:{from:[{collectionId}],...(where?{where}:{}),limit:Math.max(1,Math.min(1000,limit))}}),signal:AbortSignal.timeout(12000)});
+    if(!response.ok)throw new Error(response.status===401||response.status===403?'FIRESTORE_PERMISSION_DENIED':'FIRESTORE_UNAVAILABLE');
+    const rows=await response.json() as {document?:FirestoreDocument}[];const out:{path:string;data:Record<string,unknown>}[]=[];
+    for(const row of Array.isArray(rows)?rows:[]){
+      const document=row?.document;if(!document)continue;const marker='/documents/';const at=document.name.indexOf(marker);if(at<0)continue;
+      out.push({path:document.name.slice(at+marker.length).split('/').map(decodeURIComponent).join('/'),data:decodeFields(document.fields||{})});
+    }
+    return out;
+  }
   async delete(path:string):Promise<void>{
     const token=await this.tokenProvider();const response=await fetch(this.url(path),{method:'DELETE',headers:{authorization:`Bearer ${token}`},signal:AbortSignal.timeout(12000)});
     if(response.status===404)return;

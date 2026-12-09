@@ -9,6 +9,7 @@ extension MizanBriefing {
                               primary: unread, primaryLabel: unread == 1 ? "تنبيه جديد" : "تنبيهات جديدة", secondary: 0, secondaryLabel: "", destination: "n.alerts")
         if let me = s.participant {
             b.destination = "journey"
+            b.turn = me.status
             if let q = me.queue {
                 b.headline = "قبلك \(q.ahead) في الطابور"
                 b.detail = ["انتظار تقريبي \(q.waitMinutes) دقيقة", me.committee?.hall ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")

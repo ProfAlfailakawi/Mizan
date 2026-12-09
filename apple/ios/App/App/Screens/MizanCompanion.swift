@@ -1,5 +1,6 @@
 import UIKit
 import WidgetKit
+import WebKit
 #if canImport(ActivityKit)
 import ActivityKit
 #endif
@@ -17,7 +18,7 @@ final class MizanCompanion {
 
     func update(_ data: MizanData, fresh: Bool = true, readAt: Date = Date()) {
         // `readAt` is when the page's answer arrived, so a card is never made to look fresher than the data behind it.
-        if fresh { MizanLive.shared.sync(MizanLiveState.make(from: data, now: readAt), role: data.snapshot?.role ?? "") }
+        if fresh { MizanLive.shared.sync(MizanLiveState.make(from: data, now: readAt), role: data.snapshot?.role ?? "", participantID: data.snapshot?.participant?.id ?? "") }
         guard let b = MizanBriefing.make(from: data) else { return }
         // A different person than the one the widget shows must never see it: replace it whole.
         var previous = lastBriefing
@@ -69,33 +70,95 @@ final class MizanCompanion {
 
 // MARK: - Live Activity (Lock Screen and Dynamic Island)
 
-/// Starts, updates and ends the one Live Activity of the person's own competition event, locally (no push, no server, no App Group).
-/// It follows what the page publishes: it starts when the turn (or the judging session) starts, and ends the moment the data says it is over,
-/// on sign-out, or when another account signs in.
+/// Starts, updates and ends the one Live Activity of the person's own competition event. The app drives it from what the page
+/// publishes, as before. A participant's queue card also asks ActivityKit for a push token and hands it to the page, which registers it
+/// with the participant's own session (server/live-activity-push.ts): the server then moves the card while the app is closed. The
+/// pushes are silent (no alert, no sound). A judge's card stays local only. No App Group.
 @MainActor
 final class MizanLive {
     static let shared = MizanLive()
     #if canImport(ActivityKit)
-    func sync(_ state: MizanLiveState?, role: String) {
+    /// Token updates being followed, per activity.
+    private var watching: [String: Task<Void, Never>] = [:]
+    /// Tokens not yet accepted by the page (it installs its bridge only once the participant's data is loaded).
+    private var pending: [String: [String: String]] = [:]
+    /// Activities whose token the page registered (unregistered when the card ends).
+    private var registered = Set<String>()
+
+    func sync(_ state: MizanLiveState?, role: String, participantID: String = "") {
         guard #available(iOS 16.2, *) else { return }
         // A card left by a run that was killed is judged by the same rule as any other: kept only if the reading still shows the event.
         guard let state, ActivityAuthorizationInfo().areActivitiesEnabled else { end(); return }
         let content = ActivityContent(state: state, staleDate: state.staleDate)
         let kind = role == "judge" || role == "head_judge" ? "judge" : "participant"
+        let wantsPush = kind == "participant" && !participantID.isEmpty
         let running = Activity<MizanLiveAttributes>.activities
         // The same kind of card is updated in place; a card of the other kind (another account) is replaced.
         let same = running.first { $0.attributes.role == kind && $0.activityState == .active }
-        for other in running where other.id != same?.id { Task { await other.end(nil, dismissalPolicy: .immediate) } }
-        if let same { if same.content.state != state { Task { await same.update(content) } } }
-        else { _ = try? Activity.request(attributes: MizanLiveAttributes(role: kind), content: content, pushType: nil) }
+        for other in running where other.id != same?.id { forget(other.id); Task { await other.end(nil, dismissalPolicy: .immediate) } }
+        if let same {
+            if same.content.state != state { Task { await same.update(content) } }
+            if wantsPush { follow(same, participantID: participantID, english: state.english) }
+        } else {
+            let attributes = MizanLiveAttributes(role: kind)
+            // A push token needs the APNs entitlement; without it (or if refused) the card still starts, locally driven.
+            let started = (wantsPush ? try? Activity.request(attributes: attributes, content: content, pushType: .token) : nil)
+                ?? (try? Activity.request(attributes: attributes, content: content, pushType: nil))
+            if let started, wantsPush { follow(started, participantID: participantID, english: state.english) }
+        }
+        flushPending()
     }
 
     func end() {
         guard #available(iOS 16.2, *) else { return }
-        for a in Activity<MizanLiveAttributes>.activities { Task { await a.end(nil, dismissalPolicy: .immediate) } }
+        for a in Activity<MizanLiveAttributes>.activities { forget(a.id); Task { await a.end(nil, dismissalPolicy: .immediate) } }
+    }
+
+    @available(iOS 16.2, *)
+    private func follow(_ activity: Activity<MizanLiveAttributes>, participantID: String, english: Bool) {
+        guard watching[activity.id] == nil else { return }
+        let id = activity.id
+        watching[id] = Task { @MainActor [weak self] in
+            for await token in activity.pushTokenUpdates {
+                guard let payload = MizanLivePushToken.registration(activityID: id, token: token, participantID: participantID, english: english) else { continue }
+                self?.pending[id] = payload
+                self?.flushPending()
+            }
+            // The card ended (by the app, the person or a server push): the server stops following it.
+            self?.forget(id)
+        }
+    }
+
+    /// Hands waiting tokens to the page; what it does not accept yet is tried again on the next reading.
+    private func flushPending() {
+        for (id, payload) in pending {
+            Task { @MainActor [weak self] in
+                guard await Self.callPage("register", payload) else { return }
+                if self?.pending[id] == payload { self?.pending[id] = nil }
+                self?.registered.insert(id)
+            }
+        }
+    }
+
+    private func forget(_ id: String) {
+        watching[id]?.cancel()
+        watching[id] = nil
+        pending[id] = nil
+        guard registered.remove(id) != nil else { return }
+        // Best effort: after sign-out the page has no session any more, and the server forgets the card when the turn ends.
+        Task { _ = await Self.callPage("unregister", ["activityId": id]) }
+    }
+
+    /// The page's own bridge (src/native/nativeLiveActivity.ts): only `register` and `unregister`, with the page's session.
+    private static func callPage(_ name: String, _ input: [String: String]) async -> Bool {
+        guard let web = ShellModel.shared.bridge.webView else { return false }
+        let result = try? await web.callAsyncJavaScript(
+            "const b = window.__nativeLiveActivity; if (!b || typeof b[name] !== 'function') return false; return await b[name](input);",
+            arguments: ["name": name, "input": input], in: nil, contentWorld: .page)
+        return (result as? Bool) == true
     }
     #else
-    func sync(_ state: MizanLiveState?, role: String) {}
+    func sync(_ state: MizanLiveState?, role: String, participantID: String = "") {}
     func end() {}
     #endif
 }

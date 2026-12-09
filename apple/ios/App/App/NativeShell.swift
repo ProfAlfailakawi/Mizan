@@ -190,6 +190,9 @@ final class ShellModel: ObservableObject {
         }
         KitSpotlight.replace(domain: Self.spotlightDomain, appName: ShellBrand.name,
                              entries: ordered.map { KitSpotlight.Entry(id: $0.id, title: $0.label, detail: ShellBrand.name, keywords: [$0.label]) })
+        // Shortcuts and Siri list the same destinations (App Intents); signing out empties them too.
+        MizanDestinationStore.save(ordered.map { MizanDestination(id: $0.id, label: $0.label, symbol: $0.symbol) })
+        MizanIntentsRefresh.destinationsChanged()
     }
 
     /// A Home Screen quick action: opens its destination once the page is signed in.
