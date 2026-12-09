@@ -304,7 +304,7 @@ steps:
 substitutions:
   # إعدادات Firebase العلنية. النشر الحي يتطلب المصادقة.
   # مفتاح ويب Firebase معرّف علني كبقية معرّفات Firebase أعلاه (تحميه قيود النطاق لا الإخفاء).
-  _VITE_FIREBASE_API_KEY: 'AIzaSyAU13efq58hCJirGDyu9dZf8lzRatbhwcY'
+  _VITE_FIREBASE_API_KEY: 'AIzaSyDJ1dmXgBf1-3RC5Ej4sNqqWH1BhK78Rz8'
   _VITE_FIREBASE_AUTH_DOMAIN: 'mizan-f2ce3.firebaseapp.com'
   _VITE_FIREBASE_PROJECT_ID: 'mizan-f2ce3'
   _VITE_FIREBASE_STORAGE_BUCKET: 'mizan-f2ce3.firebasestorage.app'

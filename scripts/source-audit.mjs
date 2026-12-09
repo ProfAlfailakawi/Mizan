@@ -24,7 +24,7 @@ const deploymentRoots=['Dockerfile','.github/workflows'];
  * فسيسقط الفحص حتى تُحدَّث هذه القيمة، وذلك مقصود: التدوير يمسّ هذه الملفات على أي حال،
  * والتنبيه أهون من مرور مفتاح جديد بلا مراجعة.
  */
-const PUBLIC_FIREBASE_WEB_KEY='AIzaSyAU13efq58hCJirGDyu9dZf8lzRatbhwcY';
+const PUBLIC_FIREBASE_WEB_KEY='AIzaSyDJ1dmXgBf1-3RC5Ej4sNqqWH1BhK78Rz8';
 
 const forbidden=[
  {name:'unfinished marker',re:/\b(TODO|FIXME|HACK)\b/i,scope:'source'},

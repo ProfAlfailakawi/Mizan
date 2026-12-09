@@ -12,7 +12,7 @@ COPY . .
 # Production-safe defaults. Firebase web config values are public client identifiers;
 # production access remains governed by Firebase rules, claims, App Check / auth policy,
 # and authorized domains. Build args may override these values in CI/CD.
-ARG VITE_FIREBASE_API_KEY="AIzaSyAU13efq58hCJirGDyu9dZf8lzRatbhwcY"
+ARG VITE_FIREBASE_API_KEY="AIzaSyDJ1dmXgBf1-3RC5Ej4sNqqWH1BhK78Rz8"
 ARG VITE_FIREBASE_AUTH_DOMAIN="mizan-f2ce3.firebaseapp.com"
 ARG VITE_FIREBASE_PROJECT_ID="mizan-f2ce3"
 ARG VITE_FIREBASE_STORAGE_BUCKET="mizan-f2ce3.firebasestorage.app"
