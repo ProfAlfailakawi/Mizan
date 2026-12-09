@@ -59,12 +59,26 @@ final class MacPolicyTests: XCTestCase {
         XCTAssertEqual(MacPolicy.popup(for: url("file:///tmp/x")), .cancel)
     }
 
-    func testInsideASignInSheetOnlyHttpsLoads() {
-        XCTAssertEqual(MacPolicy.popupNavigation(to: url("https://login.example-idp.com/saml")), .allow)
+    func testInsideAPopupOnlyTheSitesOwnHostsLoad() {
+        XCTAssertEqual(MacPolicy.popupNavigation(to: url("https://mizan-quran.web.app/print")), .allow)
+        XCTAssertEqual(MacPolicy.popupNavigation(to: url("https://mizan-f2ce3.firebaseapp.com/__/auth/handler")), .allow)
         XCTAssertEqual(MacPolicy.popupNavigation(to: url("about:blank")), .allow)
-        XCTAssertEqual(MacPolicy.popupNavigation(to: url("http://login.example-idp.com/")), .cancel)
+        // Anyone else's site goes to the default browser, never into a sheet with the app's capabilities.
+        XCTAssertEqual(MacPolicy.popupNavigation(to: url("https://login.example-idp.com/saml")), .external)
+        XCTAssertEqual(MacPolicy.popupNavigation(to: url("https://evil.example.com/")), .external)
+        XCTAssertEqual(MacPolicy.popupNavigation(to: url("https://mizan-quran.web.app.evil.example/")), .external)
+        XCTAssertEqual(MacPolicy.popupNavigation(to: url("http://mizan-quran.web.app/")), .external)
         XCTAssertEqual(MacPolicy.popupNavigation(to: url("file:///tmp/x")), .cancel)
         XCTAssertEqual(MacPolicy.popupNavigation(to: url("mailto:x@example.org")), .external)
+    }
+
+    func testPrintMessagesOnlyFromTheWindowsOwnMainFrame() {
+        XCTAssertTrue(MacPolicy.acceptsMessage(isMainFrame: true, fromMainView: true, scheme: "https", host: "mizan-quran.web.app"))
+        XCTAssertFalse(MacPolicy.acceptsMessage(isMainFrame: false, fromMainView: true, scheme: "https", host: "mizan-quran.web.app"))
+        XCTAssertFalse(MacPolicy.acceptsMessage(isMainFrame: true, fromMainView: false, scheme: "https", host: "mizan-quran.web.app"))
+        XCTAssertFalse(MacPolicy.acceptsMessage(isMainFrame: true, fromMainView: true, scheme: "http", host: "mizan-quran.web.app"))
+        XCTAssertFalse(MacPolicy.acceptsMessage(isMainFrame: true, fromMainView: true, scheme: "https", host: "mizan-f2ce3.firebaseapp.com"))
+        XCTAssertFalse(MacPolicy.acceptsMessage(isMainFrame: true, fromMainView: true, scheme: "https", host: "evil.example.com"))
     }
 
     // MARK: Microphone and camera

@@ -64,7 +64,7 @@ final class MacWeb: NSObject, ObservableObject {
         let content = config.userContentController
         // The page learns it is inside the Mac app before any of its own scripts run (src/lib/appleNativeShell.ts).
         content.addUserScript(WKUserScript(source: "window.__mizanMacShell = true;", injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        content.addUserScript(WKUserScript(source: Self.printScript, injectionTime: .atDocumentStart, forMainFrameOnly: false))
+        content.addUserScript(WKUserScript(source: Self.printScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         content.addUserScript(WKUserScript(source: ShellPageScript.source.replacingOccurrences(of: "__PLACEMENT__", with: ""),
                                            injectionTime: .atDocumentStart, forMainFrameOnly: true))
         content.add(MacMessageProxy(self), name: MacWeb.shellHandler)
@@ -181,15 +181,13 @@ final class MacWeb: NSObject, ObservableObject {
         MacPrinter.print(target ?? view)
     }
 
+    /// Only the window's own page, on the site itself. (Inside the Mac app the site prints its documents in the
+    /// page — src/lib/printInPage.ts — so no frame ever needs to ask.)
     fileprivate func printRequested(_ message: WKScriptMessage) {
-        guard let source = message.webView else { return }
-        if message.frameInfo.isMainFrame { MacPrinter.print(source); return }
-        // A document the page wrote into a hidden frame: print that document, not the page around it.
-        let base = message.frameInfo.request.url.flatMap { MacPolicy.isAppHost($0) ? $0 : nil } ?? MizanConfig.baseURL
-        source.evaluateJavaScript("document.documentElement.outerHTML", in: message.frameInfo, in: .page) { result in
-            guard case .success(let any) = result, let html = any as? String else { return }
-            Task { @MainActor in MacPrinter.print(html: html, baseURL: base, window: source.window) }
-        }
+        let origin = message.frameInfo.securityOrigin
+        guard MacPolicy.acceptsMessage(isMainFrame: message.frameInfo.isMainFrame, fromMainView: message.webView === view,
+                                       scheme: origin.protocol, host: origin.host) else { return }
+        MacPrinter.print(view)
     }
 
     // MARK: Toast
@@ -480,7 +478,12 @@ final class MacPopup: NSObject, ObservableObject, Identifiable, WKNavigationDele
 
     /// A window opened from the sheet stays in the sheet (one level is enough for a sign-in round trip).
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        if MacPolicy.popupNavigation(to: action.request.url) == .allow, action.request.url != nil { webView.load(action.request) }
+        guard let url = action.request.url else { return nil }
+        switch MacPolicy.popupNavigation(to: url) {
+        case .allow: webView.load(action.request)
+        case .external: NSWorkspace.shared.open(url)
+        case .cancel: break
+        }
         return nil
     }
 
@@ -507,9 +510,6 @@ final class MacPopup: NSObject, ObservableObject, Identifiable, WKNavigationDele
 
 @MainActor
 enum MacPrinter {
-    /// Kept until the next job: an off-screen document being printed must outlive the call that started it.
-    private static var job: HTMLJob?
-
     static func info() -> NSPrintInfo {
         let info = NSPrintInfo.shared.copy() as! NSPrintInfo
         info.horizontalPagination = .fit
@@ -530,30 +530,6 @@ enum MacPrinter {
             operation.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil)
         } else {
             operation.run()
-        }
-    }
-
-    /// A document the page handed over as HTML (a hidden print frame): rendered off screen with JavaScript off, then printed.
-    static func print(html: String, baseURL: URL, window: NSWindow?) {
-        job = HTMLJob(html: html, baseURL: baseURL, window: window)
-    }
-
-    private final class HTMLJob: NSObject, WKNavigationDelegate {
-        let webView: WKWebView
-        weak var window: NSWindow?
-        init(html: String, baseURL: URL, window: NSWindow?) {
-            let config = WKWebViewConfiguration()
-            config.websiteDataStore = .nonPersistent()
-            config.defaultWebpagePreferences.allowsContentJavaScript = false
-            webView = WKWebView(frame: NSRect(x: 0, y: 0, width: 794, height: 1123), configuration: config)
-            self.window = window
-            super.init()
-            webView.navigationDelegate = self
-            webView.loadHTMLString(html, baseURL: baseURL)
-        }
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            // A breath for web fonts to settle before the pages are laid out.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [self] in MacPrinter.print(webView, window: window) }
         }
     }
 }

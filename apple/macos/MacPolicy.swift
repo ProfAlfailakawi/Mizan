@@ -71,13 +71,15 @@ enum MacPolicy {
         }
     }
 
-    /// Inside a sign-in sheet the organization's identity provider is, by nature, another host: any https page may
-    /// load there (and only https). The sheet shows the host it is on, and closes when the page closes itself.
+    /// A popup sheet shares the window's web configuration (its message handlers included), so its main frame is
+    /// held to the same list as the window: the site and its Firebase Auth handler. Any other site, an identity
+    /// provider included, opens in the person's default browser instead, never inside the app.
     static func popupNavigation(to url: URL?) -> Navigation {
         guard let url, let scheme = url.scheme?.lowercased() else { return .cancel }
         switch scheme {
         case "about", "blob": return .allow
-        case "https": return .allow
+        case "https": return isAppHost(url) ? .allow : .external
+        case "http": return .external
         default: return systemSchemes.contains(scheme) ? .external : .cancel
         }
     }
@@ -85,6 +87,12 @@ enum MacPolicy {
     /// The microphone (recitation practice) and the camera (the gate's QR scan) are for the site's own pages only.
     static func allowsCapture(scheme: String, host: String, isMainFrame: Bool) -> Bool {
         isMainFrame && scheme.lowercased() == "https" && host.lowercased() == appHost
+    }
+
+    /// A page message (print) is answered only from the main frame of the window's own web view, on the site
+    /// itself over https: never from a frame inside the page, a popup sheet, or another origin.
+    static func acceptsMessage(isMainFrame: Bool, fromMainView: Bool, scheme: String, host: String) -> Bool {
+        isMainFrame && fromMainView && scheme.lowercased() == "https" && host.lowercased() == appHost
     }
 
     /// A file name that is safe to offer in the save panel: no path, no hidden file, never empty.
