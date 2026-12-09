@@ -88,7 +88,11 @@ final class MizanLive {
     func sync(_ state: MizanLiveState?, role: String, participantID: String = "") {
         guard #available(iOS 16.2, *) else { return }
         // A card left by a run that was killed is judged by the same rule as any other: kept only if the reading still shows the event.
-        guard let state, ActivityAuthorizationInfo().areActivitiesEnabled else { end(); return }
+        // The person hid this event's card («إخفاء» on the card): not started again until the event changes or ends.
+        let hidden = UserDefaults.standard.string(forKey: MizanLiveDismissal.key)
+        let decision = MizanLiveDismissal.decide(state, hidden: hidden)
+        if decision.hidden != hidden { UserDefaults.standard.set(decision.hidden, forKey: MizanLiveDismissal.key) }
+        guard decision.show, let state, ActivityAuthorizationInfo().areActivitiesEnabled else { end(); return }
         let content = ActivityContent(state: state, staleDate: state.staleDate)
         let kind = role == "judge" || role == "head_judge" ? "judge" : "participant"
         let wantsPush = kind == "participant" && !participantID.isEmpty

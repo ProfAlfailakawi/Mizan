@@ -4,3 +4,5 @@
 "Open my turn in ${applicationName}" = "افتح دوري في ${applicationName}";
 "Open ${applicationName} alerts" = "افتح تنبيهات ${applicationName}";
 "Open ${screen} in ${applicationName}" = "افتح ${screen} في ${applicationName}";
+"Open ${applicationName} now" = "افتح ${applicationName} الآن";
+"Where am I in ${applicationName}" = "أين وصلت في ${applicationName}";

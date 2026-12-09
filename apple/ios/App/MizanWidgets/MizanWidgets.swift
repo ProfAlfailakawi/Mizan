@@ -1,5 +1,6 @@
 import WidgetKit
 import SwiftUI
+import AppIntents
 #if canImport(ActivityKit) && os(iOS)
 import ActivityKit
 #endif
@@ -9,6 +10,10 @@ struct MizanWidgetsBundle: WidgetBundle {
     var body: some Widget {
         MizanNowWidget()
         if #available(iOS 16.2, *) { MizanCompetitionLiveActivity() }
+        if #available(iOS 18.0, *) {
+            MizanNowControl()
+            MizanAlertsControl()
+        }
     }
 }
 
@@ -113,31 +118,91 @@ struct MizanNowView: View {
     }
 
     private var medium: some View {
-        HStack(alignment: .top, spacing: 14) {
-            VStack(alignment: .leading, spacing: 6) {
-                Label("ميزان", systemImage: "scalemass").font(.caption.weight(.semibold)).foregroundStyle(MizanPalette.gold)
-                Spacer(minLength: 0)
-                if let b = entry.briefing {
-                    Text(b.headline).font(.title3.weight(.bold)).foregroundStyle(.white).lineLimit(2)
-                    if !b.detail.isEmpty { Text(b.detail).font(.caption).foregroundStyle(.white.opacity(0.8)).lineLimit(2) }
-                } else { Text("افتح ميزان").font(.title3.weight(.bold)).foregroundStyle(.white) }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            if let b = entry.briefing {
-                VStack(alignment: .leading, spacing: 10) {
-                    stat(b.primary, b.primaryLabel)
-                    if !b.secondaryLabel.isEmpty { stat(b.secondary, b.secondaryLabel) }
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 14) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("ميزان", systemImage: "scalemass").font(.caption.weight(.semibold)).foregroundStyle(MizanPalette.gold)
+                    Spacer(minLength: 0)
+                    if let b = entry.briefing {
+                        Text(b.headline).font(.title3.weight(.bold)).foregroundStyle(.white).lineLimit(2)
+                        if !b.detail.isEmpty { Text(b.detail).font(.caption).foregroundStyle(.white.opacity(0.8)).lineLimit(hasButtons ? 1 : 2) }
+                    } else { Text("افتح ميزان").font(.title3.weight(.bold)).foregroundStyle(.white) }
                 }
-                .frame(width: 112, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if let b = entry.briefing {
+                    VStack(alignment: .leading, spacing: 10) {
+                        stat(b.primary, b.primaryLabel)
+                        if !b.secondaryLabel.isEmpty { stat(b.secondary, b.secondaryLabel) }
+                    }
+                    .frame(width: 112, alignment: .leading)
+                }
             }
+            if #available(iOS 17.0, *) { MizanWidgetButtons(briefing: entry.briefing) }
         }
     }
+
+    private var hasButtons: Bool { if #available(iOS 17.0, *) { return true } else { return false } }
 
     private func stat(_ n: Int, _ label: String) -> some View {
         VStack(alignment: .leading, spacing: 1) {
             Text("\(n)").font(.title2.weight(.bold).monospacedDigit()).foregroundStyle(n > 0 ? MizanPalette.gold : .white)
             Text(label).font(.caption2).foregroundStyle(.white.opacity(0.75)).lineLimit(2)
         }
+    }
+}
+
+// MARK: - Interactive widget buttons (iOS 17) and Control Center controls (iOS 18)
+
+/// «دوري / لجنتي / المسابقات» and «التنبيهات»: each opens the app on that screen (the intents run in the app, which checks the
+/// destination against the signed-in account). The labels name a screen, never anyone's data, so they stay readable when the
+/// rest of the widget is redacted on the Lock Screen.
+@available(iOS 17.0, *)
+private struct MizanWidgetButtons: View {
+    let briefing: MizanBriefing?
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(intent: OpenMizanNowIntent()) {
+                Label(MizanQuickOpen.label(briefing), systemImage: MizanQuickOpen.symbol(briefing)).frame(maxWidth: .infinity)
+            }
+            Button(intent: OpenMizanAlertsIntent()) {
+                Label("التنبيهات", systemImage: "bell").frame(maxWidth: .infinity)
+            }
+        }
+        .font(.caption.weight(.semibold))
+        .lineLimit(1)
+        .buttonStyle(.bordered)
+        .tint(MizanPalette.gold)
+        .unredacted()
+    }
+}
+
+/// Control Center, Lock Screen and Action button: opens where the person's competition stands now.
+@available(iOS 18.0, *)
+struct MizanNowControl: ControlWidget {
+    static let kind = "com.dralfailakawi.mizan.now-control"
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: Self.kind) {
+            ControlWidgetButton(action: OpenMizanNowIntent()) {
+                Label("ميزان الآن", systemImage: "scalemass")
+            }
+        }
+        .displayName("ميزان الآن")
+        .description("يفتح ميزان على دورك أو لجنتك أو مسابقاتك.")
+    }
+}
+
+/// Control Center: opens the alerts screen.
+@available(iOS 18.0, *)
+struct MizanAlertsControl: ControlWidget {
+    static let kind = "com.dralfailakawi.mizan.alerts-control"
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: Self.kind) {
+            ControlWidgetButton(action: OpenMizanAlertsIntent()) {
+                Label("تنبيهات ميزان", systemImage: "bell")
+            }
+        }
+        .displayName("تنبيهات ميزان")
+        .description("يفتح تنبيهاتك في ميزان.")
     }
 }
 
@@ -208,8 +273,12 @@ struct MizanCompetitionLiveActivity: Widget {
                     Text(MizanLiveText.title(s)).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Text([MizanLiveText.countLine(s), MizanLiveText.place(s)].filter { !$0.isEmpty }.joined(separator: " · "))
-                        .font(.caption).foregroundStyle(LiveInk.secondary).lineLimit(2)
+                    HStack(spacing: 8) {
+                        Text([MizanLiveText.countLine(s), MizanLiveText.place(s)].filter { !$0.isEmpty }.joined(separator: " · "))
+                            .font(.caption).foregroundStyle(LiveInk.secondary).lineLimit(2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        if #available(iOS 17.0, *) { MizanLiveHideButton(english: s.english) }
+                    }
                 }
             } compactLeading: {
                 Image(systemName: MizanLiveText.symbol(s)).foregroundStyle(MizanPalette.gold)
@@ -221,6 +290,20 @@ struct MizanCompetitionLiveActivity: Widget {
             .keylineTint(MizanPalette.gold)
             .widgetURL(MizanLink.url(s.destination))
         }
+    }
+}
+
+/// «إخفاء»: ends the card for this event (HideMizanLiveCardIntent). Never shows anyone's data.
+@available(iOS 17.0, *)
+private struct MizanLiveHideButton: View {
+    let english: Bool
+    var body: some View {
+        Button(intent: HideMizanLiveCardIntent()) {
+            Label(english ? "Hide" : "إخفاء", systemImage: "eye.slash")
+        }
+        .font(.caption2.weight(.semibold))
+        .buttonStyle(.bordered)
+        .tint(MizanPalette.gold)
     }
 }
 
@@ -286,8 +369,12 @@ private struct MizanLiveCard: View {
             }
             Text([MizanLiveText.countLine(state), MizanLiveText.place(state)].filter { !$0.isEmpty }.joined(separator: " · "))
                 .font(.subheadline).foregroundStyle(LiveInk.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            if stale {
-                Label(MizanLiveText.staleHint(state.english), systemImage: "arrow.triangle.2.circlepath").font(.caption2).foregroundStyle(MizanPalette.gold)
+            HStack(spacing: 8) {
+                if stale {
+                    Label(MizanLiveText.staleHint(state.english), systemImage: "arrow.triangle.2.circlepath").font(.caption2).foregroundStyle(MizanPalette.gold)
+                }
+                Spacer(minLength: 0)
+                if #available(iOS 17.0, *) { MizanLiveHideButton(english: state.english) }
             }
         }
         // The queue position is about one person: the system's own redaction applies where it applies it.

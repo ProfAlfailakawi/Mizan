@@ -3,7 +3,7 @@ import SwiftUI
 
 // MARK: - App Intents and App Shortcuts (Shortcuts, Siri, Spotlight, Action button)
 //
-// Navigation intents open the app and go through the same validated link the widgets use (`MizanCompanion.handle(url:)`:
+// Navigation intents (some in Shared/MizanOpenIntents.swift, for the widget buttons and controls) open the app and go through the same validated link the widgets use (`MizanCompanion.handle(url:)`:
 // only destinations the page published for the signed-in account). «دوري الآن؟» is read-only and answers with a silent card
 // (a snippet view, no dialog): nothing is spoken. It reads only the widget's own reading of the participant's turn — no score,
 // no question, no name, nothing of anyone else, and nothing judge-only (any other role gets a neutral line). No intent changes data.
@@ -43,9 +43,12 @@ struct OpenMizanScreenIntent: AppIntent {
     static let title: LocalizedStringResource = "افتح شاشة في ميزان"
     static let description = IntentDescription("يفتح ميزان على شاشة من شاشات حسابك.")
     static var openAppWhenRun: Bool { true }
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { .foreground(.immediate) }
 
+    /// Optional: without a screen it opens where the person's competition stands now.
     @Parameter(title: "الشاشة")
-    var screen: MizanScreenEntity
+    var screen: MizanScreenEntity?
 
     static var parameterSummary: some ParameterSummary { Summary("افتح \(\.$screen)") }
 
@@ -53,34 +56,8 @@ struct OpenMizanScreenIntent: AppIntent {
     init(screen: MizanScreenEntity) { self.screen = screen }
 
     func perform() async throws -> some IntentResult {
-        let id = screen.id
-        await MainActor.run { _ = MizanCompanion.shared.handle(url: MizanLink.url(id)) }
-        return .result()
-    }
-}
-
-/// Opens the participant's own journey (their turn, committee and hall).
-@available(iOS 16.0, *)
-struct OpenMyTurnIntent: AppIntent {
-    static let title: LocalizedStringResource = "افتح دوري"
-    static let description = IntentDescription("يفتح صفحة رحلتك في المسابقة: دورك ولجنتك وقاعتك.")
-    static var openAppWhenRun: Bool { true }
-
-    func perform() async throws -> some IntentResult {
-        await MainActor.run { _ = MizanCompanion.shared.handle(url: MizanLink.url("journey")) }
-        return .result()
-    }
-}
-
-/// Opens the notifications screen.
-@available(iOS 16.0, *)
-struct OpenMizanAlertsIntent: AppIntent {
-    static let title: LocalizedStringResource = "تنبيهات ميزان"
-    static let description = IntentDescription("يفتح تنبيهاتك في ميزان.")
-    static var openAppWhenRun: Bool { true }
-
-    func perform() async throws -> some IntentResult {
-        await MainActor.run { _ = MizanCompanion.shared.handle(url: MizanLink.url("n.alerts")) }
+        let id = screen?.id ?? MizanQuickOpen.destination(MizanShared.readBriefing())
+        await MainActor.run { MizanIntentRouter.open(id) }
         return .result()
     }
 }
@@ -91,6 +68,8 @@ struct CheckMyTurnIntent: AppIntent {
     static let title: LocalizedStringResource = "دوري الآن؟"
     static let description = IntentDescription("يعرض حالة دورك في الطابور كما قرأها ميزان آخر مرة، دون صوت.")
     static var openAppWhenRun: Bool { false }
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { .background }
     static var authenticationPolicy: IntentAuthenticationPolicy { .requiresAuthentication }
 
     func perform() async throws -> some IntentResult & ShowsSnippetView {
@@ -154,6 +133,10 @@ struct MizanShortcuts: AppShortcutsProvider {
             "Is it my turn in \(.applicationName)?",
             "My turn in \(.applicationName)",
         ], shortTitle: "دوري الآن؟", systemImageName: "person.3.sequence.fill")
+        AppShortcut(intent: OpenMizanNowIntent(), phrases: [
+            "Open \(.applicationName) now",
+            "Where am I in \(.applicationName)",
+        ], shortTitle: "ميزان الآن", systemImageName: "scalemass")
         AppShortcut(intent: OpenMyTurnIntent(), phrases: [
             "Open my turn in \(.applicationName)",
         ], shortTitle: "افتح دوري", systemImageName: "figure.walk.arrival")

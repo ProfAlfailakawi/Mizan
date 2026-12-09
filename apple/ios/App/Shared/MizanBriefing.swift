@@ -161,3 +161,61 @@ struct MizanLiveState: Codable, Hashable {
 extension MizanLiveState {
     var destination: String { kind == .panel ? "n.panel" : "journey" }
 }
+
+// MARK: - «افتح الآن»: the one place that matters for this account (interactive widget, Control Center, Siri, Mac menu bar)
+
+/// The button that opens where the person's own competition stands now: the participant's turn, the judge's committee, the
+/// manager's overview or the competitions list. Built only from the widget's reading; signed out, it opens the app's alerts screen
+/// (the shell then asks for sign-in). Foundation only, so tests run it.
+enum MizanQuickOpen {
+    /// The destination id to open (always one the page publishes for that role).
+    static func destination(_ briefing: MizanBriefing?) -> String {
+        guard let b = briefing, !b.account.isEmpty, !b.destination.isEmpty else { return "n.alerts" }
+        return b.destination
+    }
+
+    /// The button's words, Arabic first; English when the page is in English.
+    static func label(_ briefing: MizanBriefing?, english: Bool = false) -> String {
+        guard let b = briefing, !b.account.isEmpty else { return english ? "Open Mizan" : "افتح ميزان" }
+        switch destination(b) {
+        case "journey": return english ? "My turn" : "دوري"
+        case "n.panel": return english ? "My committee" : "لجنتي"
+        case "overview": return english ? "Overview" : "نظرة عامة"
+        case "n.competitions": return english ? "Competitions" : "المسابقات"
+        default: return english ? "Open Mizan" : "افتح ميزان"
+        }
+    }
+
+    static func symbol(_ briefing: MizanBriefing?) -> String {
+        switch destination(briefing) {
+        case "journey": return "person.3.sequence.fill"
+        case "n.panel": return "scalemass.fill"
+        case "overview": return "chart.bar.xaxis"
+        case "n.competitions": return "trophy"
+        default: return "scalemass"
+        }
+    }
+
+    /// The menu bar's short count: how many are before a waiting participant, how many wait for a judge's or manager's
+    /// committee, else the unread alerts. Nil when there is nothing to count.
+    static func badge(_ briefing: MizanBriefing?) -> Int? {
+        guard let b = briefing, !b.account.isEmpty else { return nil }
+        if !b.secondaryLabel.isEmpty, b.secondary > 0 { return b.secondary }
+        return b.primary > 0 ? b.primary : nil
+    }
+}
+
+// MARK: - «إخفاء» on the Live Activity: the person hides the card of the current event
+
+/// The card's «إخفاء» button ends it; the app must not start it again for the same event. The hidden kind is remembered until the
+/// event changes kind (the queue becomes the session) or ends; then a new card may start. Foundation only, so tests run it.
+enum MizanLiveDismissal {
+    static let key = "mizan.live.hiddenKind"
+
+    /// Whether to show a card for `state`, and what to remember as hidden afterwards.
+    static func decide(_ state: MizanLiveState?, hidden: String?) -> (show: Bool, hidden: String?) {
+        guard let state else { return (false, nil) }
+        if let hidden, hidden == state.kind.rawValue { return (false, hidden) }
+        return (true, nil)
+    }
+}
