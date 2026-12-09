@@ -16,7 +16,7 @@ struct JudgePanelScreen: View {
                 if let j = data.snapshot?.judge { content(j, data.snapshot?.competition) }
                 else { KitEmptyView(symbol: "person.3.sequence", title: "لا لجنة مُسندة", message: "حين تُسند إليك لجنة تظهر هنا قاعتها وطابورها.") }
             }
-            .navigationTitle("لجنتي").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("لجنتي").mizanInlineTitle()
             .toolbar { MizanToolbar(openWeb: { model.open("home") }, refresh: { native.pull() }) }
         }
     }

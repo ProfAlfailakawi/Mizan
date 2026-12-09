@@ -1,5 +1,6 @@
 import SwiftUI
 
+#if os(iOS)
 // MARK: - A native screen laid over the web view that stays underneath it
 
 /// The web view is never taken out of the window (sign-in, MFA, live judging, the Mushaf, print and the shell's
@@ -85,6 +86,8 @@ struct MizanContent: View {
     }
 }
 
+#endif
+
 @MainActor
 enum MizanScreens {
     @ViewBuilder
@@ -109,8 +112,13 @@ struct MizanNav<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         // The bar takes the screen's own colour: not the system's white or black, which showed as a band above and below.
+        #if os(iOS)
         if embedded { content.toolbarBackground(KitTheme.background, for: .navigationBar) }
         else { NavigationStack { content.toolbarBackground(KitTheme.background, for: .navigationBar) } }
+        #else
+        // The Mac window has no navigation bar of its own to colour: the screen's toolbar items join the window's toolbar.
+        if embedded { content } else { NavigationStack { content } }
+        #endif
     }
 }
 
@@ -120,11 +128,17 @@ struct MizanToolbar: ToolbarContent {
     var refresh: (() -> Void)?
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
+            #if os(iOS)
             Menu {
                 if let refresh { Button { refresh() } label: { Label("تحديث", systemImage: "arrow.clockwise") } }
                 if let openWeb { Button { openWeb() } label: { Label("افتح هذه الشاشة في الويب", systemImage: "safari") } }
             } label: { Image(systemName: "ellipsis.circle") }
                 .accessibilityLabel("المزيد من الخيارات")
+            #else
+            // Mac density: the two actions sit in the window toolbar themselves (refresh is also ⌘R in the menu bar).
+            if let refresh { Button { refresh() } label: { Label("تحديث", systemImage: "arrow.clockwise") }.help("تحديث") }
+            if let openWeb { Button { openWeb() } label: { Label("افتح في الويب", systemImage: "globe") }.help("افتح هذه الشاشة في الويب") }
+            #endif
         }
     }
 }
@@ -143,8 +157,44 @@ struct MizanBody<Content: View>: View {
 extension View {
     /// A screen's scrolling column: kit backdrop, pull to refresh, comfortable reading width on iPad and Mac.
     func mizanColumn() -> some View {
-        self.frame(maxWidth: 720).frame(maxWidth: .infinity).kitBackdrop()
+        self.frame(maxWidth: MizanMetrics.column).frame(maxWidth: .infinity).kitBackdrop()
     }
+
+    /// The compact title in the navigation bar (iOS). A Mac window titles itself; nothing to set there.
+    @ViewBuilder func mizanInlineTitle() -> some View {
+        #if os(iOS)
+        navigationBarTitleDisplayMode(.inline)
+        #else
+        self
+        #endif
+    }
+
+    /// Grouped cards on iOS; the Mac's own inset list (grouped-inset does not exist on macOS).
+    @ViewBuilder func mizanListStyle() -> some View {
+        #if os(iOS)
+        listStyle(.insetGrouped)
+        #else
+        listStyle(.inset)
+        #endif
+    }
+
+    /// A Mac sheet is as large as its content asks; an iOS sheet takes its detents. No change on iOS.
+    @ViewBuilder func mizanSheetSize() -> some View {
+        #if os(macOS)
+        frame(minWidth: 440, idealWidth: 480, minHeight: 360, idealHeight: 420)
+        #else
+        self
+        #endif
+    }
+}
+
+enum MizanMetrics {
+    /// Comfortable reading width: iPad as before; a little wider on a Mac window.
+    #if os(macOS)
+    static let column: CGFloat = 860
+    #else
+    static let column: CGFloat = 720
+    #endif
 }
 
 // MARK: - Small building blocks

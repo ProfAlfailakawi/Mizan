@@ -169,3 +169,95 @@ final class MizanNative: ObservableObject {
         return false
     }
 }
+
+// MARK: - The page script (read the web's own destinations; press its own controls)
+
+/// One script for the iPhone/iPad shell (NativeShell.swift) and the Mac app (apple/macos): it reads what the page
+/// publishes (`window.__nativeNav`, `window.__nativeData`) and posts it to the `nativeShell` message handler.
+/// `__PLACEMENT__` is replaced by where the page sits ("" bare, "tabs", "stack", "split").
+enum ShellPageScript {
+    // CSS: only hides the web dock the native chrome now provides, and only while
+    // the page is inside the native shell (html[data-native-shell]).
+    static let source = #"""
+    (function () {
+      if (window.__nativeShell) return;
+      var MH = window.webkit && window.webkit.messageHandlers;
+      if (!MH || !MH.nativeShell) return;
+      var root = document.documentElement;
+      // The web app publishes its own destinations (src/native/nativeNav.ts):
+      //   window.__nativeNav = { items:[{id,label,badge,symbol,tab,group}], active, themePref, search }
+      //   window.__nativeNavActions = { open(id), account(), search() }
+      // and fires 'native-nav' whenever they change. Signed out (or a role that gets no
+      // native chrome) = no items: the page is shown bare.
+      var STYLE = ["nav.mz-el-mnav"];
+      function ensureStyle() {
+        if (document.getElementById('native-shell-style')) return;
+        var s = document.createElement('style');
+        s.id = 'native-shell-style';
+        s.textContent = STYLE.map(function (sel) { return 'html[data-native-shell] ' + sel + '{display:none!important}'; }).join('\n');
+        (document.head || root).appendChild(s);
+      }
+      function place(p) {
+        if (p) root.setAttribute('data-native-shell', p); else root.removeAttribute('data-native-shell');
+        try { window.dispatchEvent(new CustomEvent('native-shell-place', { detail: p || '' })); } catch (e) {}
+        schedule();
+      }
+      function read() {
+        var n = window.__nativeNav || {};
+        var items = Array.isArray(n.items) ? n.items : [];
+        return { dock: items.map(function (i) { return { id: String(i.id), label: String(i.label || i.id), badge: Number(i.badge) || 0,
+                   symbol: String(i.symbol || 'square.grid.2x2'), tab: !!i.tab, group: String(i.group || '') }; }),
+                 active: items.length ? (n.active || null) : null,
+                 themePref: n.themePref || null, search: !!n.search,
+                 lang: String(root.getAttribute('lang') || '') };
+      }
+      var last = '', timer = 0;
+      function send() {
+        timer = 0;
+        var json = JSON.stringify(read());
+        if (json === last) return;
+        last = json;
+        post(JSON.parse(json));
+      }
+      function schedule() { if (!timer) timer = setTimeout(send, 80); }
+      function post(msg) { try { MH.nativeShell.postMessage(msg); } catch (e) {} }
+      function watchReady() {
+        var tries = 0;
+        (function look() {
+          var r = document.getElementById('root') || document.body;
+          if (r && r.firstElementChild && r.textContent.trim().length > 0) {
+            requestAnimationFrame(function () { requestAnimationFrame(function () { post({ kind: 'ready' }); }); });
+            return;
+          }
+          if (++tries < 300) setTimeout(look, 100); else post({ kind: 'ready' });
+        })();
+      }
+      // The page's read-only snapshot for the native screens (src/native/nativeData.ts): only a ping is
+      // posted; the shell reads window.__nativeData itself, so a large reading never rides the message.
+      var dataTimer = 0;
+      function dataPing() {
+        if (dataTimer) return;
+        dataTimer = setTimeout(function () { dataTimer = 0; post({ kind: 'data' }); }, 150);
+      }
+      function act(name, arg) { var a = window.__nativeNavActions; if (a && typeof a[name] === 'function') { a[name](arg); schedule(); } }
+      window.__nativeShell = {
+        place: place,
+        dock: function (id) { act('open', id); },
+        search: function () { act('search'); },
+        account: function () { act('account'); },
+        refresh: function () { last = ''; schedule(); }
+      };
+      function start() {
+        ensureStyle();
+        place('__PLACEMENT__');
+        window.addEventListener('native-nav', schedule);
+        window.addEventListener('native-data', dataPing);
+        if (window.__nativeData) dataPing();
+        window.addEventListener('storage', schedule);
+        schedule();
+        watchReady();
+      }
+      if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+    })();
+    """#
+}

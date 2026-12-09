@@ -1,7 +1,13 @@
-import { isAppleNativeShell } from './appleNativeShell';
+import { isAppleMacShell, isAppleNativeShell } from './appleNativeShell';
 
 /** رسالة تعذّر الميكروفون: داخل تطبيق iOS تُوجَّه إلى الإعدادات، وفي المتصفّح تبقى كما هي. */
-export function micUnavailableNote(ar: boolean, native: boolean = isAppleNativeShell()): string {
+export function micUnavailableNote(ar: boolean, native: boolean = isAppleNativeShell(), mac: boolean = isAppleMacShell()): string {
+  // تطبيق Mac: الإذن في «إعدادات النظام»، لا في إعدادات iOS.
+  if (native && mac) {
+    return ar
+      ? 'الميكروفون غير متاح لتطبيق ميزان. فعّله من إعدادات النظام ‹ الخصوصية والأمن ‹ الميكروفون ثم أعد المحاولة.'
+      : 'The microphone is unavailable to Mizan. Enable it in System Settings > Privacy & Security > Microphone and try again.';
+  }
   if (native) {
     return ar
       ? 'الميكروفون غير متاح لتطبيق ميزان. فعّله من الإعدادات ‹ ميزان ‹ الميكروفون ثم أعد المحاولة.'

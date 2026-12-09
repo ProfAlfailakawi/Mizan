@@ -16,7 +16,7 @@ struct ParticipantJourneyScreen: View {
                                  message: "سجّل مشاركتك من الويب، وستظهر هنا رحلتك ودورك.", actionTitle: "افتح في الويب", action: openWeb)
                 }
             }
-            .navigationTitle("دورك").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("دورك").mizanInlineTitle()
             .toolbar { MizanToolbar(openWeb: openWeb, refresh: { native.pull() }) }
         }
     }
@@ -120,7 +120,7 @@ struct ParticipantRecordScreen: View {
                 if let me = data.snapshot?.participant { content(me) }
                 else { KitEmptyView(symbol: "rosette", title: "لا سجل بعد", message: "تظهر هنا نتيجتك وشهادتك بعد اختبارك.") }
             }
-            .navigationTitle("سجلّك").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("سجلّك").mizanInlineTitle()
             .toolbar { MizanToolbar(openWeb: openWeb, refresh: { native.pull() }) }
         }
     }

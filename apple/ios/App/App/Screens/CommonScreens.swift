@@ -25,13 +25,13 @@ struct CompetitionsScreen: View {
                             }
                         }
                     }
-                    .listStyle(.insetGrouped).scrollContentBackground(.hidden)
+                    .mizanListStyle().scrollContentBackground(.hidden)
                     .searchable(text: $query, prompt: "ابحث في المسابقات")
                     .refreshable { native.pull() }
                     .mizanColumn()
                 }
             }
-            .navigationTitle("المسابقات").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("المسابقات").mizanInlineTitle()
             .toolbar { MizanToolbar(openWeb: nil, refresh: { native.pull() }) }
         }
     }
@@ -55,7 +55,7 @@ struct CompetitionDetail: View {
             .padding(KitTheme.Space.l).mizanColumn()
         }
         .kitBackdrop()
-        .navigationTitle(c.name).navigationBarTitleDisplayMode(.inline)
+        .navigationTitle(c.name).mizanInlineTitle()
     }
 }
 
@@ -97,13 +97,13 @@ struct AlertsScreen: View {
                                 }
                             }
                         }
-                        .listStyle(.insetGrouped).scrollContentBackground(.hidden)
+                        .mizanListStyle().scrollContentBackground(.hidden)
                         .refreshable { native.pull() }
                     }
                 }
                 .mizanColumn()
             }
-            .navigationTitle("التنبيهات").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("التنبيهات").mizanInlineTitle()
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
@@ -155,10 +155,11 @@ struct AlertSheet: View {
                 .padding(KitTheme.Space.l).frame(maxWidth: .infinity, alignment: .leading)
             }
             .kitBackdrop()
-            .navigationTitle("تنبيه").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("تنبيه").mizanInlineTitle()
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("إغلاق") { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
+        .mizanSheetSize()
     }
 }
 
@@ -186,12 +187,12 @@ struct SearchScreen: View {
                                 MizanRowView(title: h.title, subtitle: h.subtitle, symbol: h.symbol)
                             }.buttonStyle(.plain)
                         }
-                        .listStyle(.insetGrouped).scrollContentBackground(.hidden)
+                        .mizanListStyle().scrollContentBackground(.hidden)
                     }
                 }
                 .mizanColumn()
             }
-            .navigationTitle("بحث").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("بحث").mizanInlineTitle()
             .searchable(text: $query, prompt: "ابحث بالاسم أو الرمز أو العنوان")
         }
         .sheet(item: $person) { p in ParticipantSheet(person: p, openWeb: { person = nil; model.open("home") }) }
