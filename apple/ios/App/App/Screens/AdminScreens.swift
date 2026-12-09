@@ -15,7 +15,7 @@ struct AdminOverviewScreen: View {
                 if let s = data.snapshot, let admin = s.admin { content(s, admin) }
                 else { KitEmptyView(symbol: "square.grid.2x2", title: "لا بيانات بعد", message: "تظهر هنا نظرة المسابقة حين تصل بياناتها.", actionTitle: "افتح في الويب", action: openWeb) }
             }
-            .navigationTitle("نظرة عامة").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("نظرة عامة").mizanInlineTitle()
             .toolbar { MizanToolbar(openWeb: openWeb, refresh: { native.pull() }) }
         }
     }
@@ -109,7 +109,7 @@ struct AdminParticipantsScreen: View {
                 if let a = data.snapshot?.admin { list(a) }
                 else { KitEmptyView(symbol: "person.3", title: "لا مشاركين بعد", actionTitle: "افتح في الويب", action: openWeb) }
             }
-            .navigationTitle("المشاركون").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("المشاركون").mizanInlineTitle()
             .toolbar { MizanToolbar(openWeb: openWeb, refresh: { native.pull() }) }
         }
         .sheet(item: $picked) { p in ParticipantSheet(person: p, openWeb: { picked = nil; openWeb() }) }
@@ -157,7 +157,7 @@ struct AdminParticipantsScreen: View {
                 }
             }
         }
-        .listStyle(.insetGrouped).scrollContentBackground(.hidden)
+        .mizanListStyle().scrollContentBackground(.hidden)
         .searchable(text: $query, prompt: "ابحث بالاسم أو الرمز أو الفئة")
         .refreshable { native.pull() }
         .mizanColumn()
@@ -198,11 +198,12 @@ struct ParticipantSheet: View {
                     .buttonStyle(.borderedProminent).tint(KitTheme.brand).controlSize(.large)
             }
             .padding(KitTheme.Space.l)
-            .navigationTitle("المشارك").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("المشارك").mizanInlineTitle()
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("إغلاق") { dismiss() } } }
             .kitBackdrop()
         }
         .presentationDetents([.medium, .large])
+        .mizanSheetSize()
     }
 }
 
@@ -220,7 +221,7 @@ struct AdminResultsScreen: View {
                 if let a = data.snapshot?.admin { list(a) }
                 else { KitEmptyView(symbol: "rosette", title: "لا نتائج بعد", actionTitle: "افتح في الويب", action: openWeb) }
             }
-            .navigationTitle("النتائج").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("النتائج").mizanInlineTitle()
             .toolbar { MizanToolbar(openWeb: openWeb, refresh: { native.pull() }) }
         }
     }
@@ -252,7 +253,7 @@ struct AdminResultsScreen: View {
                 Button(action: openWeb) { Label("الختم والنشر وفضّ التعادل في الويب", systemImage: "safari") }
             }
         }
-        .listStyle(.insetGrouped).scrollContentBackground(.hidden)
+        .mizanListStyle().scrollContentBackground(.hidden)
         .searchable(text: $query, prompt: "ابحث في النتائج")
         .refreshable { native.pull() }
         .mizanColumn()

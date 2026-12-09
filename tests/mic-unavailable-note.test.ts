@@ -20,3 +20,12 @@ test('MushafListens uses the helper (default arg = isAppleNativeShell)', () => {
   assert.match(src, /setNote\(micUnavailableNote\(ar\)\)/);
   assert.doesNotMatch(src, /Safari أو Chrome/);
 });
+
+test('inside the Mac app the note points to System Settings, never to iOS Settings or a browser', () => {
+  const t = micUnavailableNote(true, true, true);
+  assert.match(t, /إعدادات النظام ‹ الخصوصية والأمن ‹ الميكروفون/);
+  assert.doesNotMatch(t, /Safari|Chrome/);
+  assert.match(micUnavailableNote(false, true, true), /System Settings > Privacy & Security > Microphone/);
+  // the iOS wording is unchanged
+  assert.match(micUnavailableNote(true, true, false), /الإعدادات ‹ ميزان ‹ الميكروفون/);
+});
