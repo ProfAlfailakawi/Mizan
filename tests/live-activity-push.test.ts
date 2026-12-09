@@ -9,7 +9,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import express from 'express';
 import { createApnsSender, liveActivityPayload, type ApnsClientLike, type ApnsSender } from '../server/apns-push';
 import {
-  LIVE_COLLECTION, LIVE_PAGE_SIZE, MAX_LIVE_ACTIVITIES_PER_USER, registerLiveActivityRoutes, LiveActivityError, appleReferenceSeconds,
+  LIVE_COLLECTION, LIVE_PAGE_SIZE, LIVE_REGISTRATION_TTL_MS, MAX_LIVE_ACTIVITIES_PER_USER, registerLiveActivityRoutes, LiveActivityError, appleReferenceSeconds,
   createLiveActivityService, planQueueLivePush, type LiveRepo,
 } from '../server/live-activity-push';
 import { installNativeLiveActivityBridge, liveRegistrationFrom } from '../src/native/nativeLiveActivity';
@@ -298,6 +298,37 @@ test('look: pages through every registration, beyond one page', async () => {
   const svc = createLiveActivityService({ repo, sender: fakeSender().sender, now: () => NOW });
   await svc.tick();
   assert.equal((await repo.queryEquals(LIVE_COLLECTION, {}, 10_000)).length, 0, 'every expired row was reached');
+});
+
+test('look: a registration past 12 hours ends its card (immediate dismissal) before it is forgotten', async () => {
+  const docs = seed() as Record<string, Record<string, unknown>>;
+  const old = new Date(NOW - LIVE_REGISTRATION_TTL_MS - 60_000).toISOString();
+  docs[`${LIVE_COLLECTION}/expired`] = { uid: 'u-me', token: TOKEN, createdAt: old, language: 'en' };
+  docs[`${LIVE_COLLECTION}/broken`] = { uid: 'u-x', token: 'not-a-token', createdAt: old };
+  const repo = memoryRepo(docs);
+  const sent: { token: string; u: any }[] = [];
+  const sender = {
+    configured: () => true,
+    send: async () => ({ ok: true, gone: false, status: 200 }),
+    sendLiveActivity: async (token: string, u: any) => { sent.push({ token, u }); return { ok: true, gone: false, status: 200 }; },
+  } as unknown as ApnsSender;
+  const svc = createLiveActivityService({ repo, sender, now: () => NOW });
+  const report = await svc.tick();
+  assert.equal(sent.length, 1, 'only the reachable token is told');
+  assert.equal(sent[0].token, TOKEN);
+  assert.equal(sent[0].u.event, 'end');
+  assert.equal(sent[0].u.dismissAfterSeconds, 0);
+  assert.equal(sent[0].u.contentState.english, true);
+  assert.equal(report.ended, 1);
+  assert.equal((await repo.queryEquals(LIVE_COLLECTION, {}, 100)).length, 0, 'both rows are gone');
+
+  // A failed end still forgets the row: the card then only goes stale, as before.
+  const docs2 = seed() as Record<string, Record<string, unknown>>;
+  docs2[`${LIVE_COLLECTION}/expired`] = { uid: 'u-me', token: TOKEN, createdAt: old };
+  const repo2 = memoryRepo(docs2);
+  const failing = { ...sender, sendLiveActivity: async () => { throw new Error('network'); } } as unknown as ApnsSender;
+  await createLiveActivityService({ repo: repo2, sender: failing, now: () => NOW, log: () => undefined }).tick();
+  assert.equal((await repo2.queryEquals(LIVE_COLLECTION, {}, 100)).length, 0);
 });
 
 test('routes: 503 and nothing stored while APNs is not configured', async () => {

@@ -117,8 +117,9 @@ enum MizanLink {
 
 /// What the Lock Screen and the Dynamic Island show while the person's own competition event is running. It holds the hall or
 /// committee name, a count and a time, and nothing else: no name, no access code, no queue number, no score (not even a published
-/// one). The app starts, updates and ends it locally from the reading it already has; nothing is pushed from a server.
-/// Foundation only, so tests run it.
+/// one). The app starts, updates and ends it from the reading it already has. A participant's queue card is also moved by the
+/// server over APNs while the app is closed (server/live-activity-push.ts, silent pushes with the same fields); a judge's card is
+/// driven by the app only. Foundation only, so tests run it.
 struct MizanLiveState: Codable, Hashable {
     enum Kind: String, Codable {
         /// A participant waiting for their turn.
@@ -141,7 +142,7 @@ struct MizanLiveState: Codable, Hashable {
     /// When the app read this.
     var asOf: Date
 
-    /// The system dims the card after this; the card then says it needs the app to refresh (the app is the only thing that updates it).
+    /// The system dims the card after this; the card then says it needs the app to refresh (no fresh reading reached it, from the app or the server).
     var staleDate: Date {
         switch kind {
         case .session: return asOf.addingTimeInterval(30 * 60)

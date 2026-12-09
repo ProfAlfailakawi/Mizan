@@ -1,0 +1,9 @@
+# ميزان — منظومة تشغيل وتحكيم المسابقات القرآنية
+User-agent: *
+Allow: /
+Allow: /legal/
+Disallow: /api/
+Disallow: /demo
+Disallow: /updating.html
+
+Sitemap: https://mizan-quran.web.app/sitemap.xml

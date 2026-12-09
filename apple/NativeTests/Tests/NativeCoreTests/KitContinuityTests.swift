@@ -45,4 +45,17 @@ final class KitContinuityTests: XCTestCase {
         XCTAssertNotNil(items.first?.expirationDate)
         XCTAssertTrue(items.first?.attributeSet.keywords?.contains("ميزان") ?? false)
     }
+    func testUniversalLinkKeepsTheRouteOnOwnHostOnly() {
+        XCTAssertEqual(KitContinuity.universalLink(URL(string: "https://example.web.app/#verify?cert=MZ-1"), base: base)?.absoluteString,
+                       "https://example.web.app/#verify?cert=MZ-1", "a certificate link keeps its fragment")
+        XCTAssertEqual(KitContinuity.universalLink(URL(string: "https://u:p@example.web.app:8443"), base: base)?.absoluteString, "https://example.web.app/")
+        XCTAssertNil(KitContinuity.universalLink(URL(string: "https://example.web.app.evil.com/a"), base: base))
+        XCTAssertNil(KitContinuity.universalLink(URL(string: "http://example.web.app/a"), base: base))
+        let web = NSUserActivity(activityType: NSUserActivityTypeBrowsingWeb)
+        web.webpageURL = URL(string: "https://example.web.app/")
+        XCTAssertEqual(KitContinuity.universalLink(web, base: base)?.path, "/")
+        let other = NSUserActivity(activityType: "com.example.app.browsing")
+        other.webpageURL = web.webpageURL
+        XCTAssertNil(KitContinuity.universalLink(other, base: base), "only a browsing-web activity is a universal link")
+    }
 }

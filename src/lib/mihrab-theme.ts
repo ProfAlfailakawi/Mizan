@@ -31,9 +31,11 @@ export function applyTheme(theme: MizanTheme): void {
   else el.removeAttribute('data-mizan-theme');
   // زجاج شريط الهاتف (glisse) يقرأ المظهر المحسوم من data-theme (light|dark).
   el.setAttribute('data-theme', theme === 'mihrab' ? 'dark' : 'light');
-  const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) {
-    if (!meta.getAttribute('data-light')) meta.setAttribute('data-light', meta.getAttribute('content') || '');
+  // Two theme-color tags (light and dark, by media query) colour the bar before the bundle runs. Once the theme is resolved,
+  // both carry its colour: a person who chose «نهاري» on a dark device must not get the dark bar from the second tag.
+  const metas = Array.from(document.querySelectorAll('meta[name="theme-color"]'));
+  for (const meta of metas) {
+    if (!meta.getAttribute('data-light')) meta.setAttribute('data-light', metas[0].getAttribute('data-light') || metas[0].getAttribute('content') || '');
     meta.setAttribute('content', theme === 'mihrab' ? '#101a16' : meta.getAttribute('data-light') || '');
   }
 }

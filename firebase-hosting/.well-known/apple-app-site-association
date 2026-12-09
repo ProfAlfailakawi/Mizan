@@ -1,0 +1,15 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["55V8UB9X3H.com.dralfailakawi.mizan"],
+        "components": [
+          { "/": "/", "comment": "ميزان تطبيق صفحة واحدة: كل شاشاته على الجذر (#verify، #passport، روابط التسجيل). الشروط والخصوصية و/api لا تُفتح في التطبيق." }
+        ]
+      }
+    ]
+  },
+  "webcredentials": {
+    "apps": ["55V8UB9X3H.com.dralfailakawi.mizan"]
+  }
+}

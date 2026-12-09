@@ -41,6 +41,22 @@ enum KitContinuity {
         return a
     }
 
+    /// A universal link (the site's address tapped in Messages, Mail, Notes…): the page to open in the app's web view.
+    /// Only `https` on the app's own host (or its `www.`); credentials and a port never pass, the host is the app's own.
+    static func universalLink(_ activity: NSUserActivity, base: URL) -> URL? {
+        guard activity.activityType == NSUserActivityTypeBrowsingWeb else { return nil }
+        return universalLink(activity.webpageURL, base: base)
+    }
+
+    static func universalLink(_ url: URL?, base: URL) -> URL? {
+        guard let url, var c = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              c.scheme?.lowercased() == "https", let host = c.host?.lowercased(), let own = base.host?.lowercased(),
+              host == own || host == "www." + own else { return nil }
+        c.scheme = "https"; c.host = own; c.user = nil; c.password = nil; c.port = nil
+        if c.path.isEmpty { c.path = "/" }
+        return c.url
+    }
+
     /// The address a continued activity asks to open: only this app's own type, only a safe address.
     static func incoming(_ activity: NSUserActivity, bundleID: String, base: URL) -> URL? {
         guard activity.activityType == activityType(bundleID: bundleID) else { return nil }

@@ -130,12 +130,17 @@ struct MizanNav<Content: View>: View {
 }
 
 /// «افتح في الويب» and refresh in every native screen's navigation bar.
+///
+/// On iPhone one group, in الجدول's order: search, then the bell, then «المزيد من الخيارات». On iPhone Duo closed the system
+/// stacks that group as one glass capsule at the top of the side bar, above the tabs, exactly as الجدول does. ميزان has no
+/// guide page, so there is no «؟» button.
 struct MizanToolbar: ToolbarContent {
     var openWeb: (() -> Void)?
     var refresh: (() -> Void)?
     var body: some ToolbarContent {
         ToolbarItemGroup(placement: .primaryAction) {
             #if os(iOS)
+            ShellRailButtons()
             Menu {
                 if let refresh { Button { refresh() } label: { Label("تحديث", systemImage: "arrow.clockwise") } }
                 if let openWeb { Button { openWeb() } label: { Label("افتح هذه الشاشة في الويب", systemImage: "safari") } }
@@ -147,12 +152,6 @@ struct MizanToolbar: ToolbarContent {
             if let openWeb { Button { openWeb() } label: { Label("افتح في الويب", systemImage: "globe") }.help("افتح هذه الشاشة في الويب") }
             #endif
         }
-#if canImport(UIKit) // Duo rail: the shell that defines these buttons is iPhone/iPad only
-        ShellRailSpacer()
-        ToolbarItemGroup(placement: .primaryAction) {
-            ShellRailButtons()
-        }
-#endif
     }
 }
 
