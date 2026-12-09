@@ -29,6 +29,8 @@ export function applyTheme(theme: MizanTheme): void {
   const el = document.documentElement;
   if (theme === 'mihrab') el.setAttribute('data-mizan-theme', 'mihrab');
   else el.removeAttribute('data-mizan-theme');
+  // زجاج شريط الهاتف (glisse) يقرأ المظهر المحسوم من data-theme (light|dark).
+  el.setAttribute('data-theme', theme === 'mihrab' ? 'dark' : 'light');
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
     if (!meta.getAttribute('data-light')) meta.setAttribute('data-light', meta.getAttribute('content') || '');

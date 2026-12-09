@@ -84,6 +84,7 @@
     "express-rate-limit": "^8.7.0",
     "firebase": "^12.18.0",
     "firebase-admin": "^14.4.0",
+    "glisse": "1.0.2",
     "jsqr": "^1.4.0",
     "lucide-react": "^0.546.0",
     "qrcode": "^1.5.4",
