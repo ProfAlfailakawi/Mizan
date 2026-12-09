@@ -3,6 +3,18 @@ import XCTest
 @testable import MizanLogic
 
 final class MizanLogicTests: XCTestCase {
+
+    /// The Duo rail shows only on positive evidence that the tabs run down the side.
+    func testTabsSideNeedsPositiveEvidence() {
+        XCTAssertTrue(TabsSide.onSide(visible: true, inWindow: true, width: 80, height: 620))
+        XCTAssertFalse(TabsSide.onSide(visible: true, inWindow: true, width: 390, height: 83), "bottom bar")
+        XCTAssertFalse(TabsSide.onSide(visible: false, inWindow: true, width: 80, height: 620), "hidden bar")
+        XCTAssertFalse(TabsSide.onSide(visible: true, inWindow: false, width: 80, height: 620), "bar not in a window")
+        XCTAssertFalse(TabsSide.onSide(visible: true, inWindow: true, width: 0, height: 0), "not laid out yet")
+        XCTAssertFalse(TabsSide.onSide(visible: true, inWindow: true, width: 0, height: 620), "zero width")
+        XCTAssertFalse(TabsSide.onSide(visible: true, inWindow: true, width: 90, height: 90), "square: no evidence")
+    }
+
     private let full = """
     {"snapshot":{"v":1,"role":"participant","account":"u1","name":"علي","ar":true,
       "competition":{"id":"c1","name":"كأس القرآن","edition":"2027","status":"live","start":"2027-03-01","end":"2027-03-03","venue":"القاعة","registered":3,"approved":2,"attended":1,"day":1,"days":3},

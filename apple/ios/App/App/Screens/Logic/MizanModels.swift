@@ -642,3 +642,14 @@ enum MizanNativeActions {
     static let allowed: Set<String> = ["markNotificationRead", "markAllNotificationsRead", "archiveNotification",
                                        "openNotificationReply", "openNotificationCompose", "selectCompetition"]
 }
+
+
+/// iPhone Duo closed: the system sets the tab bar down the side, and the selected web tab then shows its
+/// top capsule (`WebTabRail` in NativeShell.swift). Only positive evidence counts: a bar that is shown,
+/// in a window, with a real size, and taller than it is wide. A hidden, detached, zero-sized or wide bar
+/// is never "on the side", so an unknown state keeps the ordinary iPhone page (no extra band).
+enum TabsSide {
+    static func onSide(visible: Bool, inWindow: Bool, width: Double, height: Double) -> Bool {
+        visible && inWindow && width > 0 && height > 0 && height > width
+    }
+}
