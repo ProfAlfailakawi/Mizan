@@ -140,6 +140,10 @@ struct MizanToolbar: ToolbarContent {
             if let openWeb { Button { openWeb() } label: { Label("افتح في الويب", systemImage: "globe") }.help("افتح هذه الشاشة في الويب") }
             #endif
         }
+        ShellRailSpacer()
+        ToolbarItemGroup(placement: .primaryAction) {
+            ShellRailButtons()
+        }
     }
 }
 
