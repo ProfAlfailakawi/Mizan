@@ -11,6 +11,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         if #available(iOS 17.0, *) { try? Tips.configure() }
         // Override point for customization after application launch.
         ShellNotifications.registerCategories()
+        // Widget buttons, Control Center controls and Siri open screens through the same validated link as a widget tap.
+        MizanIntentRouter.handler = { id in _ = MizanCompanion.shared.handle(url: MizanLink.url(id)) }
         return true
     }
 

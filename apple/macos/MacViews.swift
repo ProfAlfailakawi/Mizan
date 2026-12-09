@@ -443,6 +443,7 @@ struct MacPopupSheet: View {
 struct MacSettingsView: View {
     @ObservedObject var model: ShellModel
     @ObservedObject var web: MacWeb
+    @AppStorage(MacMenuStatus.key) private var showsMenuBarStatus = true
 
     var body: some View {
         Form {
@@ -456,6 +457,9 @@ struct MacSettingsView: View {
                 Text(say("«تلقائي» يتبع مظهر جهازك. الاختيار نفسه يسري على الصفحة والشاشات الأصلية، ويتبع ما تختاره من قائمة الحساب في الموقع.",
                          "“Automatic” follows your Mac. The same choice applies to the page and the native screens, and follows what you pick in the site's account menu."))
                     .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Section {
+                Toggle(say("إظهار حالتك في شريط القوائم", "Show your status in the menu bar"), isOn: $showsMenuBarStatus)
             }
             Section {
                 HStack {

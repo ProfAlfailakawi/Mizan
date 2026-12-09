@@ -44,6 +44,8 @@
 		45A124D2A376D7A1718E642D /* MizanWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB7F4B7A4CBBE4E70CA7F69B /* MizanWidgets.swift */; };
 		454E18441C8ADDFFC1E3969C /* MizanBriefing.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA986B8BE9A4ECB0ECEBEC10 /* MizanBriefing.swift */; };
 		6F4FCBA8158ABCC3E2342D48 /* MizanShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 242AC83BE1633B369111453A /* MizanShared.swift */; };
+		C0FFEE5A0000000000000002 /* MizanOpenIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE5A0000000000000001 /* MizanOpenIntents.swift */; };
+		C0FFEE5A0000000000000003 /* MizanOpenIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE5A0000000000000001 /* MizanOpenIntents.swift */; };
 		16468B8C790310302AE8D5E8 /* MizanBriefing.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA986B8BE9A4ECB0ECEBEC10 /* MizanBriefing.swift */; };
 		161CB776CAF60EF3902F404C /* MizanShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 242AC83BE1633B369111453A /* MizanShared.swift */; };
 		2AFD8F234F5466302D9F730B /* MizanWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 49590A8B03C4AA00149A8909 /* MizanWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -115,6 +117,7 @@
 		E1AAE7FE8D942F63A5950C16 /* MizanTones.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MizanTones.swift; sourceTree = "<group>"; };
 		DBDDDD59D83BE3591F507FC4 /* ParticipantScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParticipantScreens.swift; sourceTree = "<group>"; };
 		BA986B8BE9A4ECB0ECEBEC10 /* MizanBriefing.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MizanBriefing.swift; sourceTree = "<group>"; };
+		C0FFEE5A0000000000000001 /* MizanOpenIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MizanOpenIntents.swift; sourceTree = "<group>"; };
 		242AC83BE1633B369111453A /* MizanShared.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MizanShared.swift; sourceTree = "<group>"; };
 		EB7F4B7A4CBBE4E70CA7F69B /* MizanWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MizanWidgets.swift; sourceTree = "<group>"; };
 		09E4C12FA152C5E61522DFD3 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -238,6 +241,7 @@
 			children = (
 				BA986B8BE9A4ECB0ECEBEC10 /* MizanBriefing.swift */,
 				242AC83BE1633B369111453A /* MizanShared.swift */,
+				C0FFEE5A0000000000000001 /* MizanOpenIntents.swift */,
 			);
 			name = Shared;
 			path = Shared;
@@ -367,6 +371,7 @@
 			files = (
 				16468B8C790310302AE8D5E8 /* MizanBriefing.swift in Sources */,
 				161CB776CAF60EF3902F404C /* MizanShared.swift in Sources */,
+				C0FFEE5A0000000000000002 /* MizanOpenIntents.swift in Sources */,
 				BED86A6F05E4EA98FF599AC8 /* OfflineBanner.swift in Sources */,
 				66970D0902F466AF04B45B56 /* NetworkWatcher.swift in Sources */,
 				AA06E4BE431E4D779FA84954 /* NativeShell.swift in Sources */,
@@ -405,6 +410,7 @@
 				45A124D2A376D7A1718E642D /* MizanWidgets.swift in Sources */,
 				454E18441C8ADDFFC1E3969C /* MizanBriefing.swift in Sources */,
 				6F4FCBA8158ABCC3E2342D48 /* MizanShared.swift in Sources */,
+				C0FFEE5A0000000000000003 /* MizanOpenIntents.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

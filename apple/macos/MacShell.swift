@@ -225,8 +225,8 @@ final class ShellModel: ObservableObject {
 
 // MARK: - Outside the window
 
-/// On iPhone this feeds the widgets, Spotlight and the Live Activity. A Mac has none of those for this app:
-/// the one thing kept is the unread count on the Dock icon, and it leaves with the account.
+/// On iPhone this feeds the widgets, Spotlight and the Live Activity. On the Mac it feeds the unread count on the Dock icon
+/// and the menu bar's status (MacMenuBar.swift, the widget's own reading); both leave with the account.
 @MainActor
 final class MizanCompanion {
     static let shared = MizanCompanion()
@@ -234,10 +234,12 @@ final class MizanCompanion {
     func update(_ data: MizanData, fresh: Bool = true, readAt: Date = Date()) {
         let unread = data.notifications?.unread ?? 0
         NSApp?.dockTile.badgeLabel = unread > 0 ? (unread > 99 ? "99+" : "\(unread)") : nil
+        MacMenuStatus.shared.set(MizanBriefing.make(from: data, now: readAt))
     }
 
     func forget() {
         NSApp?.dockTile.badgeLabel = nil
+        MacMenuStatus.shared.set(nil)
     }
 }
 

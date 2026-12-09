@@ -19,6 +19,8 @@ final class MacAppDelegate: NSObject, NSApplicationDelegate {
 struct MizanMacApp: App {
     @NSApplicationDelegateAdaptor(MacAppDelegate.self) private var delegate
     @StateObject private var model = ShellModel.shared
+    @StateObject private var menuStatus = MacMenuStatus.shared
+    @AppStorage(MacMenuStatus.key) private var showsMenuBarStatus = true
 
     var body: some Scene {
         // A single `Window`, not a `WindowGroup`: there is one page and one session, so ⌘N has nothing to open
@@ -34,6 +36,14 @@ struct MizanMacApp: App {
         Settings {
             MacSettingsView(model: model, web: model.bridge)
         }
+
+        // The account's live status in the menu bar (turn, committee, queue, alerts) while the app runs.
+        MenuBarExtra(isInserted: $showsMenuBarStatus) {
+            MacMenuBarPanel(status: menuStatus, model: model)
+        } label: {
+            MacMenuBarLabel(status: menuStatus)
+        }
+        .menuBarExtraStyle(.window)
     }
 }
 
