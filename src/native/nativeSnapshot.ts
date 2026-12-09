@@ -28,10 +28,22 @@ export type NativeSnapshot = {
     id: string; code: string; name: string; status: string; stage: number; category: string; riwaya: string; country: string;
     arrivalSlot: string; checkedInAt: string;
     committee?: { code: string; name: string; hall: string; status: string };
-    queue?: { number: number; ahead: number; waitMinutes: number; expectedAt: string };
+    /** `ticket` هو الرقم المطبوع على تذكرته (الأصلي إن نُقل)، و`size` طول الطابور كما يقرؤه شريط صفحته. */
+    queue?: { number: number; ticket: number; size: number; ahead: number; waitMinutes: number; expectedAt: string };
     resultHeld: boolean;
-    result?: { score: number; status: string; category: string };
+    /** `rank` و`standing` هما ما تعرضه بطاقة نتيجته في صفحته، وبالقاعدة نفسها: لا قبل أن تسمح السياسة. */
+    result?: { score: number; status: string; category: string; sealed: boolean; rank?: number; standing?: NativeStanding };
     certificate?: { number: string; issuedAt: string };
+    /** حمولة رمز الدخول (QR) كما تبنيها صفحته `makeMizanPassPayload`، للمقبول وحده. */
+    pass?: string;
+    selfCheckIn: boolean;
+    appeals: boolean;
+    /** آخر نقلٍ لطابوره، ما دام ينتظر (كما تعرضه صفحته). */
+    transfer?: { from: string; to: string; waitedMinutes: number; equity: boolean; wouldBe: number; fair: number; reason: string };
+    /** نطاق فئته: «لن تُسأل خارج هذا النطاق» — قبل أن ينتهي اختباره. */
+    scope?: { text: string; juz: number; ayat: number; blocked: boolean };
+    /** «سجل مشاركات ميزان» (أول ثلاثة كما في صفحته). */
+    passport: { competition: string; year: string; category: string; verified: boolean }[];
   };
   judge?: {
     committee?: { code: string; name: string; hall: string; status: string; completed: number; averageMinutes: number; categories: string[] };
@@ -46,6 +58,38 @@ export type NativeSnapshot = {
     results: { total: number; sealed: number; published: number; pending: number };
     participants: { id: string; code: string; name: string; status: string; category: string; committee: string }[];
     published: { code: string; name: string; score: number; category: string }[];
+    /** «ابدأ من هنا»: خطوات الإعداد الست كما تحسبها صفحة المسابقة. */
+    setup: { id: string; title: string; note: string; done: boolean }[];
+    /** «ما يحتاج انتباهك»: بنود الإعداد للجميع؛ حالات المراجعة والأعطال (وفيها أسماء) لمن يرى القائمة في الويب فقط. */
+    attention: { id: string; title: string; kind: 'setup' | 'review' | 'incident'; tone: 'critical' | 'warning' | 'info'; count: number }[];
+    /** «اعتماد النتائج x من 2» حين تشترط المسابقة اعتمادين. */
+    seal: { approvals: number; required: number };
+    /** رابط التسجيل العام، بعد فتح المسابقة فقط. */
+    registrationLink: string;
+    /** أرقام الشهادات الصادرة (للبحث)، لمن يرى القائمة في الويب فقط. */
+    certificates: { number: string; code: string; name: string }[];
+  };
+};
+
+export type NativeStanding = { percentage: number; text: string; threshold: number | null };
+
+/** ما يُحسب في الصفحة بمكتباتها (النطاق، المسطرة، الجاهزية) ويصل هنا بيانًا جاهزًا. */
+export type SnapshotExtras = {
+  participant?: {
+    scope?: { text: string; juz: number; ayat: number; blocked: boolean };
+    standing?: NativeStanding;
+    selfCheckIn: boolean;
+    appeals: boolean;
+    passport: AnyRec[];
+  };
+  overview?: {
+    setup: { id: string; title: string; note: string; done: boolean }[];
+    readiness: { id: string; title: string }[];
+    reviews: { id: string; title: string; tone: 'critical' | 'warning' | 'info' }[];
+    incidents: { id: string; title: string; tone: 'critical' | 'warning' | 'info'; count: number }[];
+    sealApprovals: number;
+    dualSeal: boolean;
+    origin: string;
   };
 };
 
@@ -71,6 +115,7 @@ export type SnapshotInput = {
   queueEstimate: { ahead: number; estimatedWaitMinutes: number; expectedTurnAt: string } | null;
   /** المرحلة 1..5 كما تحسبها صفحة المتسابق. */
   stage: number;
+  extras?: SnapshotExtras;
 };
 
 const str = (v: unknown) => (v == null ? '' : String(v));
@@ -90,6 +135,10 @@ const categoryName = (comp: AnyRec | null, id: string, ar: boolean) => {
   const c = (comp?.categories || []).find((x: AnyRec) => x.id === id);
   return c ? pick(ar, c.nameArabic, c.name) : '';
 };
+
+/** حمولة رمز الدخول نفسها التي تبنيها الصفحة (`makeMizanPassPayload` في RealQRCode.tsx). */
+export const passPayload = (code: string) => `MZ1|${code.trim()}`;
+const FINISHED = new Set(['tested', 'certified', 'appealed']);
 
 export const stageOfStatus = (s: string) =>
   s === 'draft' || s === 'submitted' || s === 'under_review' ? 1 : s === 'approved' ? 2 : s === 'checked_in' || s === 'in_queue' ? 3 : s === 'in_session' ? 4 : 5;
@@ -118,13 +167,29 @@ export function buildNativeSnapshot(i: SnapshotInput): NativeSnapshot {
         category: categoryName(comp, me.categoryId, ar), riwaya: str(me.riwaya), country: str(me.country),
         arrivalSlot: str(me.arrivalSlot), checkedInAt: str(me.checkedInAt),
         resultHeld: !!res && !i.resultVisible,
+        selfCheckIn: !!i.extras?.participant?.selfCheckIn, appeals: !!i.extras?.participant?.appeals,
+        passport: (i.extras?.participant?.passport || []).filter(x => str(x.participantId) === str(me.id) && inComp(x)).slice(0, 3).map(x => ({
+          competition: pick(ar, x.competitionNameArabic, x.competitionName), year: str(x.year), category: pick(ar, x.categoryNameArabic, x.categoryName), verified: !!x.verified,
+        })),
       };
+      if (me.status === 'approved') snap.participant.pass = passPayload(str(me.code));
+      const t = me.lastQueueTransfer;
+      if (t && me.status === 'in_queue') snap.participant.transfer = {
+        from: str(t.fromCommitteeCode), to: str(t.toCommitteeCode), waitedMinutes: num(t.waitedMinutes), equity: !!t.equityApplied,
+        wouldBe: num(t.positionIfAppended), fair: num(t.fairPosition), reason: str(t.reason),
+      };
+      const scope = i.extras?.participant?.scope;
+      if (scope && !FINISHED.has(str(me.status))) snap.participant.scope = scope;
       if (com) snap.participant.committee = { code: str(com.code), name: pick(ar, com.nameArabic, com.name), hall: str(com.venueHall), status: str(com.status) };
       if (me.status === 'in_queue' && i.queueEstimate) {
-        snap.participant.queue = { number: num(me.queueNumber), ahead: num(i.queueEstimate.ahead), waitMinutes: num(i.queueEstimate.estimatedWaitMinutes), expectedAt: str(i.queueEstimate.expectedTurnAt) };
+        snap.participant.queue = { number: num(me.queueNumber), ticket: num(me.originalQueueNumber || me.queueNumber || 1), size: num((i.queueEstimate as AnyRec).basis?.queueSize), ahead: num(i.queueEstimate.ahead), waitMinutes: num(i.queueEstimate.estimatedWaitMinutes), expectedAt: str(i.queueEstimate.expectedTurnAt) };
       }
       // النتيجة بالقاعدة نفسها التي تعرضها صفحته: لا تظهر قبل أن تسمح السياسة.
-      if (res && i.resultVisible) snap.participant.result = { score: num(res.finalScore), status: str(res.status), category: pick(ar, res.categoryNameArabic, res.categoryName) };
+      if (res && i.resultVisible) {
+        snap.participant.result = { score: num(res.finalScore), status: str(res.status), category: pick(ar, res.categoryNameArabic, res.categoryName), sealed: res.status === 'sealed' || res.status === 'published' };
+        if (num(res.rank) > 0) snap.participant.result.rank = num(res.rank);
+        if (i.extras?.participant?.standing) snap.participant.result.standing = i.extras.participant.standing;
+      }
       if (cert) snap.participant.certificate = { number: str(cert.certificateNumber), issuedAt: str(cert.issueDate) };
     }
   }
@@ -166,7 +231,22 @@ export function buildNativeSnapshot(i: SnapshotInput): NativeSnapshot {
       })),
       results: { total: results.length, sealed, published, pending: results.length - sealed - published },
       participants: [], published: [],
+      setup: [], attention: [], seal: { approvals: 0, required: 0 }, registrationLink: '', certificates: [],
     };
+    const ov = i.extras?.overview;
+    if (ov) {
+      snap.admin.setup = ov.setup.map(x => ({ id: str(x.id), title: str(x.title), note: str(x.note), done: !!x.done }));
+      snap.admin.attention = ov.readiness.map(x => ({ id: str(x.id), title: str(x.title), kind: 'setup' as const, tone: 'info' as const, count: 1 }));
+      if (ROSTER_ROLES.has(role)) {
+        snap.admin.attention.push(
+          ...ov.reviews.slice(0, 6).map(x => ({ id: str(x.id), title: str(x.title), kind: 'review' as const, tone: x.tone, count: 1 })),
+          ...ov.incidents.slice(0, 4).map(x => ({ id: str(x.id), title: str(x.title), kind: 'incident' as const, tone: x.tone, count: Math.max(1, num(x.count)) })),
+        );
+      }
+      if (ov.dualSeal) snap.admin.seal = { approvals: Math.max(0, num(ov.sealApprovals)), required: 2 };
+      const open = !['draft', 'configured'].includes(str(comp?.status));
+      if (open && compId && /^https:\/\//.test(ov.origin)) snap.admin.registrationLink = `${ov.origin.replace(/\/$/, '')}/#register?comp=${encodeURIComponent(compId)}`;
+    }
     if (ROSTER_ROLES.has(role)) {
       snap.admin.participants = parts.slice(0, MAX_ROSTER).map(p => ({
         id: str(p.id), code: str(p.code), name: pick(ar, p.fullNameArabic, p.fullName), status: str(p.status),
@@ -179,6 +259,10 @@ export function buildNativeSnapshot(i: SnapshotInput): NativeSnapshot {
       final.sort((a, b) => ranked ? num(a.rank) - num(b.rank) : str(a.participantCode).localeCompare(str(b.participantCode)));
       snap.admin.published = final.slice(0, MAX_ROSTER)
         .map(r => ({ code: str(r.participantCode), name: pick(ar, r.participantNameArabic, r.participantName), score: num(r.finalScore), category: pick(ar, r.categoryNameArabic, r.categoryName) }));
+      snap.admin.certificates = i.certificates.filter(inComp).slice(0, MAX_ROSTER).map(c => {
+        const p = parts.find(x => x.id === c.participantId);
+        return { number: str(c.certificateNumber), code: str(p?.code), name: p ? pick(ar, p.fullNameArabic, p.fullName) : '' };
+      }).filter(c => c.number);
     }
   }
   return snap;

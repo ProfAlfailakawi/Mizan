@@ -36,21 +36,71 @@ struct MizanCommitteeRef: Codable, Equatable {
 
 struct MizanParticipant: Codable, Equatable {
     struct Queue: Codable, Equatable {
-        var number = 0, ahead = 0, waitMinutes = 0, expectedAt = ""
-        enum CodingKeys: String, CodingKey { case number, ahead, waitMinutes, expectedAt }
+        var number = 0, ticket = 0, size = 0, ahead = 0, waitMinutes = 0, expectedAt = ""
+        enum CodingKeys: String, CodingKey { case number, ticket, size, ahead, waitMinutes, expectedAt }
         init() {}
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: CodingKeys.self)
-            number = c.v(.number, 0); ahead = c.v(.ahead, 0); waitMinutes = c.v(.waitMinutes, 0); expectedAt = c.v(.expectedAt, "")
+            number = c.v(.number, 0); ticket = c.v(.ticket, 0); size = c.v(.size, 0)
+            ahead = c.v(.ahead, 0); waitMinutes = c.v(.waitMinutes, 0); expectedAt = c.v(.expectedAt, "")
+        }
+        /// The number printed on the ticket: the original one when the turn was moved, as the page shows it.
+        var ticketNumber: Int { ticket > 0 ? ticket : max(1, number) }
+    }
+    struct Standing: Codable, Equatable {
+        var percentage = 0.0, text = ""
+        var threshold: Double?
+        enum CodingKeys: String, CodingKey { case percentage, text, threshold }
+        init() {}
+        init(from d: Decoder) throws {
+            let c = try d.container(keyedBy: CodingKeys.self)
+            percentage = c.v(.percentage, 0.0); text = c.v(.text, ""); threshold = try? c.decodeIfPresent(Double.self, forKey: .threshold)
         }
     }
     struct Result: Codable, Equatable {
         var score = 0.0, status = "", category = ""
-        enum CodingKeys: String, CodingKey { case score, status, category }
+        var sealed = false
+        var rank: Int?
+        var standing: Standing?
+        enum CodingKeys: String, CodingKey { case score, status, category, sealed, rank, standing }
         init() {}
         init(from d: Decoder) throws {
             let c = try d.container(keyedBy: CodingKeys.self)
-            score = c.v(.score, 0.0); status = c.v(.status, ""); category = c.v(.category, "")
+            score = c.v(.score, 0.0); status = c.v(.status, ""); category = c.v(.category, ""); sealed = c.v(.sealed, false)
+            rank = try? c.decodeIfPresent(Int.self, forKey: .rank); standing = try? c.decodeIfPresent(Standing.self, forKey: .standing)
+        }
+    }
+    struct Transfer: Codable, Equatable {
+        var from = "", to = "", reason = ""
+        var waitedMinutes = 0, wouldBe = 0, fair = 0
+        var equity = false
+        enum CodingKeys: String, CodingKey { case from, to, reason, waitedMinutes, wouldBe, fair, equity }
+        init() {}
+        init(from d: Decoder) throws {
+            let c = try d.container(keyedBy: CodingKeys.self)
+            from = c.v(.from, ""); to = c.v(.to, ""); reason = c.v(.reason, ""); waitedMinutes = c.v(.waitedMinutes, 0)
+            wouldBe = c.v(.wouldBe, 0); fair = c.v(.fair, 0); equity = c.v(.equity, false)
+        }
+    }
+    struct Scope: Codable, Equatable {
+        var text = ""
+        var juz = 0.0, ayat = 0
+        var blocked = false
+        enum CodingKeys: String, CodingKey { case text, juz, ayat, blocked }
+        init() {}
+        init(from d: Decoder) throws {
+            let c = try d.container(keyedBy: CodingKeys.self)
+            text = c.v(.text, ""); juz = c.v(.juz, 0.0); ayat = c.v(.ayat, 0); blocked = c.v(.blocked, false)
+        }
+    }
+    struct PassportRow: Codable, Equatable {
+        var competition = "", year = "", category = ""
+        var verified = false
+        enum CodingKeys: String, CodingKey { case competition, year, category, verified }
+        init() {}
+        init(from d: Decoder) throws {
+            let c = try d.container(keyedBy: CodingKeys.self)
+            competition = c.v(.competition, ""); year = c.v(.year, ""); category = c.v(.category, ""); verified = c.v(.verified, false)
         }
     }
     struct Certificate: Codable, Equatable {
@@ -69,7 +119,15 @@ struct MizanParticipant: Codable, Equatable {
     var resultHeld = false
     var result: Result?
     var certificate: Certificate?
-    enum CodingKeys: String, CodingKey { case id, code, name, status, category, riwaya, country, arrivalSlot, checkedInAt, stage, committee, queue, resultHeld, result, certificate }
+    /// The entry pass payload (`MZ1|code`), only once approved, as the page's QR card.
+    var pass = ""
+    var selfCheckIn = false, appeals = false
+    var transfer: Transfer?
+    var scope: Scope?
+    var passport: [PassportRow] = []
+    enum CodingKeys: String, CodingKey { case id, code, name, status, category, riwaya, country, arrivalSlot, checkedInAt, stage, committee, queue, resultHeld, result, certificate, pass, selfCheckIn, appeals, transfer, scope, passport }
+    /// The recitation is over (the page's «انتهى اختبارك»): no queue, no scope, the result in its place.
+    var finished: Bool { ["tested", "certified", "appealed"].contains(status) }
     init() {}
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
@@ -78,6 +136,9 @@ struct MizanParticipant: Codable, Equatable {
         stage = c.v(.stage, 1); committee = try? c.decodeIfPresent(MizanCommitteeRef.self, forKey: .committee)
         queue = try? c.decodeIfPresent(Queue.self, forKey: .queue); resultHeld = c.v(.resultHeld, false)
         result = try? c.decodeIfPresent(Result.self, forKey: .result); certificate = try? c.decodeIfPresent(Certificate.self, forKey: .certificate)
+        pass = c.v(.pass, ""); selfCheckIn = c.v(.selfCheckIn, false); appeals = c.v(.appeals, false)
+        transfer = try? c.decodeIfPresent(Transfer.self, forKey: .transfer); scope = try? c.decodeIfPresent(Scope.self, forKey: .scope)
+        passport = c.v(.passport, [])
     }
 }
 
@@ -155,18 +216,69 @@ struct MizanAdminBoard: Codable, Equatable {
             code = c.v(.code, ""); name = c.v(.name, ""); score = c.v(.score, 0.0); category = c.v(.category, "")
         }
     }
+    struct SetupStep: Codable, Equatable, Identifiable {
+        var id = "", title = "", note = ""
+        var done = false
+        enum CodingKeys: String, CodingKey { case id, title, note, done }
+        init() {}
+        init(from d: Decoder) throws {
+            let c = try d.container(keyedBy: CodingKeys.self)
+            id = c.v(.id, ""); title = c.v(.title, ""); note = c.v(.note, ""); done = c.v(.done, false)
+        }
+    }
+    struct Attention: Codable, Equatable, Identifiable {
+        var id = "", title = "", kind = "", tone = "info"
+        var count = 1
+        enum CodingKeys: String, CodingKey { case id, title, kind, tone, count }
+        init() {}
+        init(from d: Decoder) throws {
+            let c = try d.container(keyedBy: CodingKeys.self)
+            id = c.v(.id, ""); title = c.v(.title, ""); kind = c.v(.kind, ""); tone = c.v(.tone, "info"); count = c.v(.count, 1)
+        }
+    }
+    struct Seal: Codable, Equatable {
+        var approvals = 0, required = 0
+        enum CodingKeys: String, CodingKey { case approvals, required }
+        init() {}
+        init(from d: Decoder) throws {
+            let c = try d.container(keyedBy: CodingKeys.self)
+            approvals = c.v(.approvals, 0); required = c.v(.required, 0)
+        }
+    }
+    struct CertificateRef: Codable, Equatable, Identifiable {
+        var number = "", code = "", name = ""
+        var id: String { number }
+        enum CodingKeys: String, CodingKey { case number, code, name }
+        init() {}
+        init(from d: Decoder) throws {
+            let c = try d.container(keyedBy: CodingKeys.self)
+            number = c.v(.number, ""); code = c.v(.code, ""); name = c.v(.name, "")
+        }
+    }
     var total = 0
     var counts: [String: Int] = [:]
     var committees: [Panel] = []
     var results = Results()
     var participants: [Person] = []
     var published: [Published] = []
-    enum CodingKeys: String, CodingKey { case total, counts, committees, results, participants, published }
+    var setup: [SetupStep] = []
+    var attention: [Attention] = []
+    var seal = Seal()
+    var registrationLink = ""
+    var certificates: [CertificateRef] = []
+    enum CodingKeys: String, CodingKey { case total, counts, committees, results, participants, published, setup, attention, seal, registrationLink, certificates }
     init() {}
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         total = c.v(.total, 0); counts = c.v(.counts, [:]); committees = c.v(.committees, [])
         results = c.v(.results, Results()); participants = c.v(.participants, []); published = c.v(.published, [])
+        setup = c.v(.setup, []); attention = c.v(.attention, []); seal = c.v(.seal, Seal())
+        registrationLink = c.v(.registrationLink, ""); certificates = c.v(.certificates, [])
+    }
+    /// «ما يحتاج انتباهك»: the most serious first (critical, warning, info), the page's own order within a tone.
+    var attentionSorted: [Attention] {
+        let rank = ["critical": 0, "warning": 1, "info": 2]
+        return attention.enumerated().sorted { (rank[$0.element.tone] ?? 3, $0.offset) < (rank[$1.element.tone] ?? 3, $1.offset) }.map(\.element)
     }
 }
 
@@ -194,24 +306,45 @@ struct MizanSnapshot: Codable, Equatable {
 struct MizanNotification: Codable, Equatable, Identifiable {
     var id = "", title = "", body = "", category = "", priority = "normal", createdAt = "", sender = "", context = ""
     var read = false
-    enum CodingKeys: String, CodingKey { case id, title, body, category, priority, createdAt, sender, read, context }
+    var replyable = false
+    enum CodingKeys: String, CodingKey { case id, title, body, category, priority, createdAt, sender, read, context, replyable }
     init() {}
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
         id = c.v(.id, ""); title = c.v(.title, ""); body = c.v(.body, ""); category = c.v(.category, "")
         priority = c.v(.priority, "normal"); createdAt = c.v(.createdAt, ""); sender = c.v(.sender, "")
-        context = c.v(.context, ""); read = c.v(.read, false)
+        context = c.v(.context, ""); read = c.v(.read, false); replyable = c.v(.replyable, false)
     }
 }
 
 struct MizanNotifications: Codable, Equatable {
     var unread = 0
     var rows: [MizanNotification] = []
-    enum CodingKeys: String, CodingKey { case unread, rows }
+    var canCompose = false
+    enum CodingKeys: String, CodingKey { case unread, rows, canCompose }
     init() {}
     init(from d: Decoder) throws {
         let c = try d.container(keyedBy: CodingKeys.self)
-        unread = c.v(.unread, 0); rows = c.v(.rows, [])
+        unread = c.v(.unread, 0); rows = c.v(.rows, []); canCompose = c.v(.canCompose, false)
+    }
+
+    /// The page's inbox boxes (NotificationCenter `categoryMeta`), in its order; only the boxes that hold something.
+    static let boxes: [(id: String, title: String)] = [
+        ("admin", "رسائل الإدارة"), ("competition", "المسابقات"), ("support", "الدعم"), ("identity", "الدعوات والصلاحيات"), ("system", "النظام"),
+    ]
+    func boxes() -> [(id: String, title: String, unread: Int)] {
+        Self.boxes.compactMap { b in
+            let inBox = rows.filter { $0.category == b.id }
+            return inBox.isEmpty ? nil : (b.id, b.title, inBox.filter { !$0.read }.count)
+        }
+    }
+    /// `filter`: «all», «unread» or a box id; `query` folded as the search screen folds it.
+    func filtered(_ filter: String, query: String) -> [MizanNotification] {
+        let q = MizanSearch.fold(query)
+        return rows.filter { n in
+            (filter == "all" || (filter == "unread" ? !n.read : n.category == filter)) &&
+            (q.isEmpty || [n.title, n.body, n.sender].contains { MizanSearch.fold($0).contains(q) })
+        }
     }
 }
 
@@ -289,6 +422,13 @@ enum MizanText {
         }
     }
     static let journeySteps = ["التسجيل", "القبول", "الحضور", "الاختبار", "الشهادة"]
+    /// «رحلة المسابقة» on the manager's overview (CompetitionOverview `JOURNEY`).
+    static let competitionSteps = ["الإعداد", "التسجيل", "الحضور", "التحكيم", "النتائج", "الشهادات"]
+    /// The page's `journeyStepOf`: 0…6 (6 = every station done).
+    static func competitionStep(_ status: String) -> Int {
+        ["draft": 0, "configured": 0, "registration_open": 1, "registration_closed": 2, "live": 3, "paused": 3,
+         "judging_complete": 4, "results_sealed": 4, "results_published": 5, "completed": 6, "archived": 6][status] ?? 0
+    }
 
     /// `2027-03-04` or a full ISO-8601 time → a short Arabic date; the original text when it can't be read.
     static func shortDate(_ iso: String) -> String {
@@ -389,6 +529,7 @@ enum MizanScreen: String, CaseIterable, Identifiable {
     /// Where a search hit for the current competition opens: the manager's own page sections, or the shell's for the other roles.
     static func overview(for role: String) -> MizanScreen { role == "comp_admin" ? .adminOverview : .orgOverview }
     static func participants(for role: String) -> MizanScreen { role == "comp_admin" ? .adminParticipants : .orgParticipants }
+    static func results(for role: String) -> MizanScreen { role == "comp_admin" ? .adminResults : .orgResults }
 
     /// The native screen for a destination, only for a role that owns it. Anything else stays web.
     static func screen(for id: String?, role: String?) -> MizanScreen? {
@@ -397,10 +538,10 @@ enum MizanScreen: String, CaseIterable, Identifiable {
         case "journey": return role == "participant" ? .participantJourney : nil
         case "record": return role == "participant" ? .participantRecord : nil
         case "n.panel": return judgeRoles.contains(role) ? .judgePanel : nil
-        // The competition manager's own sections (CompetitionOverview). Seal, publish and ties stay in the page.
+        // The competition manager's own sections (CompetitionOverview). Only the overview is native: «المشاركون» and
+        // «النتائج» are the manager's work surfaces (approve, bulk, edit, export; seal, publish, ties, print, certificates),
+        // so they stay the page itself in the same tab, with nothing lost.
         case "overview": return role == "comp_admin" ? .adminOverview : nil
-        case "participants": return role == "comp_admin" ? .adminParticipants : nil
-        case "results": return role == "comp_admin" ? .adminResults : nil
         // The overview of the current competition for every administrative role; the name list and the sealed results only where the web shows them.
         case "n.overview": return adminRoles.contains(role) && role != "comp_admin" ? .orgOverview : nil
         case "n.participants": return rosterRoles.contains(role) && role != "comp_admin" ? .orgParticipants : nil
@@ -410,6 +551,12 @@ enum MizanScreen: String, CaseIterable, Identifiable {
         case "n.search": return .search
         default: return nil
         }
+    }
+
+    /// A page destination that is shown as the page itself for this role (no native screen over it): where a hand-off
+    /// that needs the page's own window (reply or write a message) can open. Nil when every destination is native.
+    static func webHandoff(destinations: [String], role: String?) -> String? {
+        destinations.first { id in !id.hasPrefix("n.") && !id.hasPrefix("__") && screen(for: id, role: role) == nil }
     }
 
     /// Destinations the shell adds beside the page's own, per role (read-only screens).
@@ -461,6 +608,16 @@ enum MizanSearch {
                                     symbol: "person.3.sequence", screen: MizanScreen.overview(for: snap.role)))
             }
         }
+        if let admin = snap.admin, MizanScreen.rosterRoles.contains(snap.role) {
+            // Certificates by number, code or name: the results section, where the page issues and opens them.
+            for c in admin.certificates where match(c.number, c.code, c.name) {
+                out.append(MizanHit(id: "cert:" + c.number, title: c.number, subtitle: [c.name, c.code].filter { !$0.isEmpty }.joined(separator: " · "),
+                                    symbol: "doc.text", screen: MizanScreen.results(for: snap.role)))
+            }
+        }
+        if let me = snap.participant, let c = me.certificate, !c.number.isEmpty, match(c.number) {
+            out.append(MizanHit(id: "cert:" + c.number, title: c.number, subtitle: "شهادتك", symbol: "doc.text", screen: .participantRecord))
+        }
         for c in snap.competitions where match(c.name, c.edition, c.venue) {
             out.append(MizanHit(id: "k:" + c.id, title: c.name, subtitle: MizanText.competitionStatus(c.status), symbol: "trophy", screen: .competitions))
         }
@@ -478,7 +635,10 @@ enum MizanSearch {
 
 // MARK: - The closed list of actions a native screen may ask the page for
 
-/// Mirrors `NATIVE_DATA_ACTIONS` in src/native/nativeData.ts: reading a notification. No scoring, no result, no draw.
+/// Mirrors `NATIVE_DATA_ACTIONS` in src/native/nativeData.ts: reading or archiving one's own notification, opening the
+/// page's own message window (writing and sending stay there), and switching the current competition among the
+/// account's own. No scoring, no result, no seal, no draw, no check-in.
 enum MizanNativeActions {
-    static let allowed: Set<String> = ["markNotificationRead", "markAllNotificationsRead"]
+    static let allowed: Set<String> = ["markNotificationRead", "markAllNotificationsRead", "archiveNotification",
+                                       "openNotificationReply", "openNotificationCompose", "selectCompetition"]
 }

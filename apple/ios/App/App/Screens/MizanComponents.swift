@@ -1,4 +1,11 @@
 import SwiftUI
+import CoreImage
+import CoreImage.CIFilterBuiltins
+#if canImport(UIKit)
+import UIKit
+#elseif canImport(AppKit)
+import AppKit
+#endif
 
 #if os(iOS)
 // MARK: - A native screen laid over the web view that stays underneath it
@@ -100,7 +107,7 @@ enum MizanScreens {
         case .adminParticipants, .orgParticipants: AdminParticipantsScreen(openWeb: openWeb, embedded: embedded)
         case .adminResults, .orgResults: AdminResultsScreen(openWeb: openWeb, embedded: embedded)
         case .competitions: CompetitionsScreen(embedded: embedded)
-        case .alerts: AlertsScreen(embedded: embedded)
+        case .alerts: AlertsScreen(model: model, embedded: embedded)
         case .search: SearchScreen(model: model, embedded: embedded)
         }
     }
@@ -354,3 +361,72 @@ struct MizanLabeled: View {
     }
 }
 
+
+// MARK: - QR (drawn on the device from the same payload the page draws: no image travels)
+
+enum MizanQR {
+    private static let context = CIContext()
+    static func image(_ text: String) -> CGImage? {
+        guard !text.isEmpty else { return nil }
+        let f = CIFilter.qrCodeGenerator()
+        f.message = Data(text.utf8)
+        f.correctionLevel = "M"
+        guard let out = f.outputImage?.transformed(by: CGAffineTransform(scaleX: 12, y: 12)) else { return nil }
+        return context.createCGImage(out, from: out.extent)
+    }
+}
+
+/// Dark modules on white in light and dark mode alike, so every gate scanner reads it.
+struct MizanQRCode: View {
+    let text: String
+    var size: CGFloat = 168
+    var label: String
+    var body: some View {
+        Group {
+            if let cg = MizanQR.image(text) {
+                Image(decorative: cg, scale: 1).interpolation(.none).resizable().scaledToFit()
+            } else {
+                Image(systemName: "qrcode").resizable().scaledToFit().foregroundStyle(.black.opacity(0.25))
+            }
+        }
+        .frame(width: size, height: size)
+        .padding(12)
+        .background(Color.white, in: RoundedRectangle(cornerRadius: KitTheme.Radius.l, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: KitTheme.Radius.l, style: .continuous).strokeBorder(Color.black.opacity(0.08), lineWidth: 1))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(.isImage)
+    }
+}
+
+enum MizanPasteboard {
+    static func copy(_ text: String) {
+        #if canImport(UIKit)
+        UIPasteboard.general.string = text
+        #elseif canImport(AppKit)
+        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(text, forType: .string)
+        #endif
+    }
+}
+
+/// A small kicker over a card's title, as the page's `mizan-kicker`.
+struct MizanKicker: View {
+    let text: String
+    var body: some View {
+        Text(text).font(.caption.weight(.bold)).foregroundStyle(KitTheme.textSecondary).textCase(nil)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A full-width secondary action that hands one step to the page (the page does it and records it).
+struct MizanHandoffButton: View {
+    let title: String
+    var symbol = "safari"
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol).font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity).multilineTextAlignment(.center)
+        }
+        .buttonStyle(.bordered).tint(KitTheme.accent).controlSize(.large)
+    }
+}

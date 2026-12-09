@@ -24,6 +24,12 @@ struct AdminOverviewScreen: View {
         ScrollView {
             VStack(spacing: KitTheme.Space.l) {
                 if let c = s.competition { CompetitionHeader(c: c).kitCard().kitReveal() }
+                if let c = s.competition { journeyCard(c, a) }
+                if !a.setup.isEmpty { SetupPathCard(steps: a.setup, openWeb: openWeb).kitReveal(delay: 0.03) }
+                if !a.registrationLink.isEmpty, let url = URL(string: a.registrationLink) {
+                    RegistrationLinkCard(link: a.registrationLink, url: url, name: s.competition?.name ?? "").kitReveal(delay: 0.04)
+                }
+                if !a.attention.isEmpty { AttentionCard(items: a.attentionSorted, openWeb: openWeb).kitReveal(delay: 0.05) }
                 MizanStatRow {
                     MizanStat(title: "المشاركون", value: "\(a.total)", symbol: "person.3")
                     MizanStat(title: "المقبولون", value: "\(s.competition?.approved ?? 0)", symbol: "checkmark.seal", tint: KitTheme.success)
@@ -72,6 +78,135 @@ struct AdminOverviewScreen: View {
         }
         .refreshable { native.pull() }
         .kitBackdrop()
+    }
+
+    /// «رحلة المسابقة»: the six stations with «أنت هنا», and the dual-seal count when the competition requires two approvals.
+    private func journeyCard(_ c: MizanCompetition, _ a: MizanAdminBoard) -> some View {
+        VStack(alignment: .leading, spacing: KitTheme.Space.m) {
+            VStack(alignment: .leading, spacing: 2) {
+                MizanKicker(text: "نبض المسابقة")
+                Text("رحلة المسابقة").font(KitTheme.headline())
+            }
+            MizanJourneyBar(stage: MizanText.competitionStep(c.status) + 1, steps: MizanText.competitionSteps)
+            if a.seal.required > 0, a.seal.approvals > 0 {
+                Label("اعتماد النتائج: \(a.seal.approvals) من \(a.seal.required)", systemImage: "lock.shield")
+                    .font(.subheadline.weight(.bold)).foregroundStyle(KitTheme.warning)
+                    .padding(KitTheme.Space.m).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(KitTheme.warning.opacity(0.1), in: RoundedRectangle(cornerRadius: KitTheme.Radius.m, style: .continuous))
+            }
+        }
+        .kitCard().kitReveal(delay: 0.02)
+    }
+}
+
+/// «ابدأ من هنا»: the six setup steps as the page counts them; the next one is lit and every step opens the page.
+struct SetupPathCard: View {
+    let steps: [MizanAdminBoard.SetupStep]
+    var openWeb: () -> Void
+    @State private var expanded = false
+    private static let symbols = ["identity": "touchid", "categories": "book.closed", "criteria": "checklist", "panels": "hammer", "open": "paperplane", "people": "person.3"]
+    var body: some View {
+        let done = steps.filter(\.done).count
+        let next = steps.first { !$0.done }?.id
+        VStack(alignment: .leading, spacing: KitTheme.Space.s) {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    MizanKicker(text: "ابدأ من هنا")
+                    Text(next == nil ? "اكتمل الإعداد" : "إعداد المسابقة").font(KitTheme.headline())
+                }
+                Spacer()
+                Text("\(done) من \(steps.count)").font(.footnote.weight(.bold).monospacedDigit()).foregroundStyle(KitTheme.textSecondary)
+            }
+            ProgressView(value: Double(done), total: Double(max(1, steps.count))).tint(KitTheme.success)
+            if next != nil || expanded {
+                ForEach(steps) { step in
+                    Button(action: openWeb) {
+                        HStack(spacing: KitTheme.Space.m) {
+                            Image(systemName: step.done ? "checkmark.circle.fill" : (Self.symbols[step.id] ?? "circle"))
+                                .font(.body.weight(.semibold)).foregroundStyle(step.done ? KitTheme.success : (step.id == next ? KitTheme.accent : KitTheme.textSecondary))
+                                .frame(width: 28)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(step.title).font(.subheadline.weight(step.id == next ? .bold : .medium)).foregroundStyle(KitTheme.textPrimary)
+                                if !step.note.isEmpty { Text(step.note).font(.caption).foregroundStyle(KitTheme.textSecondary) }
+                            }
+                            Spacer(minLength: 4)
+                            if step.id == next { KitChip(text: "التالي", tint: KitTheme.accent, filled: true) }
+                            Image(systemName: "chevron.backward").font(.caption.weight(.bold)).foregroundStyle(KitTheme.textSecondary).flipsForRightToLeftLayoutDirection(true)
+                        }
+                        .padding(.vertical, 6).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel("\(step.title)، \(step.done ? "مكتملة" : step.id == next ? "التالية" : "لم تكتمل")")
+                    .accessibilityHint("يفتح الخطوة في الويب")
+                }
+            } else {
+                Button { expanded = true } label: { Text("عرض الخطوات").font(.footnote.weight(.semibold)) }.tint(KitTheme.accent)
+            }
+        }
+        .kitCard()
+    }
+}
+
+/// «رابط التسجيل»: the public link once the competition is open, with its QR, copy and the system share sheet.
+struct RegistrationLinkCard: View {
+    let link: String
+    let url: URL
+    let name: String
+    @State private var copied = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: KitTheme.Space.m) {
+            Text("رابط التسجيل").font(KitTheme.headline())
+            HStack(alignment: .center, spacing: KitTheme.Space.l) {
+                VStack(alignment: .leading, spacing: KitTheme.Space.s) {
+                    Text(link).font(.caption.monospaced()).foregroundStyle(KitTheme.textSecondary).lineLimit(2).truncationMode(.middle)
+                        .environment(\.layoutDirection, .leftToRight).textSelection(.enabled)
+                    Button {
+                        MizanPasteboard.copy(link); KitHaptics.success(); copied = true
+                        Task { try? await Task.sleep(nanoseconds: 1_800_000_000); copied = false }
+                    } label: { Label(copied ? "تم النسخ" : "نسخ الرابط", systemImage: copied ? "checkmark" : "doc.on.doc").frame(maxWidth: .infinity) }
+                        .buttonStyle(.borderedProminent).tint(KitTheme.brand)
+                    ShareLink(item: url, subject: Text(name), message: Text(name)) { Label("مشاركة", systemImage: "square.and.arrow.up").frame(maxWidth: .infinity) }
+                        .buttonStyle(.bordered).tint(KitTheme.accent)
+                    Link(destination: url) { Label("فتح", systemImage: "globe").frame(maxWidth: .infinity) }
+                        .buttonStyle(.bordered).tint(KitTheme.accent)
+                }
+                VStack(spacing: 4) {
+                    MizanQRCode(text: link, size: 112, label: "رمز التسجيل في المسابقة")
+                    Label("امسح للتسجيل", systemImage: "qrcode").font(.caption2.weight(.bold)).foregroundStyle(KitTheme.textSecondary)
+                }
+            }
+            Text("أرسله للمتسابقين أو اطبع الرمز؛ يفتح التسجيل مباشرة.").font(.footnote).foregroundStyle(KitTheme.textSecondary)
+        }
+        .kitCard()
+    }
+}
+
+/// «ما يحتاج انتباهك»: the most serious first; each opens the page, where the decision is taken and recorded.
+struct AttentionCard: View {
+    let items: [MizanAdminBoard.Attention]
+    var openWeb: () -> Void
+    private func tone(_ t: String) -> Color { t == "critical" ? KitTheme.danger : t == "warning" ? KitTheme.warning : KitTheme.info }
+    private func symbol(_ a: MizanAdminBoard.Attention) -> String {
+        a.kind == "review" ? "person.crop.circle.badge.exclamationmark" : a.kind == "incident" ? "exclamationmark.triangle.fill" : "gearshape"
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: KitTheme.Space.s) {
+            MizanHeader(title: "ما يحتاج انتباهك", detail: "\(items.count)")
+            ForEach(items.prefix(6)) { a in
+                Button(action: openWeb) {
+                    MizanRowView(title: a.title, subtitle: a.kind == "review" ? "مراجعة" : a.kind == "incident" ? "عطل أثناء التشغيل" : "إعداد",
+                                 symbol: symbol(a), tint: tone(a.tone)) {
+                        if a.count > 1 { KitChip(text: "×\(a.count)", tint: tone(a.tone)) }
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("يفتح في الويب")
+                if a.id != items.prefix(6).last?.id { Divider() }
+            }
+            if items.count > 6 { Text("و\(items.count - 6) غيرها في الويب.").font(.footnote).foregroundStyle(KitTheme.textSecondary) }
+        }
+        .kitCard()
     }
 }
 
