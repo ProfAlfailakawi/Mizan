@@ -121,6 +121,8 @@ Tailwind v4 بلا `@theme`: الرموز متغيّرات CSS في `:root` (`sr
 
 **حلقة التركيز:** `outline: 3px solid var(--emerald-2)`، إزاحة 2px (`index.css:82-86`).
 
+**أزرار «الدخول بحساب أبل / قوقل»** (`auth/LinkedSignIn.tsx`): الزرّ المحدَّد `.mizan-btn-outline` نفسه، لا يظهران إلا لمزوّدٍ مربوطٍ من هذا الجهاز (علم `mizan.linkedProviders`)، متجاوران في صفٍّ واحد (لا يُكدَّسان فيدفعا شاشة الدخول إلى التمرير على Duo مغلقًا)، وسطر الشرح `.mz-idp-hint` يُخفى تحت ارتفاع 760px (`index.css`). علامة أبل بلون النص (`currentColor`)، وعلامة قوقل بألوانها الأربعة كما يشترطها صاحبها: هي شعار طرفٍ ثالث داخل SVG، لا لونٌ من ألوان ميزان، فلا تُقلَّد في غيرها.
+
 ### قشرة التنقّل (الموجود فعلاً)
 
 - **الترويسة** `layout/Header.tsx:28` (`.mz-el-header`): `sticky top-0 z-30`، ارتفاع 64px، `bg-[var(--canvas)]/92 backdrop-blur-md`، وتحتها عارضة الميزان: خطّ 2px (`transparent → --brass 14% → --teal-ink 50% → --brass 86%`) ومعيّن ارتكاز 9px. ليلاً `color-mix(in srgb, var(--venue-2) 92%, transparent)`. تحت 640px أيقونتان فقط: التنبيهات و«المزيد» (`details.mizan-more`).

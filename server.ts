@@ -10,7 +10,8 @@ import { QuestionEscrowRepository } from './server/question-escrow';
 import { getCompetitionPolicy } from './src/lib/competition-config';
 import { GlobalRateLimiter } from './server/global-rate-limit';
 import { accountDeletionRecent, firebaseSecondFactorPresent, verifyFirebaseBaseIdToken, verifyFirebaseIdToken } from './server/firebase-auth';
-import { claimsFromGrant, writeIdentityClaims, claimsWritable, claimsWritability, deleteFirebaseAuthUser } from './server/firebase-claims';
+import { claimsFromGrant, writeIdentityClaims, claimsWritable, claimsWritability, deleteFirebaseAuthUser, firebaseUserSecurity, mintFirebaseSignInToken } from './server/firebase-claims';
+import { FileIdentityStore, registerIdentityLinkRoutes, revokeIdentityLinks, type IdentityAccount, type IdentityStore } from './server/identity-links';
 import { ALL_GOVERNANCE_ROLES, IdentityGovernanceRepository, operatorIdentityOrganizationId, type GovernanceRole, type ServerIdentity } from './server/identity-governance';
 import { NotificationCenterRepository, type NotificationTarget } from './server/notification-center';
 import { createApnsSender } from './server/apns-push';
@@ -72,7 +73,7 @@ import type { RecitationJudgingGate } from './server/recitation-asr-contract';
 import { cueTextAllowed, cueTtsConfigured, synthesizeCue } from './server/cue-tts';
 import { baseDomain, publicTenant, resolveTenantAny, resetTenantRegistry, tenantRegistry, tenantByOrganizationId } from './server/tenant-registry';
 import { retiredHosts } from './server/retired-hosts';
-import { DemoSandboxRegistry, createDemoGate, createDemoRoutes, demoEnabled, DEMO_LANDING_HTML } from './server/demo-sandbox';
+import { DemoSandboxRegistry, createDemoGate, createDemoRoutes, demoEnabled, DEMO_LANDING_HTML, DEMO_HEADER } from './server/demo-sandbox';
 import { staticCompression } from './server/static-compression';
 import { UPDATING_PAGE_PATH, updatingPageCsp } from './server/updating-page';
 import { publicOriginOf } from './server/public-origin';
@@ -890,6 +891,35 @@ async function startServer() {
   // Named-account identity governance. MIZAN stores no passwords; a verified Firebase identity is bound once to a scoped MIZAN invitation.
   // Password recovery is deliberately administrator-mediated: no Firebase recovery email is sent.
   // The public request is enumeration-safe; unknown emails receive the same acknowledgement.
+  /*
+   * «حسابٌ واحد»: ربط حساب أبل أو قوقل بحساب ميزان القائم، والدخول به (server/identity-links.ts،
+   * docs/LINKED-SIGN-IN.md). مطفأ حتى يُضبط IDENTITY_GOOGLE_CLIENT_ID أو IDENTITY_APPLE_SERVICES_ID.
+   * الربط لا ينشئ حسابًا ولا يمنح دورًا ولا يطابق ببريد: الدخول به رمزٌ مخصّص لمستخدم Firebase القائم
+   * نفسه، ثم يمرّ بالحرّاس نفسها (سجل الهويات، التحقق بخطوتين، تعليق الجهة) في كل طلب.
+   */
+  let identityLinkStore:IdentityStore|null=null;try{if(identityDir)identityLinkStore=new FileIdentityStore(identityDir)}catch(err){console.error('Linked sign-in store disabled:',err instanceof Error?err.message:'IDENTITY_LINKS_UNAVAILABLE')}
+  const dropIdentityLinks=(uid:string)=>{if(!uid||!identityLinkStore)return;try{const removed=revokeIdentityLinks(identityLinkStore,uid);if(removed)identityGovernance?.appendIdentityLinkAudit(uid,'IDENTITY_LINKS_REVOKED','Apple/Google sign-in links dropped after a password reset or account deletion')}catch{console.error('MIZAN linked sign-in: link revocation failed')}};
+  /* لا يُربط حساب إدارة المنصة أبدًا، ولا حسابٌ يشترط له النشر التحقق بخطوتين. */
+  const linkExcludedRoles=new Set<string>(['super_admin','operator_owner','operator_admin']);
+  const mfaRequiredForRole=(role:string)=>(role==='super_admin'&&ownerMfaRequired)||(staffMfaRequired&&optionalStaffMfaRoles.has(role));
+  if(identityLinkStore&&identityGovernance&&firebaseProjectId){
+    const governance=identityGovernance;
+    registerIdentityLinkRoutes(app,{
+      store:identityLinkStore,
+      production:isProd,
+      isDemoRequest:(req)=>req.headers[DEMO_HEADER]!==undefined,
+      async sessionOf(req){const raw=/^Bearer\s+(\S{20,4096})$/.exec(String(req.headers.authorization||''))?.[1];if(!raw)return null;const base=await verifyFirebaseBaseIdToken(raw,firebaseProjectId);const authTime=Number(base.raw.auth_time);return {uid:base.uid,authTimeMs:Number.isFinite(authTime)?authTime*1000:0,secondFactor:firebaseSecondFactorPresent(base.raw)}},
+      async findAccount(uid):Promise<IdentityAccount|null>{
+        const profile=governance.linkingProfile(uid);if(!profile)return null;
+        /* حالة مستخدم Firebase نفسه: معطَّل؟ عاملٌ ثانٍ مسجَّل؟ متى تغيّرت كلمة مروره؟ تعذّر الجواب ⇒ لا ربط ولا دخول. */
+        const security=await firebaseUserSecurity(uid);if(!security)return null;
+        const linkable=!profile.roles.some(r=>linkExcludedRoles.has(r)||mfaRequiredForRole(r));
+        return {uid,name:profile.displayName,active:profile.active&&!security.disabled,linkable,mfaEnrolled:security.mfaEnrolled,credentialsChangedAtMs:security.tokensValidAfterMs};
+      },
+      mintSignInToken:(uid)=>mintFirebaseSignInToken(uid),
+      audit(entry){if(entry.uid)governance.appendIdentityLinkAudit(entry.uid,`IDENTITY_LINK_${entry.action}`,`${entry.provider==='apple'?'Apple':'Google'}: ${entry.outcome}`)},
+    });
+  }
   app.post('/api/identity/password-reset/request',sensitiveIdentityRateLimit,(req,res)=>{
     if(!identityGovernance)return res.status(503).json({code:'IDENTITY_GOVERNANCE_NOT_CONFIGURED'});
     const email=String(req.body?.email||'').trim();
@@ -907,6 +937,8 @@ async function startServer() {
       else {const headerOrigin=String(req.headers.origin||'');if(headerOrigin){const u=new URL(headerOrigin);if(['http:','https:'].includes(u.protocol)&&u.hostname===req.hostname)origin=u.origin;}if(!origin)origin=publicOriginOf(req);}
       const resetUrl=`${origin}/#reset-password?oobCode=${encodeURIComponent(generated.oobCode)}&rid=${encodeURIComponent(request.id)}&rt=${encodeURIComponent(shareToken)}`;
       const updated=identityGovernance.markPasswordResetIssued(actor,request.id,shareToken,expiresAt);
+      /* «حسابٌ واحد»: إعادة تعيين كلمة المرور تُسقط روابط أبل وقوقل للحساب. */
+      dropIdentityLinks(identityGovernance.uidForPasswordReset(request.id));
       return res.status(201).json({request:updated,resetUrl,expiresAt});
     }catch(err){return res.status(400).json({code:err instanceof Error?err.message:'PASSWORD_RESET_LINK_UNAVAILABLE'});}
   });
@@ -917,13 +949,13 @@ async function startServer() {
   });
   app.post('/api/identity/password-reset/used',sensitiveIdentityRateLimit,(req,res)=>{
     if(!identityGovernance)return res.status(503).json({code:'IDENTITY_GOVERNANCE_NOT_CONFIGURED'});
-    try{return res.json(identityGovernance.consumePasswordResetShare(String(req.body?.requestId||''),String(req.body?.token||'')));}catch(err){return res.status(400).json({code:err instanceof Error?err.message:'PASSWORD_RESET_TOKEN_INVALID'});}
+    try{const requestId=String(req.body?.requestId||'');const out=identityGovernance.consumePasswordResetShare(requestId,String(req.body?.token||''));/* كلمة مرور جديدة: تُسقط روابط أبل وقوقل للحساب. */dropIdentityLinks(identityGovernance.uidForPasswordReset(requestId));return res.json(out);}catch(err){return res.status(400).json({code:err instanceof Error?err.message:'PASSWORD_RESET_TOKEN_INVALID'});}
   });
 
   app.post('/api/identity/invitation/preview',sensitiveIdentityRateLimit,(req,res)=>{if(!identityGovernance)return res.status(503).json({code:'IDENTITY_GOVERNANCE_NOT_CONFIGURED'});try{return res.json({invitation:identityGovernance.previewInvitation(String(req.body?.activationToken||''))})}catch(err){return res.status(400).json({code:err instanceof Error?err.message:'ACTIVATION_TOKEN_INVALID'})}});
   /* حذف الحساب بطلب صاحبه (App Store 5.1.1(v)). يشترط دخولًا خلال خمس دقائق، فيُطلب من الواجهة إعادة كلمة المرور قبله.
      يمحو البيانات الشخصية من سجل الهويات والإشعارات ثم يحذف حساب الدخول؛ ويبقى سجل التدقيق وسجلات المسابقة بلا معرّفات شخصية. */
-  app.post('/api/identity/me/delete',sensitiveIdentityRateLimit,requireFirebaseBase,async(req,res)=>{const base=(req as any).firebaseBase as {uid:string;raw:Record<string,unknown>};if(!accountDeletionRecent(base.raw))return res.status(401).json({code:'REQUIRES_RECENT_LOGIN'});if(String(req.body?.confirm||'')!=='DELETE_MY_ACCOUNT')return res.status(400).json({code:'CONFIRMATION_REQUIRED'});let accounts=0;if(identityGovernance){try{accounts=identityGovernance.selfDelete(base.uid).accounts}catch(err){return res.status(409).json({code:err instanceof Error?err.message:'ACCOUNT_DELETE_FAILED'})}}try{nativePushStore?.purgeUser(base.uid)}catch{/* لا يعطّل الحذف */}try{await liveActivity?.purgeUser(base.uid)}catch{/* لا يعطّل الحذف */}try{notificationCenter?.purgeUser(base.uid)}catch(err){console.error('MIZAN account deletion: notification purge failed',err instanceof Error?err.message:err)}const auth=await deleteFirebaseAuthUser(base.uid);return res.json({deleted:true,accounts,authDeleted:auth==='DELETED',auth})});
+  app.post('/api/identity/me/delete',sensitiveIdentityRateLimit,requireFirebaseBase,async(req,res)=>{const base=(req as any).firebaseBase as {uid:string;raw:Record<string,unknown>};if(!accountDeletionRecent(base.raw))return res.status(401).json({code:'REQUIRES_RECENT_LOGIN'});if(String(req.body?.confirm||'')!=='DELETE_MY_ACCOUNT')return res.status(400).json({code:'CONFIRMATION_REQUIRED'});let accounts=0;if(identityGovernance){try{accounts=identityGovernance.selfDelete(base.uid).accounts}catch(err){return res.status(409).json({code:err instanceof Error?err.message:'ACCOUNT_DELETE_FAILED'})}}dropIdentityLinks(base.uid);try{nativePushStore?.purgeUser(base.uid)}catch{/* لا يعطّل الحذف */}try{await liveActivity?.purgeUser(base.uid)}catch{/* لا يعطّل الحذف */}try{notificationCenter?.purgeUser(base.uid)}catch(err){console.error('MIZAN account deletion: notification purge failed',err instanceof Error?err.message:err)}const auth=await deleteFirebaseAuthUser(base.uid);return res.json({deleted:true,accounts,authDeleted:auth==='DELETED',auth})});
   app.get('/api/identity/me',requireFirebaseBase,(req,res)=>{const base=(req as any).firebaseBase as {uid:string;email?:string;raw:Record<string,unknown>};const managed=identityGovernance?.identityForUid(base.uid)||null;const identity=identityFromBase(base);if(!identity)return res.status(404).json({code:'ACCOUNT_NOT_PROVISIONED'});if(!mfaSatisfied(base,identity.role))return res.status(403).json({code:'MFA_REQUIRED'});let session:any=undefined;if(identityGovernance&&managed){const deviceId=String(req.headers['x-mizan-device-id']||'');if(deviceId){try{session=identityGovernance.openSession(identity,deviceId,String(req.headers['x-mizan-device-name']||''),firebaseSecondFactorPresent(base.raw)?'MFA':'SINGLE_FACTOR')}catch(err){const code=err instanceof Error?err.message:'SESSION_FAILED';if(code==='PRIVILEGED_SESSION_CONFLICT')return res.status(409).json({code});return res.status(400).json({code})}}}res.json({identity,session,managed:!!managed});});
   /*
    * مزامنة مطالبات Firestore بعد كل تغيير في التخويل.

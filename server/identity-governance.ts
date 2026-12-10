@@ -487,6 +487,21 @@ export class IdentityGovernanceRepository{
    * يدل على اسم أو بريد بعد هذا المحو.
    * لا يُسمح بحذف حساب مالك المنصة ولا آخر مدير جهة فعّال، لئلا تبقى جهة بلا من يديرها.
    */
+  /*
+   * «حسابٌ واحد» (server/identity-links.ts): ما يحتاجه ربط حساب أبل أو قوقل، قراءةً فقط.
+   * الأدوار هنا كل تخويلٍ فعّال للحساب في كل الجهات والمسابقات، لتُستثنى أدوار إدارة المنصة
+   * وما يشترط التحقق بخطوتين أينما وقعت. لا يُكتب شيء ولا يُطابَق ببريد.
+   */
+  linkingProfile(uid:string):{active:boolean;roles:GovernanceRole[];displayName:string}|null{
+    if(!uid)return null;const s=this.peek();const accounts=s.accounts.filter(a=>a.uid===uid&&a.status==='ACTIVE'&&!a.deletedAt);if(!accounts.length)return null;
+    const ids=new Set(accounts.map(a=>a.id));const roles=[...new Set(s.grants.filter(g=>ids.has(g.accountId)&&g.status==='ACTIVE'&&!isRetiredIdentityRole(g.role)).map(g=>g.role))];
+    return {active:roles.length>0,roles,displayName:accounts[0].displayName};
+  }
+  /** سطر تدقيقٍ لحدث ربطٍ أو دخولٍ بحساب أبل أو قوقل، في سجل كل جهةٍ للحساب. بلا معرّف مزوّدٍ ولا بريد ولا رمز. */
+  appendIdentityLinkAudit(uid:string,action:string,reason:string){
+    if(!uid)return;const s=this.peek();const accounts=s.accounts.filter(a=>a.uid===uid);const seen=new Set<string>();
+    for(const a of accounts){if(seen.has(a.organizationId))continue;seen.add(a.organizationId);const role=s.grants.find(g=>g.accountId===a.id&&g.status==='ACTIVE')?.role||'participant';this.appendAudit({uid,role,organizationId:a.organizationId},action,'IdentityLink',a.id,reason)}
+  }
   selfDelete(uid:string){
     if(!uid)throw new Error('UID_REQUIRED');
     const s=this.read();const accounts=s.accounts.filter(a=>a.uid===uid&&!a.deletedAt);
@@ -598,6 +613,8 @@ export class IdentityGovernanceRepository{
     return {valid:true,requestId:request.id,displayName:request.displayName,expiresAt:request.linkExpiresAt};
   }
 
+  /** صاحب طلب إعادة التعيين (للخادم وحده: إسقاط روابط أبل وقوقل)، لا يُعاد إلى أي واجهة. */
+  uidForPasswordReset(id:string){const request=this.passwordResets(this.peek()).find(x=>x.id===id);return request?.uid||''}
   consumePasswordResetShare(id:string,shareToken:string){
     this.validatePasswordResetShare(id,shareToken);const s=this.read();this.cleanup(s);const request=this.passwordResets(s).find(x=>x.id===id&&x.status==='ISSUED');if(!request)throw new Error('PASSWORD_RESET_TOKEN_INVALID');
     request.status='USED';request.usedAt=new Date().toISOString();delete request.shareTokenHash;this.write(s);this.appendAudit({uid:request.uid,role:'password_reset_user',organizationId:request.organizationId},'PASSWORD_RESET_COMPLETED','PasswordResetRequest',request.id,'User set a new password through one-time administrator-issued link');return {used:true,requestId:request.id};

@@ -6,6 +6,7 @@ import { useAppStore, IS_DEMO_SESSION } from '../../lib/store';
 import { durableSignOut } from '../../lib/cloud-session-durability';
 import { accountDeletionErrorText, deleteOwnAccount, type AccountDeletionDeps } from '../../lib/account-deletion';
 import { Modal } from '../design-system/Modal';
+import { LinkedAccountsSection } from './LinkedSignIn';
 
 /*
  * «حسابي» ← «حذف حسابي»: نقرتان من أي شاشة بعد الدخول (App Store 5.1.1(v)).
@@ -79,7 +80,7 @@ export const AccountPanel: React.FC<{ onClose: () => void }> = ({ onClose }) => 
       {step === 'MENU' && <>
         {IS_DEMO_SESSION
           ? <p className="text-xs text-[color:var(--muted)] leading-6">{ar ? 'هذه بيئة تجريبية بلا حساب حقيقي؛ لا يوجد ما يُحذف. الخروج يمحو البيئة التجريبية كلها.' : 'This is a demo sandbox with no real account; nothing to delete. Exiting erases the sandbox.'}</p>
-          : <button type="button" onClick={() => setStep('CONFIRM')} data-testid="delete-account-start" className="w-full min-h-11 rounded-xl border border-[#e3cfca] bg-[#F9F0EE] text-[#8a4f45] font-black text-sm flex items-center justify-center gap-2 hover:bg-[var(--danger-soft)]"><Trash2 className="w-4 h-4" />{ar ? 'حذف حسابي' : 'Delete my account'}</button>}
+          : <><LinkedAccountsSection /><button type="button" onClick={() => setStep('CONFIRM')} data-testid="delete-account-start" className="w-full min-h-11 rounded-xl border border-[#e3cfca] bg-[#F9F0EE] text-[#8a4f45] font-black text-sm flex items-center justify-center gap-2 hover:bg-[var(--danger-soft)]"><Trash2 className="w-4 h-4" />{ar ? 'حذف حسابي' : 'Delete my account'}</button></>}
       </>}
       {(step === 'CONFIRM' || step === 'PASSWORD' || step === 'WORKING') && <div className="space-y-3" data-testid="delete-account-confirm">
         <h3 className="font-black text-[#8a4f45]">{ar ? 'هل تريد حذف حسابك نهائيًا؟' : 'Permanently delete your account?'}</h3>

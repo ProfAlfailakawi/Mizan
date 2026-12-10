@@ -6,6 +6,7 @@ import {installDockMotion} from './lib/dock-motion';
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
+import {IdentityReturnNotice} from './components/auth/LinkedSignIn';
 import './index.css';
 import './components/dna/dna-theme.css';
 import './mushaf-participant-polish.css';
@@ -51,6 +52,8 @@ createRoot(document.getElementById('root')!).render(
     {/* الحارس يلفّ التطبيق كله: استثناء في أي شاشة كان يُسقط الشجرة إلى فراغ أبيض صامت. */}
     <AppErrorBoundary>
       <App />
+      {/* «حسابٌ واحد»: نتيجة العودة من أبل أو قوقل (دخولٌ أو ربط). */}
+      <IdentityReturnNotice />
     </AppErrorBoundary>
   </StrictMode>,
 );

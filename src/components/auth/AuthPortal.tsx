@@ -10,6 +10,7 @@ import { useAppStore, enterDemoSessionIsolated, DEMO_AVAILABLE } from '../../lib
 import { Button } from '../design-system/Button';
 import { MizanLogo } from '../design-system/MizanLogo';
 import { serverErrorLabel } from '../../lib/ui-language';
+import { LinkedSignInButtons } from './LinkedSignIn';
 
 type InvitationPreview={email:string;displayName:string;requestedRole:string;organizationId:string;competitionId?:string;expiresAt:string;existingAccount?:boolean};
 
@@ -152,6 +153,7 @@ export const AuthPortal:React.FC=()=>{
     {activating&&!existingMode&&<label className="block mt-4"><span className="text-sm font-black text-[#3f4642]">{ar?'تأكيد كلمة المرور':'Confirm password'}</span><div className="relative mt-2"><LockKeyhole className="w-5 h-5 absolute start-3 top-1/2 -translate-y-1/2 text-[#6a6f6c] pointer-events-none"/><input type="password" autoComplete="new-password" value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} onKeyDown={e=>e.key==='Enter'&&createInvitedAccount()} className="mizan-input mizan-input-icon-start min-h-14 text-base"/></div></label>}
     {message&&<div className="mt-4 rounded-xl bg-[#f3f1eb] px-3 py-2.5 text-xs font-semibold break-words">{message}</div>}
     <Button size="lg" className="mz-bp-cta w-full mt-6 min-h-14" disabled={busy||!email||!password||(activating&&!existingMode&&!confirmPassword)} onClick={()=>void(activating&&!existingMode?createInvitedAccount():signIn())} icon={<ShieldCheck className="w-5 h-5"/>}>{busy?'…':activating&&!existingMode?(ar?'إنشاء حسابي وتفعيله':'Create & activate my account'):(ar?'دخول':'Sign in')}</Button>
+    {!activating&&<LinkedSignInButtons ar={ar} disabled={busy}/>}
     {sso&&ssoOffered(isAppleNativeShell())&&<Button size="lg" variant="secondary" className="w-full mt-3 min-h-14" disabled={busy} onClick={()=>void signInWithSso()}>{ar?`الدخول عبر ${sso.displayName}`:`Sign in with ${sso.displayName}`}</Button>}
     {activating&&<button onClick={()=>{setExistingMode(v=>!v);setPassword('');setConfirmPassword('');setMessage('')}} className="w-full min-h-11 mt-3 text-xs font-bold text-[#45675b]">{existingMode?(ar?'هذا أول حساب لي — اختر كلمة مرور جديدة':'This is my first account — choose a new password'):(ar?'لدي حساب بهذا البريد':'I already have an account with this email')}</button>}
     {(!activating||existingMode)&&<button onClick={reset} className="w-full min-h-12 mt-2 text-sm font-bold text-[#45675b]">{ar?'نسيت كلمة المرور؟':'Forgot password?'}</button>}
