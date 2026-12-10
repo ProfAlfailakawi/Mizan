@@ -670,4 +670,16 @@ enum TabsSide {
         shown ? "document.documentElement.setAttribute('data-duo-rail','1')"
               : "document.documentElement.removeAttribute('data-duo-rail')"
     }
+
+    /// One search button per screen (owner rule, Dec 11 2026): while the native chrome itself shows «بحث سريع»
+    /// (the Duo-closed rail capsule, the split shell's sidebar, the Mac window toolbar) the page hides the header's
+    /// own copy under `html[data-native-search]`. No native search on screen = the header keeps it.
+    static func nativeSearch(canSearch: Bool, railShown: Bool, sidebarShown: Bool) -> Bool {
+        canSearch && (railShown || sidebarShown)
+    }
+
+    static func nativeSearchScript(_ on: Bool) -> String {
+        on ? "document.documentElement.setAttribute('data-native-search','1')"
+           : "document.documentElement.removeAttribute('data-native-search')"
+    }
 }

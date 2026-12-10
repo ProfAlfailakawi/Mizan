@@ -1,6 +1,9 @@
 /* «توقيع ميزان» — last layer. Inside the Apple app the competition sections are a native
    tab bar / sidebar (NativeShell.swift), so the web dock steps aside there only. */
 html[data-native-shell] nav.mz-el-mnav,html[data-native-shell] .mz-native-dup{display:none!important}
+/* One search button per screen: while the app's own chrome shows «بحث سريع» (the iPhone Duo rail capsule, the split
+   sidebar, the Mac toolbar) the shell sets html[data-native-search] and the header's copies (wide button and the «المزيد» row) step aside. */
+html[data-native-shell][data-native-search] .mz-el-header .mz-hd-search{display:none!important}
 html[data-native-shell] body:not(#x) .mz-spread-host{padding-bottom:calc(env(safe-area-inset-bottom,0px) + 24px)!important}
 /* the marketing header logo was washed out on phones */
 @media (max-width:767px){ header img[alt*="ميزان"], header [class*="brand"] img{opacity:1!important;filter:none!important} }

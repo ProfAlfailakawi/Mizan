@@ -96,10 +96,29 @@ final class ShellModel: ObservableObject {
         syncDuoRail()
     }
     private func syncDuoRail() {
+        defer { syncNativeSearch() }
         let on = duoRailActive
         guard on != railApplied else { return }
         railApplied = on
         run(TabsSide.railScript(on))
+    }
+
+    /// The split shell's sidebar (with its own «بحث سريع») is on screen beside the page (set by `SplitShell`).
+    private var splitSidebarShown = false
+    private var nativeSearchApplied = false
+    func setSplitSidebar(_ on: Bool) {
+        splitSidebarShown = on
+        syncNativeSearch()
+    }
+    /// The single owner of `html[data-native-search]`: the page hides its header search only while a native one shows.
+    var nativeSearchActive: Bool {
+        TabsSide.nativeSearch(canSearch: canSearch, railShown: duoRailActive, sidebarShown: splitSidebarShown && signedIn)
+    }
+    private func syncNativeSearch() {
+        let on = nativeSearchActive
+        guard on != nativeSearchApplied else { return }
+        nativeSearchApplied = on
+        run(TabsSide.nativeSearchScript(on))
     }
     @Published var request: ShellRequest?
 
@@ -143,6 +162,7 @@ final class ShellModel: ObservableObject {
             if !pageReady { pageReady = true }
             // A loaded page starts without the hook: give it again, under the same rule.
             if duoRailActive { run(TabsSide.railScript(true)) }
+            if nativeSearchActive { run(TabsSide.nativeSearchScript(true)) }
             #if DEBUG
             ShellDebug.readyHook(signedIn: signedIn)
             #endif
@@ -169,6 +189,7 @@ final class ShellModel: ObservableObject {
         if a != active { active = a; if a != nil { current = a } }
         if list.isEmpty, current != nil { current = nil }
         if wasSignedIn && !signedIn { clearDuoRail() }  // signed out: the bare root never keeps the hook
+        syncNativeSearch()  // search offered or withdrawn, signed in or out
         if !wasSignedIn && signedIn {
             pageReady = true
             let queue = pending
@@ -824,6 +845,10 @@ struct SplitShell: View {
                 }
         }
         .navigationSplitViewStyle(.balanced)
+        // The sidebar's «بحث سريع» stands in for the page header's while the sidebar is on screen.
+        .onAppear { model.setSplitSidebar(visibility != .detailOnly) }
+        .onChange(of: visibility) { v in model.setSplitSidebar(v != .detailOnly) }
+        .onDisappear { model.setSplitSidebar(false) }
         .background(HingeReader(sidebarWidth: $hingeSidebarWidth))
         .background(GeometryReader { g in
             Color.clear

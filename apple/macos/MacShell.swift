@@ -59,6 +59,16 @@ final class ShellModel: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak self] in self?.pageReady = true }
     }
 
+    /// The window toolbar's «بحث سريع» (shown over the page whenever search is offered) stands in for the page
+    /// header's copy: one search button per screen (`TabsSide.nativeSearch`).
+    private var nativeSearchApplied = false
+    private func syncNativeSearch(force: Bool = false) {
+        let on = TabsSide.nativeSearch(canSearch: canSearch, railShown: false, sidebarShown: signedIn)
+        guard force || on != nativeSearchApplied else { return }
+        nativeSearchApplied = on
+        bridge.run(TabsSide.nativeSearchScript(on))
+    }
+
     // MARK: Page → shell
 
     func receive(_ body: Any) {
@@ -70,6 +80,7 @@ final class ShellModel: ObservableObject {
         case "ready":
             if !pageReady { pageReady = true }
             bridge.place(signedIn ? "split" : "")
+            syncNativeSearch(force: true)
             return
         default:
             break
@@ -93,6 +104,7 @@ final class ShellModel: ObservableObject {
         }
         if list.isEmpty, current != nil { current = nil }
         if wasSignedIn != signedIn { bridge.place(signedIn ? "split" : "") }
+        syncNativeSearch()
         if !wasSignedIn && signedIn {
             pageReady = true
             MizanNative.shared.pull()
