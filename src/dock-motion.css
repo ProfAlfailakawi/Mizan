@@ -79,7 +79,8 @@ html[data-mizan-motion="reduced"] body .mz-leaf-b > .mizan-tabs[data-dm-ready] >
 /* ==========================================================================
    شريط تنقّل سفلي زجاجي على الهاتف (خارج الدوو، فللدوو قسمه في duo-pattern.css).
    نفس الشريطين: أقسام المسابقة وتبويبات الصفحة الرئيسة — صفٌّ واحد تحت الإبهام بدل
-   شبكة بلاطات تأكل أول الشاشة. لا زرّ يُحذف: ما زاد عن العرض يُمرَّر أفقيًا.
+   شبكة بلاطات تأكل أول الشاشة. لا زرّ يُحذف ولا يُقصّ: أقسام المسابقة خمسة و«المزيد»،
+   وتبويبات الصفحة تتقاسم العرض (أيقونة فوق تسمية).
    ========================================================================== */
 @media (max-width:639.98px){
   html:not([data-device="duo"]) body:has(.mizan-shell-main nav.mz-el-mnav),
@@ -89,7 +90,7 @@ html[data-mizan-motion="reduced"] body .mz-leaf-b > .mizan-tabs[data-dm-ready] >
     position:fixed; z-index:45; inset-inline:0; bottom:0; margin:0; width:auto; max-width:none; border-radius:0;
     display:flex; flex-wrap:nowrap; gap:.15rem; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none;
     padding:.3rem .5rem calc(.3rem + env(safe-area-inset-bottom, 0px));
-    background:color-mix(in srgb, var(--canvas, #f6f4ee) 78%, transparent);
+    background:color-mix(in srgb, var(--canvas, #f6f4ee) 97%, transparent);
     -webkit-backdrop-filter:saturate(180%) blur(20px); backdrop-filter:saturate(180%) blur(20px);
     border:0; border-top:.5px solid color-mix(in srgb, var(--line, #dfded7) 90%, transparent);
   }
@@ -98,18 +99,27 @@ html[data-mizan-motion="reduced"] body .mz-leaf-b > .mizan-tabs[data-dm-ready] >
   html:not([data-device="duo"]) .mizan-shell-main nav.mz-el-mnav > .grid{ display:flex; flex-wrap:nowrap; gap:.15rem; width:100%; max-width:none }
   /* تبويب أبل: أيقونة وتسمية بلا بلاطة؛ النشط بالحبر الأخضر ومؤشّره المنزلق. */
   html:not([data-device="duo"]) body .mizan-shell-main nav.mz-el-mnav button[type="button"]:not(.mz-x){
-    flex:1 0 3.6rem; min-width:3.6rem; min-height:50px; padding:4px 2px; gap:2px;
+    flex:1 1 0; min-width:0; min-height:50px; padding:4px 2px; gap:2px;
     background:transparent !important; border-color:transparent !important; box-shadow:none !important;
   }
   html:not([data-device="duo"]) .mizan-shell-main nav.mz-el-mnav button:not([aria-current="page"]){ color:var(--muted, #6b706c) !important }
   html:not([data-device="duo"]) .mizan-shell-main nav.mz-el-mnav button span{ font-size:11px; line-height:1.15 }
   html:not([data-device="duo"]) .mizan-shell-main nav.mz-el-mnav button svg{ width:20px; height:20px }
-  html:not([data-device="duo"]) .mizan-shell-main .mz-leaf-b > .mizan-tabs > *{
-    flex:1 0 auto; min-width:4.5rem; min-height:48px; justify-content:center; text-align:center; white-space:nowrap; font-size:12px; padding-inline:.6rem;
+  html:not([data-device="duo"]) .mizan-shell-main .mz-leaf-b > .mizan-tabs > .mizan-tab{
+    position:relative; flex:1 1 0; min-width:0; min-height:52px; flex-direction:column; justify-content:center; gap:2px;
+    text-align:center; white-space:normal; overflow-wrap:normal; font-size:11px; line-height:1.2; padding:4px 2px;
   }
+  /* عدّاد التبويب يركن فوق الأيقونة فلا يزيد سطرًا. */
+  html:not([data-device="duo"]) .mizan-shell-main .mz-leaf-b > .mizan-tabs > .mizan-tab > span.rounded-full{
+    position:absolute; top:2px; inset-inline-start:calc(50% + 8px); margin:0; padding:0 .35rem; line-height:1.35;
+  }
+  /* أقسام المسابقة: ما زاد عن الخمسة تحت «المزيد». */
+  html:not([data-device="duo"]) .mizan-shell-main nav.mz-el-mnav button.mz-mnav-over{ display:none }
+  html:not([data-device="duo"]) .mizan-shell-main nav.mz-el-mnav button.mz-mnav-more{ display:flex }
+  html:not([data-device="duo"]) .mizan-shell-main .mz-mnav-sheet{ display:block }
   /* بيئة العرض تحت 640 جزءٌ من الصفحة؛ الشريط يبقى على الحافة السفلى. */
   html[data-mizan-theme="mihrab"]:not([data-device="duo"]) .mizan-shell-main :is(nav.mz-el-mnav, .mz-leaf-b > .mizan-tabs){
-    background:rgba(16,26,22,.78); border-top-color:rgba(255,255,255,.08);
+    background:rgba(16,26,22,.97); border-top-color:rgba(255,255,255,.08);
   }
 }
 
@@ -121,6 +131,16 @@ html[data-mizan-motion="reduced"] body .mz-leaf-b > .mizan-tabs[data-dm-ready] >
    شريط أقسام المسابقة (8 أقسام) وتبويبات رئيس التحكيم وغرفة القيادة تبقى على شكلها: لا تسعها قطعة الزجاج.
    ========================================================================== */
 .mz-glassbar{ display:none }
+/* «المزيد» في شريط أقسام المسابقة: الزرّ والقائمة للهاتف وحده (تُظهرهما القاعدة أعلاه). */
+button.mz-mnav-more, .mz-mnav-sheet{ display:none }
+.mz-mnav-scrim{ position:fixed; inset:0; z-index:43; border:0; padding:0; background:rgba(18,32,27,.42) }
+.mz-mnav-panel{
+  position:fixed; z-index:46; inset-inline-end:8px; bottom:calc(66px + env(safe-area-inset-bottom, 0px));
+  min-width:min(15rem, calc(100vw - 16px)); display:grid; gap:2px; padding:6px;
+  background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-lg, 20px); box-shadow:var(--shadow-3);
+}
+.mz-mnav-panel > button{ display:flex; align-items:center; gap:.75rem; min-height:52px; padding:0 14px; border-radius:var(--radius-md, 14px); font-size:14px; font-weight:800; text-align:start; color:var(--ink) }
+.mz-mnav-panel > button[aria-current="page"]{ background:var(--emerald); color:#fff }
 @media (max-width:639.98px){
   html:not([data-device="duo"]) .mizan-shell-main .mz-leaf-b > .mizan-tabs.mz-has-glass{ display:none }
   html:not([data-device="duo"]) .mizan-shell-main .mz-glassbar{

@@ -1,3 +1,4 @@
+import { DateInput } from '../design-system/DateInput';
 import React, { useEffect, useMemo, useState } from 'react';
 import { DnaStepper } from '../dna/DnaKit';
 import { ArrowLeft, ArrowRight, BadgeCheck, Check, ChevronDown, FileCheck2, UserRound } from 'lucide-react';
@@ -157,7 +158,7 @@ const registrationError=(code:string,ar:boolean)=>{const [key,extra]=code.split(
  REGISTRATION_NOT_CONFIGURED:['خدمة التسجيل غير مهيأة على الخادم.','Registration service is not configured.'],
  REGISTRATION_ALREADY_REGISTERED:['سُجّلت بهذه البيانات مسبقًا في هذه المسابقة. افتح رابط رحلتك الذي وصلك بعد التسجيل، أو تواصل مع الجهة المنظِّمة إن فقدته.','You are already registered in this competition with these details. Open the journey link you received, or contact the organizer if you lost it.'],
  DUPLICATE_ID:['هذا الرقم مسجّل مسبقًا في هذه المسابقة.','This ID is already registered in this competition.']};if(labels[key])return pl(...(labels[key] as [string, string]));if(code==='Failed to fetch'||code.startsWith('HTTP_'))return pl('تعذر الاتصال بالخادم. تحقق من الشبكة ثم أعد المحاولة.', 'Could not reach the server. Check your connection and retry.');return pl('حدث خطأ في الخادم ولم يُسجل الطلب. أعد المحاولة.', 'A server error occurred and the application was not saved.')};
-const Input=({label,value,onChange,type='text',dir}:{label:string;value:string;onChange:(v:string)=>void;type?:string;dir?:'rtl'|'ltr'})=><label className="block"><span className="block text-base font-black text-[#3f4642] mb-2">{label}</span><input type={type} dir={dir} value={value} onChange={e=>onChange(e.target.value)} className="mizan-input text-base min-h-14"/></label>;
+const Input=({label,value,onChange,type='text',dir}:{label:string;value:string;onChange:(v:string)=>void;type?:string;dir?:'rtl'|'ltr'})=><label className="block"><span className="block text-base font-black text-[#3f4642] mb-2">{label}</span>{type==='date'?<DateInput value={value} onChange={e=>onChange(e.target.value)} className="text-base min-h-14"/>:<input type={type} dir={dir} value={value} onChange={e=>onChange(e.target.value)} className="mizan-input text-base min-h-14"/>}</label>;
 
 /* حقل الدولة: قائمة كل دول العالم مع بحث سريع (عربي/إنجليزي/رمز). القيمة تُخزَّن ثنائية اللغة. */
 const CountryField:React.FC<{label:string;value:string;ar:boolean;onChange:(v:string)=>void}>=({label,value,ar,onChange})=>{
@@ -206,7 +207,7 @@ const CustomField:React.FC<{field:RegistrationFieldDefinition;ar:boolean;value:A
  switch(f.type){
   case 'long_text':return wrap(<textarea {...common} value={String(value??'')} maxLength={f.maxLength||4000} onChange={e=>onChange(e.target.value)} className="mizan-input text-base min-h-28"/>,true);
   case 'number':return wrap(<input {...common} type="number" inputMode="decimal" min={f.min} max={f.max} value={value===undefined?'':String(value)} onChange={e=>onChange(e.target.value===''?undefined:Number(e.target.value))} className="mizan-input text-base min-h-14" dir="ltr"/>);
-  case 'date':return wrap(<input {...common} type="date" value={String(value??'')} onChange={e=>onChange(e.target.value)} className="mizan-input text-base min-h-14"/>);
+  case 'date':return wrap(<DateInput {...common} value={String(value??'')} onChange={e=>onChange(e.target.value)} className="text-base min-h-14"/>);
   case 'email':return wrap(<input {...common} type="email" dir="ltr" value={String(value??'')} onChange={e=>onChange(e.target.value.trim())} className="mizan-input text-base min-h-14"/>);
   case 'phone':return wrap(<input {...common} type="tel" dir="ltr" value={String(value??'')} onChange={e=>onChange(e.target.value)} className="mizan-input text-base min-h-14"/>);
   case 'select':return wrap(<select {...common} value={String(value??'')} onChange={e=>onChange(e.target.value)} className="mizan-input text-base min-h-14"><option value=""/>{f.options?.map(o=><option key={o.value} value={o.value}>{ar?o.labelArabic:o.labelEnglish}</option>)}</select>);

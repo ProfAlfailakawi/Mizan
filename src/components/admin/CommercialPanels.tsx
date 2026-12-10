@@ -5,6 +5,7 @@
  * كل رقمٍ هنا يأتي من الخادم؛ الواجهة لا تحسب استحقاقًا ولا سعرًا. والمال يُعرض من أعدادٍ صحيحة.
  * والنصوص من نطاق `commercial-i18n` لا مكتوبةً داخل المكوّن.
  */
+import { DateInput } from '../design-system/DateInput';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { auth } from '../../lib/firebase';
 import { IS_DEMO_SESSION, useAppStore } from '../../lib/store';
@@ -477,7 +478,7 @@ const PlatformCommercialPanelWeb: React.FC = () => {
         <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={e => { e.preventDefault(); void run(() => api(`/api/saas/owner/plans/${encodeURIComponent(price.planId)}/versions`, { method: 'POST', body: JSON.stringify({ publicPriceMinor: Math.round(Number(price.amount) * 100), effectiveFrom: price.effectiveFrom ? new Date(price.effectiveFrom).toISOString() : undefined }) })); }}>
           <Field label={ct(locale, 'currentPlan')}><select className={inputCls} value={price.planId} onChange={e => setPrice({ ...price, planId: e.target.value })}><option value="" />{data.plans.map((p: any) => <option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
           <Field label={ct(locale, 'publicPrice')}><input className={inputCls} dir="ltr" value={price.amount} onChange={e => setPrice({ ...price, amount: e.target.value.replace(/[^0-9.]/g, '') })} /></Field>
-          <Field label={ct(locale, 'effectiveFrom')}><input type="date" className={inputCls} value={price.effectiveFrom} onChange={e => setPrice({ ...price, effectiveFrom: e.target.value })} /></Field>
+          <Field label={ct(locale, 'effectiveFrom')}><DateInput value={price.effectiveFrom} onChange={e => setPrice({ ...price, effectiveFrom: e.target.value })} /></Field>
           <Button type="submit" disabled={!price.planId || !price.amount}>{ct(locale, 'scheduleNewPrice')}</Button>
         </form>
       </div>

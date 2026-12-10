@@ -2526,6 +2526,18 @@ label:has(> input[type="checkbox"]:not(.mizan-chip-input)){ min-height:44px; min
 }
 .mizan-judge-hud .m .mizan-live-balance{ margin-bottom:.15rem }
 
+/* حقل التاريخ (design-system/DateInput.tsx): نصٌّ عربيّ ظاهر، وفوقه حقل المتصفّح الأصلي شفّافًا. */
+.mizan-input.mizan-date{ position:relative; display:flex; align-items:center; justify-content:space-between; gap:.5rem; cursor:pointer }
+.mizan-date-text{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }
+.mizan-date-text.is-empty{ color:var(--muted) }
+.mizan-date-icon{ width:18px; height:18px; flex-shrink:0; color:var(--emerald-2) }
+.mizan-date > input.mizan-date-native{ position:absolute; inset:0; width:100%; height:100%; min-height:0; margin:0; padding:0 13px; border:0; border-radius:inherit; opacity:0; cursor:pointer; -webkit-appearance:none; appearance:none; font:inherit; font-size:16px }
+.mizan-date.is-typing > input.mizan-date-native{ opacity:1; background:var(--surface); color:var(--ink) }
+.mizan-date:focus-within{ outline:3px solid var(--emerald-2); outline-offset:2px }
+.mizan-date:has(> [aria-invalid="true"]){ border-color:var(--danger) }
+html[data-mizan-theme="mihrab"] .mizan-date-icon{ color:#86c6a8 }
+@media print{ .mizan-date-icon{ display:none } }
+
 /* ═══════════════════════════════════════════════════════════════════════════
    وضع المحكّم وسماته — كلّه مقيّدٌ بسماتٍ على جذر قمرة المحكّم.
    الافتراضي لا يحمل سمةً، فلا يتغيّر شيءٌ في الشاشة كما كانت ولا خارجها.
