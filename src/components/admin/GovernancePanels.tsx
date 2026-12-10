@@ -4,6 +4,7 @@ import { displayDateTime } from '../../lib/display-format';
  * التعديل اليدوي، وهرم التأهيل. كل فعلٍ هنا يمرّ بأفعال المخزن المُدقَّقة، والقواعد في
  * وحداتٍ نقيّة مختبرة؛ هذه المكوّنات تعرض وتجمع المدخلات فقط.
  */
+import { DateInput } from '../design-system/DateInput';
 import React, { useMemo, useState } from 'react';
 import { Pin } from 'lucide-react';
 import { useAppStore } from '../../lib/store';
@@ -85,7 +86,7 @@ export const SmartSchedulePanel: React.FC = () => {
   const byDay = useMemo(() => { const m = new Map<string, typeof plan.plan.slots>(); for (const x of plan?.plan.slots || []) m.set(x.date, [...(m.get(x.date) || []), x]); return [...m.entries()]; }, [plan]);
   const rows = (list: Row[], set: (v: Row[]) => void, withDate: boolean, label: string) => <fieldset className="rounded-xl border border-[#e5e3dc] p-3"><legend className="px-1 text-[11px] font-black">{label}</legend>
     {list.map((r, i) => <div key={i} className="mb-2 flex flex-wrap items-center gap-2">
-      {withDate && <input type="date" aria-label={L(ar, 'اليوم', 'Day')} className={`${input} max-w-[10rem]`} value={r.date} onChange={e => set(list.map((x, j) => j === i ? { ...x, date: e.target.value } : x))} />}
+      {withDate && <DateInput aria-label={L(ar, 'اليوم', 'Day')} className="max-w-[11rem] text-sm" value={r.date} onChange={e => set(list.map((x, j) => j === i ? { ...x, date: e.target.value } : x))} />}
       <input type="time" aria-label={L(ar, 'من', 'From')} className={`${input} max-w-[8rem]`} value={r.start} onChange={e => set(list.map((x, j) => j === i ? { ...x, start: e.target.value } : x))} />
       <input type="time" aria-label={L(ar, 'إلى', 'To')} className={`${input} max-w-[8rem]`} value={r.end} onChange={e => set(list.map((x, j) => j === i ? { ...x, end: e.target.value } : x))} />
       <button type="button" className="min-w-11 min-h-11 px-2 text-xs font-bold text-[color:var(--danger)]" onClick={() => set(list.filter((_, j) => j !== i))}>{L(ar, 'حذف', 'Remove')}</button></div>)}

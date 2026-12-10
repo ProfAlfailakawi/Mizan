@@ -32,6 +32,7 @@ declare module 'lucide-react' {
   export const ClipboardCheck: any;
   export const Timer: any;
  export const Menu: any;
+ export const Ellipsis: any;
  export const Flame: any;
  export const Info: any;
  export const Sigma: any;

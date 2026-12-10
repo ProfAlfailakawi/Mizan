@@ -78,6 +78,8 @@ function attach(dock: HTMLElement, o: DockMotionOptions) {
   let moveAnim: Animation | null = null;
 
   const links = () => Array.from(dock.querySelectorAll<HTMLElement>(o.link));
+  /* قد يحمل زرّان صنف النشط وأحدهما مخفيّ («المزيد» وقسمه على الهاتف): المؤشّر تحت الظاهر. */
+  const activeEl = () => Array.from(dock.querySelectorAll<HTMLElement>(o.active)).find(visible) ?? null;
   const remember = () => {
     linkBoxes = new Map(links().map((l) => [l, local(l, dock)]));
     dockBox = visible(dock) ? dockLayout(dock) : null;
@@ -106,7 +108,7 @@ function attach(dock: HTMLElement, o: DockMotionOptions) {
 
   /** يضع المؤشّر تحت الزرّ النشط؛ animate=false يضعه فورًا. */
   const place = (animate: boolean) => {
-    const act = dock.querySelector<HTMLElement>(o.active);
+    const act = activeEl();
     if (!act || !visible(dock)) {
       ind.style.opacity = "0";
       indBox = null;
@@ -177,7 +179,7 @@ function attach(dock: HTMLElement, o: DockMotionOptions) {
       l.animate([{ transform: `translate(${ox}px,${oy}px)` }, { transform: "none" }], { duration: SHAPE_MS, easing: EASE });
     }
     // المؤشّر يسافر مع أيقونته.
-    const act = dock.querySelector<HTMLElement>(o.active);
+    const act = activeEl();
     if (act && prevInd && reshaped) {
       const to = local(act, dock);
       paint(act);

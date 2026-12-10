@@ -5,24 +5,7 @@
  * person reads. Anything not recognised is returned untouched so a real id is never hidden.
  */
 
-const TIMEZONE_AR: Record<string, string> = {
-  'Asia/Kuwait': 'توقيت الكويت',
-  'Asia/Riyadh': 'توقيت الرياض',
-  'Asia/Dubai': 'توقيت الخليج',
-  'Asia/Qatar': 'توقيت قطر',
-  'Asia/Bahrain': 'توقيت البحرين',
-  'Asia/Muscat': 'توقيت عُمان',
-  'Africa/Cairo': 'توقيت القاهرة',
-  'Asia/Amman': 'توقيت عمّان',
-  'Asia/Baghdad': 'توقيت بغداد',
-  'Europe/London': 'توقيت لندن',
-  UTC: 'التوقيت العالمي',
-};
-
-export function timezoneLabel(tz: string | undefined | null, ar: boolean): string {
-  if (!tz) return '';
-  return ar ? (TIMEZONE_AR[tz] ?? tz.replace(/^.*\//, '').replace(/_/g, ' ')) : tz;
-}
+export { timezoneLabel } from './timezones';
 
 /** «part-demo-238» → «متسابق رقم 238». Unknown shapes come back as they are. */
 export function entityIdLabel(id: string | undefined | null, ar: boolean): { text: string; technical: boolean } {

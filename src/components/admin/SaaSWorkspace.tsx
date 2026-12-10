@@ -1,7 +1,8 @@
 import { Spread } from '../layout/Spread';
 import { auditActionLabel, auditEntityLabel, roleLabel } from '../../lib/ui-language';
 import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import { Field } from '../design-system/Field';
+import { Field, FieldBox } from '../design-system/Field';
+import { DateInput } from '../design-system/DateInput';
 import {Activity,AlertTriangle,BadgeCheck,Building2,Check,ChevronLeft,Database,FileSearch,Globe2,HardDrive,KeyRound,Layers3,Pencil,Plus,Search,ShieldCheck,Trash2,UsersRound,WalletCards,X} from 'lucide-react';
 import {auth} from '../../lib/firebase';
 import {IS_DEMO_SESSION, useAppStore} from '../../lib/store';
@@ -230,7 +231,7 @@ const SubscriptionDialog=({open,subjects,plans,base,onClose,onDone}:{open:boolea
  return <Overlay onClose={onClose} title="اشتراك جديد"><form className="space-y-4 p-6" onSubmit={e=>{e.preventDefault();void save()}}><ErrorNote code={error}/>
   <label className="block"><span className="mizan-field-label">المشترك</span><select className="mizan-input" value={subject} onChange={e=>setSubject(e.target.value)}>{subjects.map(s=><option key={`${s.type}:${s.id}`} value={`${s.type}:${s.id}`}>{s.type==='operator'?'مشغّل':'جهة'} — {s.name}</option>)}</select></label>
   <label className="block"><span className="mizan-field-label">الباقة</span><select className="mizan-input" value={planId} onChange={e=>setPlanId(e.target.value)}><option value="">اختر باقة</option>{plans.map((p:any)=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
-  <Field type="date" label="بداية الاشتراك" value={startsAt} onChange={(e:any)=>setStartsAt(e.target.value)}/>
+  <FieldBox label="بداية الاشتراك"><DateInput value={startsAt} onChange={e=>setStartsAt(e.target.value)}/></FieldBox>
   <p className="text-xs leading-6 text-[color:var(--muted)]">يُحسب تاريخ التجديد تلقائيًا من دورة الباقة. السداد يُسجَّل يدويًا الآن، والبنية جاهزة لربط أي بوابة دفع لاحقًا دون تغيير البيانات.</p>
   <div className="flex justify-end"><Button disabled={busy||!subject||!planId}>{busy?'جارٍ الإنشاء…':'إنشاء الاشتراك'}</Button></div></form></Overlay>;
 };
@@ -246,7 +247,7 @@ const InvoiceDialog=({open,subjects,subs,base,onClose,onDone}:{open:boolean;subj
   <label className="block sm:col-span-2"><span className="mizan-field-label">مرتبطة باشتراك (اختياري)</span><select className="mizan-input" value={subscriptionId} onChange={e=>setSubscriptionId(e.target.value)}><option value="">بدون — مبلغ لمرة واحدة</option>{matching.map((x:any)=><option key={x.id} value={x.id}>{x.planName||x.planId} · {money(x.amountMinor,x.currency)}</option>)}</select></label>
   <Field label="المبلغ" type="number" min={0} step="0.01" value={amount} onChange={(e:any)=>setAmount(e.target.value)}/>
   <Field lang="en" data-mizan-kind="latin" dir="ltr" label="العملة" value={currency} maxLength={3} onChange={(e:any)=>setCurrency(e.target.value.toUpperCase())}/>
-  <Field type="date" label="تاريخ الاستحقاق (اختياري)" value={dueAt} onChange={(e:any)=>setDueAt(e.target.value)}/>
+  <FieldBox label="تاريخ الاستحقاق (اختياري)"><DateInput value={dueAt} onChange={e=>setDueAt(e.target.value)}/></FieldBox>
   <Field label="ملاحظة (اختياري)" value={note} onChange={(e:any)=>setNote(e.target.value)}/>
   <div className="sm:col-span-2 flex justify-end"><Button disabled={busy||!subject||!(Number(amount)>0)}>{busy?'جارٍ الإصدار…':'إصدار الفاتورة'}</Button></div></form></Overlay>;
 };
