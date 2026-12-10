@@ -25,7 +25,7 @@ import {
 } from '../server/identity-links';
 import { firebaseUserSecurity, mintFirebaseSignInToken } from '../server/firebase-claims';
 import { forgetLinkedProvider, identitySurface, loginButtonProviders, readLinkedProviders, rememberLinkedProvider, syncLinkedProviders, writeLinkedProviders } from '../src/lib/linked-sign-in-client';
-import { LINKED_PROVIDERS_STORAGE_KEY, identityMessage } from '../shared/linked-sign-in';
+import { LINKED_PROVIDERS_STORAGE_KEY, LINK_EXCLUDED_ROLES, identityMessage, rolesMayLink } from '../shared/linked-sign-in';
 
 const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), 'utf8');
 const GOOGLE_ID = '123456789012-abcdefghijklmnop.apps.googleusercontent.com';
@@ -78,7 +78,7 @@ async function harness(overrides: Partial<IdentityDeps> = {}): Promise<Harness> 
       const profile = governance.linkingProfile(uid);
       if (!profile) return null;
       const sec = security.get(uid) || { disabled: false, mfaEnrolled: false, tokensValidAfterMs: 0 };
-      const linkable = !profile.roles.some(r => ['super_admin', 'operator_owner', 'operator_admin'].includes(r));
+      const linkable = rolesMayLink(profile.roles);
       return { uid, name: profile.displayName, active: profile.active && !sec.disabled, linkable, mfaEnrolled: sec.mfaEnrolled, credentialsChangedAtMs: sec.tokensValidAfterMs };
     },
     async mintSignInToken(uid) { minted.push(uid); return `custom-token-${uid}`; },
@@ -98,7 +98,7 @@ async function harness(overrides: Partial<IdentityDeps> = {}): Promise<Harness> 
 
 const orgAdmin = { uid: 'org-admin-1', email: ADMIN_EMAIL, role: 'org_admin' as const, organizationId: 'org-1' };
 /** حسابٌ يُنشأ كما اليوم: دعوةٌ من مدير الجهة ثم تفعيلٌ بالبريد المدعو. */
-function provision(h: Harness, uid: string, email: string, role: 'judge' | 'head_judge' | 'comp_admin' = 'judge') {
+function provision(h: Harness, uid: string, email: string, role: 'ops_manager' | 'judge' | 'head_judge' | 'comp_admin' = 'ops_manager') {
   const inv = h.governance.createInvitation(orgAdmin, { email, displayName: `User ${uid}`, requestedRole: role, competitionId: 'comp-a', reason: 'Assign staff for comp A' });
   h.governance.activate({ uid, email }, inv.activationToken);
 }
@@ -174,7 +174,7 @@ test('an IdP email equal to an admin address grants nothing', async () => {
     assert.equal(first.complete.body.redirect, '/?idp=not-linked&provider=google');
     assert.deepEqual(h.minted, []);
 
-    /* ٢) يربطه المهاجم بحسابه هو ثم يدخل: يُفتح حسابه هو بدوره هو (محكّم)، لا حساب المدير ولا دوره. */
+    /* ٢) يربطه المهاجم بحسابه هو ثم يدخل: يُفتح حسابه هو بدوره هو، لا حساب المدير ولا دوره. */
     const linked = await linkIdentity(h, 'fb-attacker', 'google', 'attacker-google-sub', ADMIN_EMAIL);
     assert.equal(linked.body.outcome, 'linked');
     const again = await runFlow(h, 'signin', 'google', 'attacker-google-sub', { email: ADMIN_EMAIL });
@@ -182,7 +182,7 @@ test('an IdP email equal to an admin address grants nothing', async () => {
     assert.equal(redeemed.status, 200);
     assert.deepEqual(h.minted, ['fb-attacker']);
     assert.equal(redeemed.body.customToken, 'custom-token-fb-attacker');
-    assert.equal(h.governance.identityForUid('fb-attacker', 'comp-a')?.grant.role, 'judge');
+    assert.equal(h.governance.identityForUid('fb-attacker', 'comp-a')?.grant.role, 'ops_manager');
     assert.equal(h.governance.identityForUid('fb-admin')?.grant.role, 'org_admin');
     /* لا يُحفظ البريد في الربط؛ التسمية مختصرة. */
     const stored = fs.readFileSync(path.join(h.dir, 'identity-links.json'), 'utf8');
@@ -204,13 +204,17 @@ test('the custom token carries no extra claims (roles come only from the identit
 test('linking and signing in do not change any grant (judging, scoring, draw, appeals)', async () => {
   const h = await harness();
   try {
+    provision(h, 'fb-ops', 'ops@example.test');
     provision(h, 'fb-judge', 'judge@example.test', 'head_judge');
     const grantsBefore = JSON.stringify(JSON.parse(fs.readFileSync(path.join(h.dir, 'identity-governance.json'), 'utf8')).grants);
-    assert.equal((await linkIdentity(h, 'fb-judge', 'apple', 'apple-sub-1')).body.outcome, 'linked');
+    assert.equal((await linkIdentity(h, 'fb-ops', 'apple', 'apple-sub-1')).body.outcome, 'linked');
     const { complete } = await runFlow(h, 'signin', 'apple', 'apple-sub-1');
     assert.equal((await post(h, '/api/auth/identity/redeem', { ticket: complete.body.ticket })).status, 200);
+    /* المحكّم لا يربط أصلًا. */
+    assert.equal((await post(h, '/api/auth/identity/link/start', { provider: 'google' }, fresh(h, 'fb-judge'))).body.code, 'excluded');
     const grantsAfter = JSON.stringify(JSON.parse(fs.readFileSync(path.join(h.dir, 'identity-governance.json'), 'utf8')).grants);
     assert.equal(grantsAfter, grantsBefore);
+    assert.equal(h.governance.identityForUid('fb-ops', 'comp-a')?.grant.role, 'ops_manager');
     assert.equal(h.governance.identityForUid('fb-judge', 'comp-a')?.grant.role, 'head_judge');
   } finally { await h.close(); }
 });
@@ -272,16 +276,34 @@ test('only a fresh, signed-in, linkable account can link; one identity per accou
   } finally { await h.close(); }
 });
 
-test('platform administrators are never linkable', async () => {
-  const h = await harness({
-    async findAccount(uid) { return uid === 'owner' ? { uid, name: 'Owner', active: true, linkable: false, mfaEnrolled: false, credentialsChangedAtMs: 0 } : null; },
-  });
+test('administrators, judges and auditors are never linkable, and their accounts get no linking UI at all', async () => {
+  for (const role of ['super_admin', 'operator_owner', 'operator_admin', 'org_admin', 'storage_admin', 'billing_admin', 'branch_admin', 'comp_admin', 'head_judge', 'judge', 'auditor']) {
+    assert.ok(LINK_EXCLUDED_ROLES.includes(role), role);
+    assert.equal(rolesMayLink([role]), false, role);
+    assert.equal(rolesMayLink(['ops_manager', role]), false, `${role} wins over any other grant`);
+  }
+  assert.equal(rolesMayLink(['ops_manager']), true);
+  assert.equal(rolesMayLink(['participant']), true);
+  const h = await harness();
   try {
-    assert.equal((await post(h, '/api/auth/identity/link/start', { provider: 'google' }, fresh(h, 'owner'))).body.code, 'excluded');
+    provision(h, 'fb-judge', 'judge@example.test', 'judge');
+    provision(h, 'fb-comp', 'comp@example.test', 'comp_admin');
+    for (const uid of ['fb-judge', 'fb-comp']) {
+      assert.equal((await post(h, '/api/auth/identity/link/start', { provider: 'google' }, fresh(h, uid))).body.code, 'excluded', uid);
+      const r = await fetch(`${h.base}/api/auth/identity/links`, { headers: { authorization: fresh(h, uid) } });
+      const body = await r.json() as any;
+      assert.equal(body.available, false, uid);
+      assert.deepEqual(body.links, [], uid);
+    }
   } finally { await h.close(); }
   const server = read('server.ts');
-  assert.match(server, /linkExcludedRoles=new Set<string>\(\['super_admin','operator_owner','operator_admin'\]\)/);
-  assert.match(server, /mfaRequiredForRole\(r\)/);
+  assert.match(server, /const linkable=rolesMayLink\(profile\.roles\)&&!profile\.roles\.some\(r=>mfaRequiredForRole\(r\)\)/);
+  /* الواجهة: الحساب الذي لا يُربط لا يرى القسم ولا صفًّا ولا زرًّا معطّلًا. */
+  const ui = read('src/components/auth/LinkedSignIn.tsx');
+  const settings = ui.slice(ui.indexOf('export const LinkedAccountsSection'));
+  assert.match(settings, /if \(surface === 'none' \|\| !state \|\| !state\.available\) return null;/);
+  assert.doesNotMatch(settings, /state\.reason|message\(ar, 'excluded'\)|message\(ar, 'mfa-protected'\)/);
+  assert.doesNotMatch(ui, /disabled=\{[^}]*!state\.available/);
 });
 
 test('links are revoked on password change/reset and account deletion', async () => {

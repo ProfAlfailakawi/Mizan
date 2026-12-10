@@ -148,7 +148,7 @@ type LinkRow = { provider: IdentityProvider; label: string; linkedAt: string; la
 export const LinkedAccountsSection: React.FC = () => {
   const { language } = useAppStore(); const ar = language === 'ar';
   const surface = useSurface();
-  const [state, setState] = useState<{ available: boolean; reason?: string; providers: Record<IdentityProvider, boolean>; links: LinkRow[] } | null>(null);
+  const [state, setState] = useState<{ available: boolean; providers: Record<IdentityProvider, boolean>; links: LinkRow[] } | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<{ outcome: IdentityOutcome; provider: IdentityProvider | null } | null>(null);
   const [reauthFor, setReauthFor] = useState<IdentityProvider | null>(null);
@@ -162,11 +162,12 @@ export const LinkedAccountsSection: React.FC = () => {
     if (!r.ok) { setState(null); return; }
     const links: LinkRow[] = Array.isArray(r.data?.links) ? r.data.links : [];
     syncLinkedProviders(links);
-    setState({ available: r.data?.available === true, reason: r.data?.reason, providers: { apple: r.data?.providers?.apple === true, google: r.data?.providers?.google === true }, links });
+    setState({ available: r.data?.available === true, providers: { apple: r.data?.providers?.apple === true, google: r.data?.providers?.google === true }, links });
   }, []);
   useEffect(() => { if (surface !== 'none') void load(); }, [surface, load]);
 
-  if (surface === 'none' || !state) return null;
+  /* حسابٌ لا يُربط (إدارة، تحكيم، تدقيق، تحقق ثنائي، تجريبي، موقوف): لا قسم ولا صفّ ولا زرّ معطّل. */
+  if (surface === 'none' || !state || !state.available) return null;
   const offered = IDENTITY_PROVIDERS.filter(p => state.providers[p]);
   if (!offered.length && !state.links.length) return null;
 
@@ -210,8 +211,7 @@ export const LinkedAccountsSection: React.FC = () => {
       <h3 className="font-black text-sm">{ar ? 'الدخول بحساب أبل أو قوقل' : 'Sign in with Apple or Google'}</h3>
       <p className="text-xs text-[color:var(--muted)] leading-6 mt-1">{ar ? 'اربط حسابك في أبل أو قوقل لتدخل به بنقرة. لا يتغيّر بذلك دورك ولا صلاحياتك، ويُلغى الربط تلقائيًا عند تغيير كلمة المرور.' : 'Link Apple or Google to sign in with one tap. Your role and permissions do not change, and links are removed when your password changes.'}</p>
     </div>
-    {!state.available && <p className="text-xs font-semibold leading-6">{state.reason === 'excluded' ? message(ar, 'excluded') : state.reason === 'mfa-protected' ? message(ar, 'mfa-protected') : message(ar, 'unavailable')}</p>}
-    {state.available && IDENTITY_PROVIDERS.map(provider => {
+    {IDENTITY_PROVIDERS.map(provider => {
       const row = state.links.find(l => l.provider === provider);
       if (!row && !state.providers[provider]) return null;
       return <div key={provider} className="flex items-center gap-3 rounded-xl bg-[var(--surface)] border border-[var(--line)] px-3 py-2">

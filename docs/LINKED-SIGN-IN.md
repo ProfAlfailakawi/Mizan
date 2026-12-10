@@ -21,10 +21,12 @@
 
 ## من لا يُربط
 
-- أدوار إدارة المنصة: `super_admin` و`operator_owner` و`operator_admin`.
+- كل من يحمل دور إدارةٍ أو تحكيمٍ أو تدقيق، أيًّا كان دوره الآخر (`LINK_EXCLUDED_ROLES` في `shared/linked-sign-in.ts`): `super_admin` و`operator_owner` و`operator_admin` و`org_admin` و`storage_admin` و`billing_admin` و`branch_admin` و`comp_admin` و`head_judge` و`judge` و`auditor`.
 - كل حسابٍ يحمل دورًا يشترط له النشر التحقق بخطوتين (`MIZAN_REQUIRE_MFA_FOR_SUPER_ADMIN` / `MIZAN_REQUIRE_MFA_FOR_SENSITIVE`).
 - كل حسابٍ سجّل عاملًا ثانيًا في Firebase: الرمز المخصّص لا يحمل عاملًا ثانيًا، فلا يُفتح به ما يحميه ذلك العامل.
 - الحسابات غير الفعّالة أو المعطَّلة في Firebase، والبيئة التجريبية.
+
+هؤلاء لا يرون قسم الربط في «حسابي» أصلًا: لا صفّ ولا زرّ «ربط» معطّل ولا رسالة. والخادم يردّ قائمة روابطهم فارغة، فيُمحى علم الجهاز وتختفي أزرار شاشة الدخول.
 
 ## التدفّق في المتصفح
 

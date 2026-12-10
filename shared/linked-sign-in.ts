@@ -14,6 +14,17 @@ export const PROVIDER_NAME: Record<IdentityProvider, string> = { apple: 'أبل'
 export const PROVIDER_NAME_EN: Record<IdentityProvider, string> = { apple: 'Apple', google: 'Google' };
 export const isIdentityProvider = (value: unknown): value is IdentityProvider => value === 'google' || value === 'apple';
 
+/**
+ * أدوارٌ لا تُربط أبدًا بأبل أو قوقل: إدارة المنصّة والجهة والمسابقة، والتحكيم، والتدقيق.
+ * من يحمل أيًّا منها يدخل بكلمة المرور (والتحقق الثنائي حيث يُشترط) فقط، ولا يرى واجهة الربط أصلًا.
+ */
+export const LINK_EXCLUDED_ROLES: readonly string[] = [
+  'super_admin', 'operator_owner', 'operator_admin',
+  'org_admin', 'storage_admin', 'billing_admin', 'branch_admin', 'comp_admin',
+  'head_judge', 'judge', 'auditor',
+];
+export const rolesMayLink = (roles: readonly string[]) => !roles.some(role => LINK_EXCLUDED_ROLES.includes(role));
+
 export const IDENTITY_OUTCOMES = [
   'continue',
   'signed-in',

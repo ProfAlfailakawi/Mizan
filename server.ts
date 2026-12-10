@@ -74,6 +74,7 @@ import { cueTextAllowed, cueTtsConfigured, synthesizeCue } from './server/cue-tt
 import { baseDomain, publicTenant, resolveTenantAny, resetTenantRegistry, tenantRegistry, tenantByOrganizationId } from './server/tenant-registry';
 import { retiredHosts } from './server/retired-hosts';
 import { DemoSandboxRegistry, createDemoGate, createDemoRoutes, demoEnabled, DEMO_LANDING_HTML, DEMO_HEADER } from './server/demo-sandbox';
+import { rolesMayLink } from './shared/linked-sign-in';
 import { staticCompression } from './server/static-compression';
 import { UPDATING_PAGE_PATH, updatingPageCsp } from './server/updating-page';
 import { publicOriginOf } from './server/public-origin';
@@ -900,7 +901,6 @@ async function startServer() {
   let identityLinkStore:IdentityStore|null=null;try{if(identityDir)identityLinkStore=new FileIdentityStore(identityDir)}catch(err){console.error('Linked sign-in store disabled:',err instanceof Error?err.message:'IDENTITY_LINKS_UNAVAILABLE')}
   const dropIdentityLinks=(uid:string)=>{if(!uid||!identityLinkStore)return;try{const removed=revokeIdentityLinks(identityLinkStore,uid);if(removed)identityGovernance?.appendIdentityLinkAudit(uid,'IDENTITY_LINKS_REVOKED','Apple/Google sign-in links dropped after a password reset or account deletion')}catch{console.error('MIZAN linked sign-in: link revocation failed')}};
   /* لا يُربط حساب إدارة المنصة أبدًا، ولا حسابٌ يشترط له النشر التحقق بخطوتين. */
-  const linkExcludedRoles=new Set<string>(['super_admin','operator_owner','operator_admin']);
   const mfaRequiredForRole=(role:string)=>(role==='super_admin'&&ownerMfaRequired)||(staffMfaRequired&&optionalStaffMfaRoles.has(role));
   if(identityLinkStore&&identityGovernance&&firebaseProjectId){
     const governance=identityGovernance;
@@ -913,7 +913,7 @@ async function startServer() {
         const profile=governance.linkingProfile(uid);if(!profile)return null;
         /* حالة مستخدم Firebase نفسه: معطَّل؟ عاملٌ ثانٍ مسجَّل؟ متى تغيّرت كلمة مروره؟ تعذّر الجواب ⇒ لا ربط ولا دخول. */
         const security=await firebaseUserSecurity(uid);if(!security)return null;
-        const linkable=!profile.roles.some(r=>linkExcludedRoles.has(r)||mfaRequiredForRole(r));
+        const linkable=rolesMayLink(profile.roles)&&!profile.roles.some(r=>mfaRequiredForRole(r));
         return {uid,name:profile.displayName,active:profile.active&&!security.disabled,linkable,mfaEnrolled:security.mfaEnrolled,credentialsChangedAtMs:security.tokensValidAfterMs};
       },
       mintSignInToken:(uid)=>mintFirebaseSignInToken(uid),
