@@ -61,6 +61,10 @@ struct MizanLiveAttributes: ActivityAttributes {
     typealias ContentState = MizanLiveState
     /// "participant" or "judge": only for telling the two kinds of card apart.
     var role: String
+    /// One live card per key (`participant:<id>` or `judge`). Optional: a card of an older build has none.
+    var key: String? = nil
+    /// Only on a card the server started: the one-time code the app registers its token with.
+    var claim: String? = nil
 }
 #endif
 

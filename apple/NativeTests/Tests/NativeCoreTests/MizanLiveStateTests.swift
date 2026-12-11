@@ -67,7 +67,9 @@ final class MizanLiveStateTests: XCTestCase {
         XCTAssertEqual(s.count, 4); XCTAssertEqual(s.done, 11)
         XCTAssertEqual(s.expected, now.addingTimeInterval(24 * 60))
         XCTAssertEqual(s.destination, "n.panel")
-        XCTAssertNil(MizanLiveState.make(from: judge(inSession: false), now: now))
+        // Between two participants the card stays while some are waiting; with nobody waiting it goes.
+        XCTAssertEqual(MizanLiveState.make(from: judge(inSession: false), now: now)?.total, 15)
+        XCTAssertNil(MizanLiveState.make(from: judge(inSession: false, waiting: 0), now: now))
         XCTAssertNil(try XCTUnwrap(MizanLiveState.make(from: judge(inSession: true, avg: 0), now: now)).expected, "no average, no estimate")
         XCTAssertNil(try XCTUnwrap(MizanLiveState.make(from: judge(inSession: true, waiting: 0), now: now)).expected)
     }
@@ -84,8 +86,37 @@ final class MizanLiveStateTests: XCTestCase {
             let json = String(decoding: try JSONEncoder().encode(s), as: UTF8.self)
             for secret in ["A-101", "علي", "97.5", "score", "\"number\"", "u1", "p1"] { XCTAssertFalse(json.contains(secret), secret) }
             let keys = Set((try JSONSerialization.jsonObject(with: JSONEncoder().encode(s)) as! [String: Any]).keys)
-            XCTAssertTrue(keys.isSubset(of: ["kind", "english", "place", "count", "done", "expected", "asOf"]), "nothing outside the known keys")
+            XCTAssertTrue(keys.isSubset(of: ["kind", "english", "place", "count", "done", "expected", "asOf", "committee", "total", "startedAt"]), "nothing outside the known keys")
         }
+    }
+
+    func testHeadlinesAndTheEndOfATurn() throws {
+        let queue = try XCTUnwrap(MizanLiveState.make(from: participant(), now: now))
+        XCTAssertEqual(queue.headline, "دورك بعد 3")
+        XCTAssertEqual(queue.detail, "اللجنة الأولى · قاعة 1")
+        XCTAssertEqual(try XCTUnwrap(MizanLiveState.make(from: participant(status: "in_session"), now: now)).headline, "تفضّل الآن")
+        for status in ["tested", "certified", "appealed"] {
+            let done = try XCTUnwrap(MizanLiveState.finished(from: participant(status: status), now: now))
+            XCTAssertEqual(done.headline, "تم اختبارك")
+            XCTAssertEqual(done.detail, "", "no result on the Lock Screen")
+        }
+        XCTAssertNil(MizanLiveState.finished(from: participant(status: "withdrawn"), now: now))
+        XCTAssertGreaterThan(try XCTUnwrap(MizanLiveState.make(from: participant(status: "in_session"), now: now)).relevance, queue.relevance)
+    }
+
+    /// The file the server's tests write (tests/live-activity-judge-start.test.ts): a renamed field breaks one of the two.
+    func testDecodesWhatTheServerSends() throws {
+        let url = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("live-activity-states.json")
+        let data = try Data(contentsOf: url)
+        let states = try JSONDecoder().decode([String: MizanLiveState].self, from: data)
+        let raw = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: [String: Any]])
+        XCTAssertEqual(Set(states.keys), ["queue", "session", "done", "panel"])
+        for (name, state) in states {
+            let back = try XCTUnwrap(try JSONSerialization.jsonObject(with: JSONEncoder().encode(state)) as? [String: Any])
+            XCTAssertEqual(Set(back.keys), Set(raw[name]!.keys), "every field the server sends is read: \(name)")
+        }
+        XCTAssertEqual(states["panel"]?.headline, "اختبرت 7 من 10")
+        XCTAssertEqual(states["queue"]?.committee, "اللجنة الأولى")
     }
 
     func testRoundTrips() throws {

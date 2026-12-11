@@ -54,6 +54,13 @@
 		D52B3DE3D660CD77E8A3D3D8 /* KitContinuity.swift in Sources */ = {isa = PBXBuildFile; fileRef = D349E8164F6B83BC524E7817 /* KitContinuity.swift */; };
 		0DB4ED3BCBB48C42ECAC2446 /* ShellContinuity.swift in Sources */ = {isa = PBXBuildFile; fileRef = E07217ADEE763D2937961006 /* ShellContinuity.swift */; };
 		3F9707C327D7A8A12A59F665 /* ShellNotifications.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D2D5942D552F31CDA78B35C /* ShellNotifications.swift */; };
+		9A5E4EA9F80800BB1C1643B3 /* MizanLiveController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0AAD04FFC8B7E31F211291C /* MizanLiveController.swift */; };
+		D086B874DD381B9145589D45 /* LiveKitCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE1E36EBDEF18D7A40A45C1E /* LiveKitCore.swift */; };
+		98F710E3FC2854CE021B51E5 /* LiveKitCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE1E36EBDEF18D7A40A45C1E /* LiveKitCore.swift */; };
+		BCC6E9C7832F3247E6671EB9 /* LiveKitOutbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = 350C1230AE4A94955423AD06 /* LiveKitOutbox.swift */; };
+		1932D24BF6E397956504C1CB /* LiveKitCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8CFBC1D762D6348D5F52D86 /* LiveKitCoordinator.swift */; };
+		821DC8FDD6AB1675D0594068 /* LiveKitViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33BC1FF587A1C71539944EEB /* LiveKitViews.swift */; };
+		3C3896AD4AA339E2919FD85A /* LiveKitViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33BC1FF587A1C71539944EEB /* LiveKitViews.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -130,6 +137,11 @@
 		D349E8164F6B83BC524E7817 /* KitContinuity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KitContinuity.swift; sourceTree = "<group>"; };
 		E07217ADEE763D2937961006 /* ShellContinuity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellContinuity.swift; sourceTree = "<group>"; };
 		8D2D5942D552F31CDA78B35C /* ShellNotifications.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellNotifications.swift; sourceTree = "<group>"; };
+		E0AAD04FFC8B7E31F211291C /* MizanLiveController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MizanLiveController.swift; sourceTree = "<group>"; };
+		BE1E36EBDEF18D7A40A45C1E /* LiveKitCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitCore.swift; path = ../../LiveActivityKit/Sources/LiveKitCore.swift; sourceTree = SOURCE_ROOT; };
+		350C1230AE4A94955423AD06 /* LiveKitOutbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitOutbox.swift; path = ../../LiveActivityKit/Sources/LiveKitOutbox.swift; sourceTree = SOURCE_ROOT; };
+		E8CFBC1D762D6348D5F52D86 /* LiveKitCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitCoordinator.swift; path = ../../LiveActivityKit/Sources/LiveKitCoordinator.swift; sourceTree = SOURCE_ROOT; };
+		33BC1FF587A1C71539944EEB /* LiveKitViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitViews.swift; path = ../../LiveActivityKit/Sources/LiveKitViews.swift; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -224,6 +236,11 @@
 				C3FFBC397C85118F48E3FC11 /* JudgeScreens.swift */,
 				1E22AEDB55AB812C457E8E27 /* Logic */,
 				B2C75C9187D0C0AA0C216CC1 /* MizanCompanion.swift */,
+				E0AAD04FFC8B7E31F211291C /* MizanLiveController.swift */,
+				BE1E36EBDEF18D7A40A45C1E /* LiveKitCore.swift */,
+				350C1230AE4A94955423AD06 /* LiveKitOutbox.swift */,
+				E8CFBC1D762D6348D5F52D86 /* LiveKitCoordinator.swift */,
+				33BC1FF587A1C71539944EEB /* LiveKitViews.swift */,
 				1B7E014A40D53F90D1A49D86 /* MizanComponents.swift */,
 				9A35F2059538DAAE51FE3B4F /* MizanNative.swift */,
 				E1AAE7FE8D942F63A5950C16 /* MizanTones.swift */,
@@ -408,6 +425,11 @@
 				D52B3DE3D660CD77E8A3D3D8 /* KitContinuity.swift in Sources */,
 				0DB4ED3BCBB48C42ECAC2446 /* ShellContinuity.swift in Sources */,
 				3F9707C327D7A8A12A59F665 /* ShellNotifications.swift in Sources */,
+				9A5E4EA9F80800BB1C1643B3 /* MizanLiveController.swift in Sources */,
+				D086B874DD381B9145589D45 /* LiveKitCore.swift in Sources */,
+				BCC6E9C7832F3247E6671EB9 /* LiveKitOutbox.swift in Sources */,
+				1932D24BF6E397956504C1CB /* LiveKitCoordinator.swift in Sources */,
+				821DC8FDD6AB1675D0594068 /* LiveKitViews.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -419,6 +441,8 @@
 				454E18441C8ADDFFC1E3969C /* MizanBriefing.swift in Sources */,
 				6F4FCBA8158ABCC3E2342D48 /* MizanShared.swift in Sources */,
 				C0FFEE5A0000000000000003 /* MizanOpenIntents.swift in Sources */,
+				98F710E3FC2854CE021B51E5 /* LiveKitCore.swift in Sources */,
+				3C3896AD4AA339E2919FD85A /* LiveKitViews.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -580,7 +604,7 @@
 				DEVELOPMENT_TEAM = 55V8UB9X3H;
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -607,7 +631,7 @@
 				DEVELOPMENT_TEAM = 55V8UB9X3H;
 				SUPPORTS_MACCATALYST = NO;
 				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = YES;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -631,7 +655,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = MizanWidgets/MizanWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				DEVELOPMENT_TEAM = 55V8UB9X3H;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = MizanWidgets/Info.plist;
@@ -659,7 +683,7 @@
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = MizanWidgets/MizanWidgets.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 10;
+				CURRENT_PROJECT_VERSION = 11;
 				DEVELOPMENT_TEAM = 55V8UB9X3H;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = MizanWidgets/Info.plist;

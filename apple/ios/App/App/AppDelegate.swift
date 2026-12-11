@@ -13,6 +13,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         ShellNotifications.registerCategories()
         // Widget buttons, Control Center controls and Siri open screens through the same validated link as a widget tap.
         MizanIntentRouter.handler = { id in _ = MizanCompanion.shared.handle(url: MizanLink.url(id)) }
+        // Live Activity tokens and swipes, also in a background launch.
+        MizanLive.shared.start()
         return true
     }
 

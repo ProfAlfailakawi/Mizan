@@ -48,18 +48,27 @@ extension MizanLiveState {
                 guard let q = me.queue else { return nil }
                 var expected = MizanText.parse(q.expectedAt)
                 if expected == nil || expected! <= now { expected = q.waitMinutes > 0 ? now.addingTimeInterval(Double(q.waitMinutes) * 60) : nil }
-                return MizanLiveState(kind: .queue, english: english, place: me.committee?.hall ?? "", count: max(0, q.ahead), done: 0, expected: expected, asOf: now)
+                return MizanLiveState(kind: .queue, english: english, place: me.committee?.hall ?? "", count: max(0, q.ahead), done: 0, expected: expected, asOf: now, committee: me.committee?.name ?? "")
             case "in_session":
-                return MizanLiveState(kind: .session, english: english, place: me.committee?.hall ?? "", count: 0, done: 0, expected: nil, asOf: now)
+                return MizanLiveState(kind: .session, english: english, place: me.committee?.hall ?? "", count: 0, done: 0, expected: nil, asOf: now, committee: me.committee?.name ?? "")
             default: return nil
             }
         }
-        if let j = s.judge, j.inSession {
-            let c = j.committee
+        // Same rule as the server: kept between two participants while some are still waiting.
+        if let j = s.judge, let c = j.committee, !["paused", "offline"].contains(c.status),
+           j.inSession || (c.completed > 0 && j.waiting > 0) {
             // A rough clearing time, only when the committee has an average to go by.
-            let estimate: Date? = (c?.averageMinutes ?? 0) > 0 && j.waiting > 0 ? now.addingTimeInterval(Double(j.waiting * (c?.averageMinutes ?? 0)) * 60) : nil
-            return MizanLiveState(kind: .panel, english: english, place: c?.name ?? "", count: max(0, j.waiting), done: max(0, c?.completed ?? 0), expected: estimate, asOf: now)
+            let estimate: Date? = c.averageMinutes > 0 && j.waiting > 0 ? now.addingTimeInterval(Double(j.waiting * c.averageMinutes) * 60) : nil
+            let done = max(0, c.completed), waiting = max(0, j.waiting)
+            return MizanLiveState(kind: .panel, english: english, place: c.name, count: waiting, done: done, expected: estimate, asOf: now,
+                                  total: done + waiting + (j.inSession ? 1 : 0))
         }
         return nil
+    }
+
+    /// The participant's turn is over: the final line for a card that was following it.
+    static func finished(from data: MizanData, now: Date = Date()) -> MizanLiveState? {
+        guard let s = data.snapshot, !s.account.isEmpty, let me = s.participant, ["tested", "certified", "appealed"].contains(me.status) else { return nil }
+        return MizanLiveState(kind: .done, english: !s.ar, place: "", count: 0, done: 0, expected: nil, asOf: now)
     }
 }

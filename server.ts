@@ -16,7 +16,8 @@ import { ALL_GOVERNANCE_ROLES, IdentityGovernanceRepository, operatorIdentityOrg
 import { NotificationCenterRepository, type NotificationTarget } from './server/notification-center';
 import { createApnsSender } from './server/apns-push';
 import { NativePushTokenStore, createNativePush, registerNativePushRoutes } from './server/native-push';
-import { LIVE_POLL_MS, createLiveActivityService, registerLiveActivityRoutes, type LiveActivityService } from './server/live-activity-push';
+import { LIVE_POLL_MS, createLiveActivityService, registerLiveActivityRoutes, type LiveActivityService, type LiveChange } from './server/live-activity-push';
+import { changedCompetition, heartbeatBooker, liveTriggerAuth, spacedRunner } from './server/live-activity-wake';
 import { ServerAuditLedgerRepository, type ServerAuditActor, type ServerAuditInput } from './server/audit-ledger';
 import { DurableAuditLedger } from './server/durable-audit-ledger';
 import { FirestoreAuditStore } from './server/firestore-audit-store';
@@ -89,7 +90,7 @@ import { PAYMENT_PRESETS } from './server/payment-presets';
 import { assertWebhookUrl, assertPublicDestination, pinnedHttpsRequest } from './server/commercial/webhooks';
 import type { RegistrationPaymentIntentRecord } from './server/commercial/payment-gateways';
 import { OpsTelemetryRepository, type CompetitionState, type JobStatus, type TelemetrySubject } from './server/ops-telemetry';
-import { generateIdentityPlatformPasswordReset } from './server/google-oauth';
+import { generateIdentityPlatformPasswordReset, googleAccessToken } from './server/google-oauth';
 import { SaaSPlatformRepository, SecretVault, type CommercialActor } from './server/saas-platform';
 import type { WebhookEventType } from './server/commercial/types';
 import { CommunicationsService, InAppProvider, providersFromEnv, isBillingTrigger, BILLING_AUDIENCE_ROLES, type Recipient } from './server/communications';
@@ -466,8 +467,21 @@ async function startServer() {
   const notificationDir=process.env.MIZAN_NOTIFICATION_CENTER_DIR||(identityDir?path.join(identityDir,'notifications'):(saasDir?path.join(saasDir,'notifications'):''));let notificationCenter:NotificationCenterRepository|null=null;try{if(notificationDir)notificationCenter=new NotificationCenterRepository(notificationDir)}catch(err){console.error('Notification center disabled:',err)}
   // تنبيهات iOS (APNs) للإشعارات الشخصية. بلا متغيرات APNS_* لا يُرسل شيء.
   let nativePushStore:NativePushTokenStore|null=null;try{if(notificationCenter){nativePushStore=new NativePushTokenStore(notificationDir);const nativePush=createNativePush(nativePushStore,createApnsSender());notificationCenter.onPublished(n=>{void nativePush.deliver(n).catch(err=>console.warn('[apns] deliver failed',err instanceof Error?err.message:err))})}}catch(err){console.error('Native push disabled:',err)}
-  // بطاقة «دورك في الطابور» على شاشة القفل تتحدّث من الخادم (APNs liveactivity، صامتة). بلا APNS_* أو Firestore لا يعمل شيء.
-  let liveActivity:LiveActivityService|null=null;try{if(firestoreRepository){liveActivity=createLiveActivityService({repo:firestoreRepository,sender:createApnsSender()});const liveTimer=setInterval(()=>{if(liveActivity?.configured())void liveActivity.tick()},Number(process.env.MIZAN_LIVE_ACTIVITY_POLL_MS||LIVE_POLL_MS));liveTimer.unref?.()}}catch(err){console.error('Live Activity push disabled:',err)}
+  // بطاقة ميزان على شاشة القفل تتحدّث من الخادم (APNs liveactivity). بلا APNS_* أو Firestore لا يعمل شيء.
+  // Cloud Run لا يعطي المعالج إلا أثناء طلب، فيوقظ الإرسالَ حدثُ Firestore أو مهمّةُ النبض (/events و/heartbeat أدناه).
+  let liveActivity:LiveActivityService|null=null;try{if(firestoreRepository){liveActivity=createLiveActivityService({repo:firestoreRepository,sender:createApnsSender(),judgeKeys:uid=>{if(!identityGovernance)return [uid];const managed=identityGovernance.identityForUid(uid);if(!managed||!managed.grants.some(g=>g.role==='judge'||g.role==='head_judge'))return [];return [uid,managed.account.id,...managed.grants.map(g=>`judge-${g.id}`)]}})}}catch(err){console.error('Live Activity push disabled:',err)}
+  const bookLiveHeartbeat=heartbeatBooker({accessToken:googleAccessToken});
+  // التغيّرات تتجمّع حتى الدورة التالية، فلا تضيع دورةٌ ولا تتكرّر.
+  const liveChanges=new Map<string,LiveChange>();
+  const runLiveDispatch=spacedRunner(async()=>{
+    if(!liveActivity?.configured())return;
+    const changes=[...liveChanges.values()];liveChanges.clear();
+    const report=await liveActivity.tick({changes});
+    // A run already under way (or a failed read) leaves the changes for the delivery that follows the 503.
+    if(report.skipped||report.failed){for(const c of changes)liveChanges.set(`${c.organizationId}/${c.competitionId}`,c);throw new Error('LIVE_ACTIVITY_RETRY')}
+    if(report.alive>0)await bookLiveHeartbeat();
+  },5_000);
+  const liveTimer=setInterval(()=>{if(liveActivity?.configured())void runLiveDispatch().catch(()=>undefined)},Number(process.env.MIZAN_LIVE_ACTIVITY_POLL_MS||LIVE_POLL_MS));liveTimer.unref?.();
 
   /*
    * الاتصالات الآلية: صندوق صادر متعدد القنوات. «داخل المنصّة» يعمل دائمًا عبر مركز الإشعارات؛
@@ -1069,7 +1083,20 @@ async function startServer() {
   app.post('/api/notifications',sensitiveIdentityRateLimit,requireGovernanceRoles(Array.from(notificationSenders)),(req,res)=>{if(!notificationCenter)return res.status(503).json({code:'NOTIFICATION_CENTER_NOT_CONFIGURED'});try{const actor=scopedMizanIdentity(req);let target={...(req.body?.target||{})} as NotificationTarget;let context:any;const replyToId=req.body?.replyToNotificationId?String(req.body.replyToNotificationId):'';if(replyToId){const original=notificationCenter.list(actor).notifications.find(x=>x.id===replyToId);if(!original||!original.createdBy||original.createdBy==='MIZAN_SYSTEM')throw new Error('NOTIFICATION_REPLY_NOT_ALLOWED');target={type:'user',userId:original.createdBy};context=original.context||notificationContextFromTarget(actor,original.target)}else{assertNotificationTarget(actor,target);context=notificationContextFromTarget(actor,target)}return res.status(201).json(notificationCenter.publish(actor,{title:String(req.body?.title||''),body:String(req.body?.body||''),category:req.body?.category,priority:req.body?.priority,target,senderName:String(req.body?.senderName||''),actionHref:req.body?.actionHref?String(req.body.actionHref):undefined,actionLabel:req.body?.actionLabel?String(req.body.actionLabel):undefined,context,dedupeKey:req.body?.dedupeKey?String(req.body.dedupeKey):undefined,expiresAt:req.body?.expiresAt?String(req.body.expiresAt):undefined}))}catch(err){return res.status(400).json({code:err instanceof Error?err.message:'NOTIFICATION_SEND_FAILED'})}});
   registerNativePushRoutes(app,{requireUser:requireGovernanceRoles(Array.from(governanceRoles)),store:()=>nativePushStore});
   const liveActivityRateLimit:RequestHandler=rateLimit({windowMs:10*60_000,limit:Number(process.env.MIZAN_LIVE_ACTIVITY_RATE_LIMIT_MAX||30),standardHeaders:'draft-7',legacyHeaders:false,keyGenerator:(req)=>String((req as any).mizanIdentity?.uid||ipKeyGenerator(req.ip||'')),message:{code:'RATE_LIMITED'},skip:()=>rateLimiterIsGlobal});
-  registerLiveActivityRoutes(app,{requireParticipant:requireFirebaseRoles(['participant']),rateLimit:liveActivityRateLimit,service:()=>liveActivity});
+  // مسارات التطبيق في الخلفية بلا جلسة (سرٌّ يحمله الطلب): حدٌّ لكل عنوان يتّسع لقاعةٍ خلف شبكة واحدة.
+  const liveActivityOpenRateLimit:RequestHandler=rateLimit({windowMs:10*60_000,limit:Number(process.env.MIZAN_LIVE_ACTIVITY_OPEN_RATE_LIMIT_MAX||600),standardHeaders:'draft-7',legacyHeaders:false,message:{code:'RATE_LIMITED'},skip:()=>rateLimiterIsGlobal});
+  registerLiveActivityRoutes(app,{requireFollower:requireFirebaseRoles(['participant','judge','head_judge']),rateLimit:liveActivityRateLimit,openRateLimit:liveActivityOpenRateLimit,service:()=>liveActivity});
+  // يوقظهما Eventarc (كل كتابة في متسابق أو لجنة) ومهمّةُ النبض، بهوية OIDC لحساب واحد. لا يُقرأ جسم الطلب.
+  const liveTriggerOnly=liveTriggerAuth({serviceAccount:()=>process.env.LIVE_TRIGGER_SA||'',audienceHosts:()=>process.env.LIVE_EVENTS_HOSTS||''});
+  app.post(['/api/live-activity/events','/api/live-activity/heartbeat'],liveTriggerOnly,async(req,res)=>{
+    const change=changedCompetition(req.headers['ce-document']||req.headers['ce-subject']);
+    if(change)liveChanges.set(`${change.organizationId}/${change.competitionId}`,change);
+    try{
+      if(req.path.endsWith('/heartbeat'))await liveActivity?.sweepClaims();
+      await runLiveDispatch();
+      res.status(204).end();
+    }catch(err){console.warn('[live-activity] dispatch failed:',err instanceof Error?err.message:err);res.status(503).end()}
+  });
   app.post('/api/notifications/read-all',requireGovernanceRoles(Array.from(governanceRoles)),(req,res)=>{if(!notificationCenter)return res.status(503).json({code:'NOTIFICATION_CENTER_NOT_CONFIGURED'});try{return res.json(notificationCenter.markAllRead((req as any).mizanIdentity,req.body?.contextKey?String(req.body.contextKey):undefined))}catch(err){return res.status(400).json({code:err instanceof Error?err.message:'NOTIFICATION_UPDATE_FAILED'})}});
   app.post('/api/notifications/:id/read',requireGovernanceRoles(Array.from(governanceRoles)),(req,res)=>{if(!notificationCenter)return res.status(503).json({code:'NOTIFICATION_CENTER_NOT_CONFIGURED'});try{const identity=(req as any).mizanIdentity as ServerIdentity;const visible=notificationCenter.list(identity).notifications.some(x=>x.id===String(req.params.id));if(!visible)return res.status(404).json({code:'NOTIFICATION_NOT_FOUND'});return res.json(notificationCenter.markRead(identity.uid,String(req.params.id)))}catch(err){return res.status(400).json({code:err instanceof Error?err.message:'NOTIFICATION_UPDATE_FAILED'})}});
   app.post('/api/notifications/:id/archive',requireGovernanceRoles(Array.from(governanceRoles)),(req,res)=>{if(!notificationCenter)return res.status(503).json({code:'NOTIFICATION_CENTER_NOT_CONFIGURED'});try{const identity=(req as any).mizanIdentity as ServerIdentity;const visible=notificationCenter.list(identity).notifications.some(x=>x.id===String(req.params.id));if(!visible)return res.status(404).json({code:'NOTIFICATION_NOT_FOUND'});return res.json(notificationCenter.archive(identity.uid,String(req.params.id)))}catch(err){return res.status(400).json({code:err instanceof Error?err.message:'NOTIFICATION_UPDATE_FAILED'})}});

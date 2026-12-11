@@ -25,7 +25,8 @@ export const APNS_TTL_SECONDS = 24 * 60 * 60;
 export const APNS_JWT_REFRESH_SECONDS = 40 * 60;
 const APNS_TIMEOUT_MS = 10_000;
 
-export const APNS_TOKEN_PATTERN = /^[0-9a-fA-F]{64,200}$/;
+/** Apple does not fix a token's length (ActivityKit's can be longer than a device token's). */
+export const APNS_TOKEN_PATTERN = /^[0-9a-fA-F]{64,512}$/;
 
 export interface ApnsConfig { key: string; keyId: string; teamId: string; topic: string; origin: string }
 type Env = Record<string, string | undefined>;
@@ -149,8 +150,9 @@ export function createApnsSender(options: ApnsSenderOptions = {}) {
       }), apnsPayload(message));
     },
     /**
-     * A Live Activity update or end (ActivityKit push token, topic `<bundle>.push-type.liveactivity`).
-     * Silent by construction: no alert, no sound — the card on the Lock Screen changes, nothing is announced.
+     * A Live Activity start, update or end (ActivityKit token, topic `<bundle>.push-type.liveactivity`).
+     * Silent unless `alert` is given (the caller gives one only for «تفضّل الآن» and for a remote start, which
+     * ActivityKit requires). Nothing is spoken.
      */
     sendLiveActivity(token: string, update: LiveActivityUpdate): Promise<ApnsResult> {
       return post(token, config => ({
@@ -164,21 +166,35 @@ export function createApnsSender(options: ApnsSenderOptions = {}) {
 }
 
 export interface LiveActivityUpdate {
-  event: 'update' | 'end';
+  event: 'start' | 'update' | 'end';
   /** Encoded exactly as the app's ActivityAttributes.ContentState (Codable, dates in seconds since 2001). */
   contentState: Record<string, unknown>;
-  /** Seconds after which the system dims the card (update only). */
+  /** Seconds after which the system dims the card (start and update). */
   staleSeconds?: number;
   /** Seconds the ended card may stay on the Lock Screen (end only; 0 = removed at once). */
   dismissAfterSeconds?: number;
   urgent?: boolean;
+  /** Which card wins the Dynamic Island when several are up (start and update). */
+  relevance?: number;
+  /** `sound: true` plays the system's default alert sound. */
+  alert?: { title: string; body: string; sound?: boolean };
+  /** Start only: the Swift ActivityAttributes type and its values. */
+  start?: { attributesType: string; attributes: Record<string, unknown>; pushToken?: boolean };
 }
 
-/** ActivityKit payload: no `alert`, no `sound` — never an announcement. */
+/** The `aps` dictionary (Apple: «Starting and updating Live Activities with ActivityKit push notifications»). */
 export function liveActivityPayload(update: LiveActivityUpdate, nowSeconds: number): string {
   const aps: Record<string, unknown> = { timestamp: nowSeconds, event: update.event, 'content-state': update.contentState };
-  if (update.event === 'update' && update.staleSeconds) aps['stale-date'] = nowSeconds + update.staleSeconds;
+  if (update.event !== 'end' && update.staleSeconds) aps['stale-date'] = nowSeconds + update.staleSeconds;
+  if (update.event !== 'end' && update.relevance !== undefined) aps['relevance-score'] = update.relevance;
   if (update.event === 'end') aps['dismissal-date'] = nowSeconds + Math.max(0, update.dismissAfterSeconds || 0);
+  if (update.event === 'start' && update.start) {
+    aps['attributes-type'] = update.start.attributesType;
+    aps.attributes = update.start.attributes;
+    // iOS 18+: the system then hands the app an update token for the card it started.
+    if (update.start.pushToken) aps['input-push-token'] = 1;
+  }
+  if (update.alert) aps.alert = { title: update.alert.title, body: update.alert.body, ...(update.alert.sound ? { sound: 'default' } : {}) };
   return JSON.stringify({ aps });
 }
 

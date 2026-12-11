@@ -92,11 +92,39 @@ enum MizanLivePushToken {
     /// ActivityKit's push token as the server stores it: lowercase hex.
     static func hex(_ data: Data) -> String { data.map { String(format: "%02x", $0) }.joined() }
 
-    /// The only fields handed to the page for registration (src/native/nativeLiveActivity.ts accepts exactly these).
-    static func registration(activityID: String, token: Data, participantID: String, english: Bool) -> [String: String]? {
-        let id = participantID.trimmingCharacters(in: .whitespaces)
-        guard !id.isEmpty, !token.isEmpty, !activityID.isEmpty else { return nil }
-        return ["activityId": activityID, "token": hex(token), "participantId": id, "language": english ? "en" : "ar"]
+    /// Who the app last drove a card for: what a registration needs when the system hands over a token later, even in a
+    /// background launch. Ids only.
+    struct Owner: Codable, Equatable {
+        var role = "", participantID = "", competitionID = "", deviceID = ""
+        var english = false
+        /// The card kind last shown (for «a swipe hides this kind of this event»).
+        var kind = ""
+        var isJudge: Bool { role == "judge" || role == "head_judge" }
+    }
+
+    /// The only fields sent to register a card (src/native/nativeLiveActivity.ts and server/live-activity-push.ts take exactly
+    /// these). `claim`: a card the server started, registered by the app itself. Otherwise the page registers it with the
+    /// person's session. Nil while not enough is known.
+    static func registration(activityID: String, token: String, claim: String?, owner: Owner?, english: Bool) -> [String: String]? {
+        guard !activityID.isEmpty, !token.isEmpty else { return nil }
+        var body = ["activityId": activityID, "token": token, "language": english ? "en" : "ar"]
+        if let claim, !claim.isEmpty { body["claim"] = claim; return body }
+        guard let o = owner else { return nil }
+        body["v"] = "2"
+        body["competitionId"] = o.competitionID
+        if o.isJudge { body["role"] = "judge"; return body }
+        let id = o.participantID.trimmingCharacters(in: .whitespaces)
+        guard o.role == "participant", !id.isEmpty else { return nil }
+        body["participantId"] = id
+        body["deviceId"] = o.deviceID
+        return body
+    }
+
+    /// The push-to-start token of this device: participants only.
+    static func startRegistration(token: String, owner: Owner?, os: Int) -> [String: String]? {
+        guard !token.isEmpty, let o = owner, o.role == "participant", !o.participantID.isEmpty, !o.deviceID.isEmpty else { return nil }
+        return ["token": token, "participantId": o.participantID, "competitionId": o.competitionID, "deviceId": o.deviceID,
+                "language": o.english ? "en" : "ar", "os": String(os)]
     }
 }
 
@@ -128,6 +156,8 @@ struct MizanLiveState: Codable, Hashable {
         case session
         /// A judge whose committee is testing now.
         case panel
+        /// The participant's turn is over: «تم اختبارك», shown briefly as the card ends. No result.
+        case done
     }
     var kind: Kind
     var english: Bool
@@ -141,12 +171,19 @@ struct MizanLiveState: Codable, Hashable {
     var expected: Date?
     /// When the app read this.
     var asOf: Date
+    /// Participant: the committee's name. Optional, so a state from an older server still decodes.
+    var committee: String? = nil
+    /// Judge only: finished, running and waiting together.
+    var total: Int? = nil
+    /// Judge only: when the person now inside was called in.
+    var startedAt: Date? = nil
 
     /// The system dims the card after this; the card then says it needs the app to refresh (no fresh reading reached it, from the app or the server).
     var staleDate: Date {
         switch kind {
         case .session: return asOf.addingTimeInterval(30 * 60)
         case .queue, .panel: return asOf.addingTimeInterval(20 * 60)
+        case .done: return asOf.addingTimeInterval(15 * 60)
         }
     }
 
@@ -154,6 +191,48 @@ struct MizanLiveState: Codable, Hashable {
     func timerEnd(at now: Date = Date()) -> Date? {
         guard let e = expected, e > now else { return nil }
         return e
+    }
+
+    /// «اختبرت 7 من 20», «دورك بعد 3», «تفضّل الآن»: the one line that matters. Counts and states only.
+    var headline: String {
+        switch kind {
+        case .queue:
+            if count == 0 { return english ? "You are next" : "أنت التالي" }
+            return english ? "\(count) before you" : "دورك بعد \(count)"
+        case .session: return english ? "Please go in now" : "تفضّل الآن"
+        case .panel:
+            guard let total, total > 0 else { return english ? "\(done) tested" : "اختبرت \(done)" }
+            return english ? "\(done) of \(total) tested" : "اختبرت \(done) من \(total)"
+        case .done: return english ? "You have been tested" : "تم اختبارك"
+        }
+    }
+
+    /// Committee and hall (participant) or the committee and who is waiting (judge).
+    var detail: String {
+        let parts: [String]
+        switch kind {
+        case .queue, .session: parts = [committee ?? "", place]
+        case .panel: parts = [place, english ? "\(count) waiting" : "\(count) في الانتظار"]
+        case .done: parts = []
+        }
+        return parts.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+
+    /// Which card the Dynamic Island shows when there are several.
+    var relevance: Double {
+        switch kind {
+        case .session: return 100
+        case .queue: return Double(max(50, 90 - count * 10))
+        case .panel, .done: return 40
+        }
+    }
+
+    /// A reading from the app carries no call-in time; the server's is kept while the same person is inside.
+    func keeping(_ old: MizanLiveState) -> MizanLiveState {
+        guard kind == .panel, old.kind == .panel, startedAt == nil, done == old.done, total == old.total else { return self }
+        var copy = self
+        copy.startedAt = old.startedAt
+        return copy
     }
 }
 
