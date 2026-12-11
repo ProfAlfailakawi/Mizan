@@ -24,6 +24,16 @@ final class MizanLogicTests: XCTestCase {
         XCTAssertEqual(TabsSide.railScript(false), "document.documentElement.removeAttribute('data-duo-rail')")
     }
 
+    /// One search per screen: the header's copy hides only while a native search button is on screen.
+    func testNativeSearchHidesTheHeaderCopyOnlyWhileShown() {
+        XCTAssertTrue(TabsSide.nativeSearch(canSearch: true, railShown: true, sidebarShown: false), "Duo closed rail capsule")
+        XCTAssertTrue(TabsSide.nativeSearch(canSearch: true, railShown: false, sidebarShown: true), "split sidebar / Mac toolbar")
+        XCTAssertFalse(TabsSide.nativeSearch(canSearch: true, railShown: false, sidebarShown: false), "plain iPhone: header keeps it")
+        XCTAssertFalse(TabsSide.nativeSearch(canSearch: false, railShown: true, sidebarShown: true), "no native search: header keeps it")
+        XCTAssertEqual(TabsSide.nativeSearchScript(true), "document.documentElement.setAttribute('data-native-search','1')")
+        XCTAssertEqual(TabsSide.nativeSearchScript(false), "document.documentElement.removeAttribute('data-native-search')")
+    }
+
     /// `data-duo-rail` has one owner: bar shown + web view in a top-level web tab + signed in, nothing less.
     func testDuoRailAttributeHasOneRule() {
         XCTAssertTrue(TabsSide.railAttribute(barShown: true, webInRailedTab: true, signedIn: true))
