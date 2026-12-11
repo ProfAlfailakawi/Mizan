@@ -136,6 +136,15 @@ let visited = 0;
 
 for (const view of VIEWS) {
   const tab = page.locator('button:visible', { hasText: new RegExp(`^\\s*(?:${view})\\s*$`) }).first();
+  /* ما زاد عن خمسة أقسام على الهاتف صار تحت «المزيد»: تُفتح القائمة ثم يُطلب القسم منها. */
+  if (!await tab.count()) {
+    const more = page.locator('button.mz-mnav-more:visible').first();
+    if (await more.count()) {
+      await more.click().catch(() => {});
+      await page.waitForTimeout(400);
+      if (!await tab.count()) await page.keyboard.press('Escape').catch(() => {});
+    }
+  }
   if (!await tab.count()) { note(`«${view}» لم تظهر في شريط التبويبات، فلم تُقَس`); continue }
   await tab.click().catch(() => {});
   await page.waitForTimeout(1600);

@@ -2627,3 +2627,7 @@ html[data-mizan-theme="mihrab"] .mizan-date-icon{ color:#86c6a8 }
 
 /* الترويسة من 640px: اسم العلامة سطرٌ واحد لا يلتفّ على ثلاثة؛ ما يضيق هو الاسم والمسابقة المقتطعان بجواره (Header.tsx). */
 @media (min-width:640px){.mizan-header-logo{flex-shrink:0}.mizan-header-logo .mizan-wordmark-name{white-space:nowrap}}
+
+/* «حسابٌ واحد» (components/auth/LinkedSignIn.tsx): على الشاشات القصيرة (iPhone Duo مغلقًا) يُخفى سطر الشرح
+   تحت زرَّي أبل وقوقل كي تبقى شاشة الدخول بلا تمرير؛ الزرّان متجاوران دائمًا. */
+@media (max-height: 760px) { .mz-idp-hint { display: none; } }
