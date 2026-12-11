@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { StatCachedJson } from './stat-cache';
+import { rolesMayLink } from '../shared/linked-sign-in';
 
 /** Active identity roles. Legacy persisted authority is handled only by the migration guard below. */
 export type GovernanceRole=
@@ -326,13 +327,14 @@ export class IdentityGovernanceRepository{
     if(existingByUid&&existingByUid.organizationId!==inv.organizationId)throw new Error('CROSS_TENANT_IDENTITY_BLOCKED');
     const account=existingByUid||existingByEmail;
     const existingGrant=account&&s.grants.find(g=>g.accountId===account.id&&g.status==='ACTIVE'&&g.competitionId===inv.competitionId&&g.role===inv.requestedRole);
-    if(existingGrant){inv.status='ACTIVATED';delete inv.activationTokenHash;this.write(s);this.appendAudit({uid:base.uid,role:existingGrant.role,organizationId:existingGrant.organizationId},'IDENTITY_QR_REISSUE_ACTIVATED','Grant',existingGrant.id,'Reissued one-time QR confirmed the existing competition grant');return {account,grant:existingGrant,reissued:true};}
+    if(existingGrant){inv.status='ACTIVATED';delete inv.activationTokenHash;this.write(s);this.notifyPrivilegedGrant(base.uid,existingGrant.role);this.appendAudit({uid:base.uid,role:existingGrant.role,organizationId:existingGrant.organizationId},'IDENTITY_QR_REISSUE_ACTIVATED','Grant',existingGrant.id,'Reissued one-time QR confirmed the existing competition grant');return {account,grant:existingGrant,reissued:true};}
     const now=new Date().toISOString();
     const resolvedAccount:Account=account||{id:crypto.randomUUID(),uid:base.uid,organizationId:inv.organizationId,operatorId:inv.operatorId,email:inv.email,displayName:inv.displayName,status:'ACTIVE',createdAt:now,activatedFromInvitationId:inv.id};
     if(!account)s.accounts.unshift(resolvedAccount);
     else {if(!resolvedAccount.uid)resolvedAccount.uid=base.uid;if(inv.operatorId&&!resolvedAccount.operatorId)resolvedAccount.operatorId=inv.operatorId;}
     const grant:Grant={id:crypto.randomUUID(),accountId:resolvedAccount.id,organizationId:inv.organizationId,operatorId:inv.operatorId,competitionId:inv.competitionId,committeeId:inv.committeeId,role:inv.requestedRole,status:'ACTIVE',createdAt:now,createdBy:inv.createdBy,approvedBy:inv.approvedBy};
     inv.status='ACTIVATED';delete inv.activationTokenHash;s.grants.unshift(grant);this.write(s);
+    this.notifyPrivilegedGrant(base.uid,grant.role);
     this.appendAudit({uid:base.uid,role:grant.role,organizationId:grant.organizationId},'IDENTITY_ACTIVATED','Account',resolvedAccount.id,`One-time invitation bound to ${grant.competitionId||'organization'}`);
     return {account:resolvedAccount,grant};
   }
@@ -492,6 +494,9 @@ export class IdentityGovernanceRepository{
    * الأدوار هنا كل تخويلٍ فعّال للحساب في كل الجهات والمسابقات، لتُستثنى أدوار إدارة المنصة
    * وما يشترط التحقق بخطوتين أينما وقعت. لا يُكتب شيء ولا يُطابَق ببريد.
    */
+  /** يُستدعى عند منح دورٍ غير عام (أو إعادة إصداره)، ليُسقط الخادم روابط أبل وقوقل للحساب. */
+  onPrivilegedGrant:((uid:string)=>void)|null=null;
+  private notifyPrivilegedGrant(uid:string,role:GovernanceRole){if(!rolesMayLink([role])){try{this.onPrivilegedGrant?.(uid)}catch{/* الإسقاط لا يعطّل التفعيل */}}}
   linkingProfile(uid:string):{active:boolean;roles:GovernanceRole[];displayName:string}|null{
     if(!uid)return null;const s=this.peek();const accounts=s.accounts.filter(a=>a.uid===uid&&a.status==='ACTIVE'&&!a.deletedAt);if(!accounts.length)return null;
     const ids=new Set(accounts.map(a=>a.id));const roles=[...new Set(s.grants.filter(g=>ids.has(g.accountId)&&g.status==='ACTIVE'&&!isRetiredIdentityRole(g.role)).map(g=>g.role))];

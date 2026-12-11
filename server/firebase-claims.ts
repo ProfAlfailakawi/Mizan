@@ -41,7 +41,7 @@ export type ClaimSyncOutcome =
 type AdminAuth = {
   setCustomUserClaims(uid: string, claims: Record<string, unknown> | null): Promise<void>;
   deleteUser?(uid: string): Promise<void>;
-  getUser?(uid: string): Promise<{ disabled?: boolean; tokensValidAfterTime?: string; multiFactor?: { enrolledFactors?: unknown[] } }>;
+  getUser?(uid: string): Promise<{ disabled?: boolean; tokensValidAfterTime?: string; multiFactor?: { enrolledFactors?: unknown[] }; customClaims?: Record<string, unknown> }>;
   createCustomToken?(uid: string, developerClaims?: Record<string, unknown>): Promise<string>;
 };
 
@@ -267,7 +267,21 @@ export async function deleteFirebaseAuthUser(uid: string, injected?: AdminAuth |
  * حسابه برمزٍ مخصّص يتجاوز ذلك العامل، وtokensValidAfterTime يتقدّم مع كل تغيير لكلمة المرور
  * فيُسقط كل ربطٍ أقدم منه. تعذّر القراءة ⇒ null، والمستدعي يرفض.
  */
-export type FirebaseUserSecurity = { disabled: boolean; mfaEnrolled: boolean; tokensValidAfterMs: number };
+export type FirebaseUserSecurity = { disabled: boolean; mfaEnrolled: boolean; tokensValidAfterMs: number; claimRoles: string[]; privilegedClaim: boolean };
+
+/**
+ * أدوار المطالبات المخصّصة كما هي الآن في Firebase (قد تتأخّر مزامنتها عن السجل). أي مطالبة دورٍ
+ * تُقرأ: `role` و`roles`، وأي علمٍ إداريّ صريح (`admin`/`super_admin`/`staff`) يُعدّ امتيازًا.
+ */
+export function roleClaimsOf(claims: Record<string, unknown> | null | undefined): { roles: string[]; privileged: boolean } {
+  const c = claims || {};
+  const roles: string[] = [];
+  if (c.role !== undefined && c.role !== null) roles.push(String(c.role));
+  if (Array.isArray(c.roles)) for (const r of c.roles) roles.push(String(r));
+  else if (c.roles !== undefined && c.roles !== null) roles.push(String(c.roles));
+  const privileged = ['admin', 'super_admin', 'staff', 'isAdmin'].some(k => c[k] !== undefined && c[k] !== null && c[k] !== false);
+  return { roles, privileged };
+}
 
 export async function firebaseUserSecurity(uid: string, injected?: AdminAuth | null): Promise<FirebaseUserSecurity | null> {
   if (!uid) return null;
@@ -276,7 +290,8 @@ export async function firebaseUserSecurity(uid: string, injected?: AdminAuth | n
   try {
     const user = await auth.getUser(uid);
     const validAfter = Date.parse(String(user.tokensValidAfterTime || ''));
-    return { disabled: !!user.disabled, mfaEnrolled: (user.multiFactor?.enrolledFactors?.length || 0) > 0, tokensValidAfterMs: Number.isFinite(validAfter) ? validAfter : 0 };
+    const claims = roleClaimsOf(user.customClaims);
+    return { disabled: !!user.disabled, mfaEnrolled: (user.multiFactor?.enrolledFactors?.length || 0) > 0, tokensValidAfterMs: Number.isFinite(validAfter) ? validAfter : 0, claimRoles: claims.roles, privilegedClaim: claims.privileged };
   } catch (err) {
     console.error('MIZAN linked sign-in: user lookup failed', { code: errorCode(err) });
     return null;

@@ -15,15 +15,13 @@ export const PROVIDER_NAME_EN: Record<IdentityProvider, string> = { apple: 'Appl
 export const isIdentityProvider = (value: unknown): value is IdentityProvider => value === 'google' || value === 'apple';
 
 /**
- * أدوارٌ لا تُربط أبدًا بأبل أو قوقل: إدارة المنصّة والجهة والمسابقة، والتحكيم، والتدقيق.
- * من يحمل أيًّا منها يدخل بكلمة المرور (والتحقق الثنائي حيث يُشترط) فقط، ولا يرى واجهة الربط أصلًا.
+ * الربط مرفوضٌ افتراضيًا. لا يُربط بأبل أو قوقل إلا حسابٌ كل أدواره من هذه القائمة: الأدوار العامة
+ * البسيطة وحدها (المتسابق ووليّ الأمر). أي دورٍ آخر — إدارة، تحكيم، تدقيق، تشغيل، بثّ، دعم، أو دورٌ يُضاف
+ * لاحقًا — يُسقط الربط ويُخفي واجهته. حساب بلا دورٍ معروف لا يُربط أيضًا.
  */
-export const LINK_EXCLUDED_ROLES: readonly string[] = [
-  'super_admin', 'operator_owner', 'operator_admin',
-  'org_admin', 'storage_admin', 'billing_admin', 'branch_admin', 'comp_admin',
-  'head_judge', 'judge', 'auditor',
-];
-export const rolesMayLink = (roles: readonly string[]) => !roles.some(role => LINK_EXCLUDED_ROLES.includes(role));
+export const LINKABLE_ROLES: readonly string[] = ['participant', 'guardian'];
+export const rolesMayLink = (roles: readonly unknown[]) =>
+  roles.length > 0 && roles.every(role => typeof role === 'string' && LINKABLE_ROLES.includes(role));
 
 export const IDENTITY_OUTCOMES = [
   'continue',

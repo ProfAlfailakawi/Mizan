@@ -19,9 +19,12 @@
 - يفحص الخادم رمز الهوية (ID token) بنفسه بمكتبة `jose` على مفاتيح المزوّد المنشورة: RS256 فقط، المُصدِر، الجمهور، `azp`، عمر أقصى 15 دقيقة، و`nonce` بمقارنة ثابتة الزمن.
 - إن كانت الهوية مربوطة أصدر **رمز دخولٍ مخصّصًا (custom token) لمستخدم Firebase القائم نفسه** بلا مطالبات إضافية، فتُكمل الصفحة بـ`signInWithCustomToken` ثم يمرّ كل طلبٍ بالحرّاس المعتادة: سجل الهويات، والتحقق بخطوتين، وتعليق الجهة.
 
-## من لا يُربط
+## من يُربط ومن لا يُربط (رفضٌ افتراضي)
 
-- كل من يحمل دور إدارةٍ أو تحكيمٍ أو تدقيق، أيًّا كان دوره الآخر (`LINK_EXCLUDED_ROLES` في `shared/linked-sign-in.ts`): `super_admin` و`operator_owner` و`operator_admin` و`org_admin` و`storage_admin` و`billing_admin` و`branch_admin` و`comp_admin` و`head_judge` و`judge` و`auditor`.
+- لا يُربط إلا حسابٌ **كل** أدواره عامة: `participant` أو `guardian` (`LINKABLE_ROLES` في `shared/linked-sign-in.ts`).
+  أي دورٍ آخر في `ALL_GOVERNANCE_ROLES` — إدارة، تحكيم، تدقيق، تشغيل (`ops_manager`، `exception_host`، `delegation_manager`)، بثّ (`broadcast_operator`)، دعم (`support_agent`) — أو دورٌ يُضاف لاحقًا: لا ربط.
+- مطالبات Firebase تُقرأ أيضًا عند كل ربطٍ ودخول، لأن مزامنتها قد تتأخّر عن السجل: `role`/`roles` غير عام، أو علم `admin`/`super_admin`/`staff`/`isAdmin` ⇒ رفض.
+- منحُ دورٍ غير عام لحسابٍ (أو إعادة إصداره) يُسقط روابطه فورًا (`onPrivilegedGrant`)، فلا يعود ربطٌ نائم إن سُحب الدور لاحقًا.
 - كل حسابٍ يحمل دورًا يشترط له النشر التحقق بخطوتين (`MIZAN_REQUIRE_MFA_FOR_SUPER_ADMIN` / `MIZAN_REQUIRE_MFA_FOR_SENSITIVE`).
 - كل حسابٍ سجّل عاملًا ثانيًا في Firebase: الرمز المخصّص لا يحمل عاملًا ثانيًا، فلا يُفتح به ما يحميه ذلك العامل.
 - الحسابات غير الفعّالة أو المعطَّلة في Firebase، والبيئة التجريبية.

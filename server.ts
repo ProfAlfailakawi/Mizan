@@ -902,6 +902,8 @@ async function startServer() {
   const dropIdentityLinks=(uid:string)=>{if(!uid||!identityLinkStore)return;try{const removed=revokeIdentityLinks(identityLinkStore,uid);if(removed)identityGovernance?.appendIdentityLinkAudit(uid,'IDENTITY_LINKS_REVOKED','Apple/Google sign-in links dropped after a password reset or account deletion')}catch{console.error('MIZAN linked sign-in: link revocation failed')}};
   /* لا يُربط حساب إدارة المنصة أبدًا، ولا حسابٌ يشترط له النشر التحقق بخطوتين. */
   const mfaRequiredForRole=(role:string)=>(role==='super_admin'&&ownerMfaRequired)||(staffMfaRequired&&optionalStaffMfaRoles.has(role));
+  /* منحُ دورٍ غير عام يُسقط روابط الحساب فورًا، فلا يعود ربطٌ نائم إن سُحب الدور لاحقًا. */
+  if(identityGovernance)identityGovernance.onPrivilegedGrant=(uid)=>{if(!uid||!identityLinkStore)return;try{const removed=revokeIdentityLinks(identityLinkStore,uid);if(removed)identityGovernance?.appendIdentityLinkAudit(uid,'IDENTITY_LINKS_REVOKED','Apple/Google sign-in links dropped after a staff role was granted')}catch{console.error('MIZAN linked sign-in: link revocation failed')}};
   if(identityLinkStore&&identityGovernance&&firebaseProjectId){
     const governance=identityGovernance;
     registerIdentityLinkRoutes(app,{
@@ -913,7 +915,7 @@ async function startServer() {
         const profile=governance.linkingProfile(uid);if(!profile)return null;
         /* حالة مستخدم Firebase نفسه: معطَّل؟ عاملٌ ثانٍ مسجَّل؟ متى تغيّرت كلمة مروره؟ تعذّر الجواب ⇒ لا ربط ولا دخول. */
         const security=await firebaseUserSecurity(uid);if(!security)return null;
-        const linkable=rolesMayLink(profile.roles)&&!profile.roles.some(r=>mfaRequiredForRole(r));
+        /* رفضٌ افتراضي: كل أدوار السجل عامة، ومطالبات Firebase (وقد تتأخّر مزامنتها) لا تحمل دورًا غير عام ولا علمًا إداريًا. */const linkable=rolesMayLink(profile.roles)&&!security.privilegedClaim&&security.claimRoles.every(r=>rolesMayLink([r]))&&!profile.roles.some(r=>mfaRequiredForRole(r));
         return {uid,name:profile.displayName,active:profile.active&&!security.disabled,linkable,mfaEnrolled:security.mfaEnrolled,credentialsChangedAtMs:security.tokensValidAfterMs};
       },
       mintSignInToken:(uid)=>mintFirebaseSignInToken(uid),
