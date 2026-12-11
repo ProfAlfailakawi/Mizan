@@ -940,7 +940,7 @@ async function startServer() {
       const resetUrl=`${origin}/#reset-password?oobCode=${encodeURIComponent(generated.oobCode)}&rid=${encodeURIComponent(request.id)}&rt=${encodeURIComponent(shareToken)}`;
       const updated=identityGovernance.markPasswordResetIssued(actor,request.id,shareToken,expiresAt);
       /* «حسابٌ واحد»: إعادة تعيين كلمة المرور تُسقط روابط أبل وقوقل للحساب. */
-      dropIdentityLinks(identityGovernance.uidForPasswordReset(request.id));
+      dropIdentityLinks(identityGovernance.accountUidForResetRequest(request.id));
       return res.status(201).json({request:updated,resetUrl,expiresAt});
     }catch(err){return res.status(400).json({code:err instanceof Error?err.message:'PASSWORD_RESET_LINK_UNAVAILABLE'});}
   });
@@ -951,7 +951,7 @@ async function startServer() {
   });
   app.post('/api/identity/password-reset/used',sensitiveIdentityRateLimit,(req,res)=>{
     if(!identityGovernance)return res.status(503).json({code:'IDENTITY_GOVERNANCE_NOT_CONFIGURED'});
-    try{const requestId=String(req.body?.requestId||'');const out=identityGovernance.consumePasswordResetShare(requestId,String(req.body?.token||''));/* كلمة مرور جديدة: تُسقط روابط أبل وقوقل للحساب. */dropIdentityLinks(identityGovernance.uidForPasswordReset(requestId));return res.json(out);}catch(err){return res.status(400).json({code:err instanceof Error?err.message:'PASSWORD_RESET_TOKEN_INVALID'});}
+    try{const requestId=String(req.body?.requestId||'');const out=identityGovernance.consumePasswordResetShare(requestId,String(req.body?.token||''));/* كلمة مرور جديدة: تُسقط روابط أبل وقوقل للحساب. */dropIdentityLinks(identityGovernance.accountUidForResetRequest(requestId));return res.json(out);}catch(err){return res.status(400).json({code:err instanceof Error?err.message:'PASSWORD_RESET_TOKEN_INVALID'});}
   });
 
   app.post('/api/identity/invitation/preview',sensitiveIdentityRateLimit,(req,res)=>{if(!identityGovernance)return res.status(503).json({code:'IDENTITY_GOVERNANCE_NOT_CONFIGURED'});try{return res.json({invitation:identityGovernance.previewInvitation(String(req.body?.activationToken||''))})}catch(err){return res.status(400).json({code:err instanceof Error?err.message:'ACTIVATION_TOKEN_INVALID'})}});

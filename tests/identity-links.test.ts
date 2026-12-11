@@ -391,8 +391,8 @@ test('links are revoked on password change/reset and account deletion', async ()
     assert.equal((await runFlow(h, 'signin', 'google', 'g-a')).complete.body.redirect, '/?idp=not-linked&provider=google');
   } finally { await h.close(); }
   const server = read('server.ts');
-  assert.match(server, /markPasswordResetIssued\(actor,request\.id,shareToken,expiresAt\);\n\s+\/\*[^\n]*\*\/\n\s+dropIdentityLinks\(identityGovernance\.uidForPasswordReset\(request\.id\)\)/);
-  assert.match(server, /consumePasswordResetShare\(requestId,[^\n]*dropIdentityLinks\(identityGovernance\.uidForPasswordReset\(requestId\)\)/);
+  assert.match(server, /markPasswordResetIssued\(actor,request\.id,shareToken,expiresAt\);\n\s+\/\*[^\n]*\*\/\n\s+dropIdentityLinks\(identityGovernance\.accountUidForResetRequest\(request\.id\)\)/);
+  assert.match(server, /consumePasswordResetShare\(requestId,[^\n]*dropIdentityLinks\(identityGovernance\.accountUidForResetRequest\(requestId\)\)/);
   assert.match(server, /selfDelete\(base\.uid\)\.accounts\}catch[^\n]*\}\}dropIdentityLinks\(base\.uid\)/);
 });
 
@@ -552,4 +552,22 @@ test('a password-reset share token is stored with salted scrypt, never a fast ha
   assert.match(src, /if\(!resetShareMatches\(String\(shareToken\|\|''\),request\.shareTokenHash\)\)throw new Error\('PASSWORD_RESET_TOKEN_INVALID'\)/);
   assert.doesNotMatch(src, /shareTokenHash=hash\(|hash\(String\(shareToken/);
   assert.match(src, /crypto\.scryptSync\(token,salt,32,RESET_SCRYPT\)/);
+});
+
+test('a reset request resolves to the account uid in the registry, never to a copy in the request', async () => {
+  const h = await harness();
+  try {
+    provision(h, 'fb-r', 'r@example.test', 'judge');
+    const request = h.governance.requestPasswordReset('r@example.test') as any;
+    assert.ok(request?.id);
+    assert.equal(h.governance.accountUidForResetRequest(request.id), 'fb-r');
+    /* نسخةٌ مزوّرة داخل الطلب لا تُتّبع: الحساب يُطابَق بمعرّفه في سجل الحسابات. */
+    const file = path.join(h.dir, 'identity-governance.json');
+    const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+    for (const r of state.passwordResetRequests || []) r.uid = 'someone-else';
+    fs.writeFileSync(file, JSON.stringify(state, null, 2));
+    const later = new Date(Date.now() + 9000); fs.utimesSync(file, later, later);
+    assert.equal(h.governance.accountUidForResetRequest(request.id), 'fb-r');
+    assert.equal(h.governance.accountUidForResetRequest('no-such-request'), '');
+  } finally { await h.close(); }
 });

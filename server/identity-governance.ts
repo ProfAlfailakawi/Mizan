@@ -628,7 +628,11 @@ export class IdentityGovernanceRepository{
   }
 
   /** صاحب طلب إعادة التعيين (للخادم وحده: إسقاط روابط أبل وقوقل)، لا يُعاد إلى أي واجهة. */
-  uidForPasswordReset(id:string){const request=this.passwordResets(this.peek()).find(x=>x.id===id);return request?.uid||''}
+  /*
+   * مالك طلب إعادة التعيين كما هو في سجل الحسابات (لا كما نُسخ في الطلب): يُطابَق الحساب بمعرّفه فقط،
+   * ويُرجَع uid الحساب نفسه. للخادم وحده (إسقاط روابط أبل وقوقل)، ولا يُعاد إلى أي واجهة.
+   */
+  accountUidForResetRequest(id:string){const s=this.peek();const accountId=this.passwordResets(s).find(x=>x.id===id)?.accountId;if(!accountId)return '';const account=s.accounts.find(a=>a.id===accountId);return account?.uid||''}
   consumePasswordResetShare(id:string,shareToken:string){
     this.validatePasswordResetShare(id,shareToken);const s=this.read();this.cleanup(s);const request=this.passwordResets(s).find(x=>x.id===id&&x.status==='ISSUED');if(!request)throw new Error('PASSWORD_RESET_TOKEN_INVALID');
     request.status='USED';request.usedAt=new Date().toISOString();delete request.shareTokenHash;this.write(s);this.appendAudit({uid:request.uid,role:'password_reset_user',organizationId:request.organizationId},'PASSWORD_RESET_COMPLETED','PasswordResetRequest',request.id,'User set a new password through one-time administrator-issued link');return {used:true,requestId:request.id};
