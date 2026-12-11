@@ -25,7 +25,7 @@ import {
 } from '../server/identity-links';
 import { firebaseUserSecurity, mintFirebaseSignInToken, roleClaimsOf } from '../server/firebase-claims';
 import { forgetLinkedProvider, identitySurface, loginButtonProviders, readLinkedProviders, rememberLinkedProvider, syncLinkedProviders, writeLinkedProviders } from '../src/lib/linked-sign-in-client';
-import { LINKED_PROVIDERS_STORAGE_KEY, LINKABLE_ROLES, identityMessage, rolesMayLink } from '../shared/linked-sign-in';
+import { IDENTITY_BIND_STORAGE_KEY, IDENTITY_TICKET_STORAGE_KEY, LINKED_PROVIDERS_STORAGE_KEY, LINKABLE_ROLES, identityMessage, rolesMayLink } from '../shared/linked-sign-in';
 
 const read = (p: string) => fs.readFileSync(path.join(process.cwd(), p), 'utf8');
 const GOOGLE_ID = '123456789012-abcdefghijklmnop.apps.googleusercontent.com';
@@ -536,4 +536,20 @@ test('the login screen and the iPhone sheet read the device flag; settings keeps
   assert.match(settings, /syncLinkedProviders\(links\)/);
   assert.match(settings, /forgetLinkedProvider\(provider\)/);
   assert.doesNotMatch(settings, /readLinkedProviders|loginButtonProviders/, 'the settings section never hides behind the flag');
+});
+
+test('the return pages carry no runtime value in script: keys are literal and match the shared constants', () => {
+  const src = read('server/identity-links.ts');
+  const scripts = src.slice(src.indexOf('const START_SCRIPT'), src.indexOf('/* ── المسارات'));
+  assert.doesNotMatch(scripts, /\$\{/, 'no interpolation inside the served scripts');
+  assert.ok(scripts.includes(JSON.stringify(IDENTITY_BIND_STORAGE_KEY)));
+  assert.ok(scripts.includes(JSON.stringify(IDENTITY_TICKET_STORAGE_KEY)));
+});
+
+test('a password-reset share token is stored with salted scrypt, never a fast hash, and still verifies once', () => {
+  const src = read('server/identity-governance.ts');
+  assert.match(src, /request\.shareTokenHash=sealResetShare\(shareToken\);/);
+  assert.match(src, /if\(!resetShareMatches\(String\(shareToken\|\|''\),request\.shareTokenHash\)\)throw new Error\('PASSWORD_RESET_TOKEN_INVALID'\)/);
+  assert.doesNotMatch(src, /shareTokenHash=hash\(|hash\(String\(shareToken/);
+  assert.match(src, /crypto\.scryptSync\(token,salt,32,RESET_SCRYPT\)/);
 });

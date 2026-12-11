@@ -55,9 +55,7 @@ import path from 'path';
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from 'jose';
 import {
   IDENTITY_APP_DONE_PATH,
-  IDENTITY_BIND_STORAGE_KEY,
   IDENTITY_PROVIDERS,
-  IDENTITY_TICKET_STORAGE_KEY,
   IDENTITY_TOKEN_PATTERN,
   IDENTITY_VERIFIER_PATTERN,
   PROVIDER_NAME_EN,
@@ -298,6 +296,9 @@ class OnceMap<T extends { expiresAt: number }> {
 }
 
 /* ── صفحات صغيرة (سكربتٌ من الموقع نفسه، بلا سكربتٍ مضمَّن) ───────────────────── */
+/* السكربتان ثابتان حرفيًا: لا تُدرج فيهما قيمةٌ وقت التشغيل. مفتاحا التخزين مكتوبان نصًّا، واختبارٌ
+ * يتحقق من مطابقتهما IDENTITY_BIND_STORAGE_KEY وIDENTITY_TICKET_STORAGE_KEY. والبيانات المتغيّرة تمرّ
+ * في سمات data- مُهرَّبة تُقرأ بـ getAttribute. */
 const PAGE_HEAD = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light dark"><meta name="referrer" content="no-referrer"><title>ميزان</title><style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:16px system-ui,sans-serif;text-align:center;padding:24px}</style></head>';
 const RETURN_PAGE = `${PAGE_HEAD}<body><p>جارٍ إكمال الدخول…</p><script src="/api/auth/identity/return.js"></script></body></html>`;
 const DONE_PAGE = `${PAGE_HEAD}<body><p>انتهت هذه الخطوة. ارجع إلى تطبيق ميزان على جهازك، وأعد المحاولة منه إن لزم.</p></body></html>`;
@@ -305,8 +306,8 @@ const escapeAttr = (text: string) => text.replace(/&/g, '&amp;').replace(/"/g, '
 const startPage = (bind: string, url: string) => `${PAGE_HEAD}<body><p id="idp" data-bind="${escapeAttr(bind)}" data-url="${escapeAttr(url)}">جارٍ فتح صفحة الدخول…</p><script src="/api/auth/identity/start.js"></script></body></html>`;
 const PAGE_CSP = "default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
-const START_SCRIPT = `(function(){var e=document.getElementById("idp");var b=e&&e.getAttribute("data-bind")||"";var u=e&&e.getAttribute("data-url")||"";if(!/^[A-Za-z0-9_-]{43}$/.test(b)||!/^https:\\/\\/(accounts\\.google\\.com|appleid\\.apple\\.com)\\//.test(u)){location.replace("/?idp=failed");return}try{sessionStorage.setItem(${JSON.stringify(IDENTITY_BIND_STORAGE_KEY)},b)}catch(x){}location.replace(u)})();`;
-const RETURN_SCRIPT = `(function(){var h=location.hash.slice(1);history.replaceState(null,"",location.pathname);var p=new URLSearchParams(h);var m=/^\\/api\\/auth\\/identity\\/(google|apple)\\/return$/.exec(location.pathname);if(!m){location.replace("/?idp=failed");return}var b="";try{b=sessionStorage.getItem(${JSON.stringify(IDENTITY_BIND_STORAGE_KEY)})||"";sessionStorage.removeItem(${JSON.stringify(IDENTITY_BIND_STORAGE_KEY)})}catch(x){}var body={state:p.get("state")||"",id_token:p.get("id_token")||"",error:p.get("error")||"",bind:b};fetch("/api/auth/identity/"+m[1]+"/complete",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify(body)}).then(function(r){return r.json()}).then(function(j){if(j&&j.ticket){try{sessionStorage.setItem(${JSON.stringify(IDENTITY_TICKET_STORAGE_KEY)},JSON.stringify({ticket:j.ticket,kind:j.kind,provider:m[1]}))}catch(x){}}location.replace(j&&typeof j.redirect==="string"&&j.redirect.charAt(0)==="/"&&j.redirect.charAt(1)!=="/"?j.redirect:"/?idp=failed&provider="+m[1])}).catch(function(){location.replace("/?idp=failed&provider="+m[1])})})();`;
+const START_SCRIPT = `(function(){var e=document.getElementById("idp");var b=e&&e.getAttribute("data-bind")||"";var u=e&&e.getAttribute("data-url")||"";if(!/^[A-Za-z0-9_-]{43}$/.test(b)||!/^https:\\/\\/(accounts\\.google\\.com|appleid\\.apple\\.com)\\//.test(u)){location.replace("/?idp=failed");return}try{sessionStorage.setItem("mizan_idp_bind",b)}catch(x){}location.replace(u)})();`;
+const RETURN_SCRIPT = `(function(){var h=location.hash.slice(1);history.replaceState(null,"",location.pathname);var p=new URLSearchParams(h);var m=/^\\/api\\/auth\\/identity\\/(google|apple)\\/return$/.exec(location.pathname);if(!m){location.replace("/?idp=failed");return}var b="";try{b=sessionStorage.getItem("mizan_idp_bind")||"";sessionStorage.removeItem("mizan_idp_bind")}catch(x){}var body={state:p.get("state")||"",id_token:p.get("id_token")||"",error:p.get("error")||"",bind:b};fetch("/api/auth/identity/"+m[1]+"/complete",{method:"POST",credentials:"same-origin",headers:{"content-type":"application/json"},body:JSON.stringify(body)}).then(function(r){return r.json()}).then(function(j){if(j&&j.ticket){try{sessionStorage.setItem("mizan_idp_ticket",JSON.stringify({ticket:j.ticket,kind:j.kind,provider:m[1]}))}catch(x){}}location.replace(j&&typeof j.redirect==="string"&&j.redirect.charAt(0)==="/"&&j.redirect.charAt(1)!=="/"?j.redirect:"/?idp=failed&provider="+m[1])}).catch(function(){location.replace("/?idp=failed&provider="+m[1])})})();`;
 
 /* ── المسارات ──────────────────────────────────────────────────────────────────── */
 /** القائمة الحرفية للمسارات. tests/identity-links.test.ts يقارنها بما سُجّل فعلًا. */

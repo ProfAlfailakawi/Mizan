@@ -52,6 +52,15 @@ const GRANT_MATRIX:Record<string,GovernanceRole[]>={
 
 const canonical=(v:unknown):string=>{if(v===null||typeof v!=='object')return JSON.stringify(v);if(Array.isArray(v))return `[${v.map(canonical).join(',')}]`;const o=v as Record<string,unknown>;return `{${Object.keys(o).sort().map(k=>`${JSON.stringify(k)}:${canonical(o[k])}`).join(',')}}`};
 const hash=(x:string)=>crypto.createHash('sha256').update(x).digest('hex');
+/*
+ * رمز مشاركة إعادة تعيين كلمة المرور يُحفظ بـ scrypt وملحٍ لكل طلب (لا بتجزئةٍ سريعة): الرمز يعطي
+ * صاحبه حقّ تغيير كلمة المرور، فيُعامَل معاملة كلمة المرور. الصيغة `scrypt$<salt>$<hex>`. ما حُفظ
+ * بالصيغة القديمة قبل هذا التغيير يُرفض، ويُصدر المراجع رابطًا جديدًا (الروابط قصيرة العمر أصلًا).
+ */
+const RESET_SCRYPT={N:16384,r:8,p:1,maxmem:64*1024*1024} as const;
+const resetShareDigest=(token:string,salt:string)=>crypto.scryptSync(token,salt,32,RESET_SCRYPT).toString('hex');
+const sealResetShare=(token:string)=>{const salt=crypto.randomBytes(16).toString('base64url');return `scrypt$${salt}$${resetShareDigest(token,salt)}`};
+const resetShareMatches=(token:string,sealed:string)=>{const m=/^scrypt\$([A-Za-z0-9_-]{22})\$([0-9a-f]{64})$/.exec(sealed);if(!m)return false;const a=Buffer.from(resetShareDigest(token,m[1]),'hex');const b=Buffer.from(m[2],'hex');return a.length===b.length&&crypto.timingSafeEqual(a,b)};
 const normalizeEmail=(x:string)=>x.trim().toLowerCase();
 const safeSegment=(v:string)=>v.replace(/[^a-zA-Z0-9._-]/g,'_').slice(0,120);
 export const operatorIdentityOrganizationId=(operatorId:string)=>`__operator__:${safeSegment(operatorId)}`;
@@ -609,12 +618,12 @@ export class IdentityGovernanceRepository{
   markPasswordResetIssued(actor:ServerIdentity,id:string,shareToken:string,linkExpiresAt:string){
     if(!shareToken||shareToken.length<20)throw new Error('PASSWORD_RESET_TOKEN_INVALID');this.authorizePasswordResetIssue(actor,id);
     const s=this.read();this.cleanup(s);const request=this.passwordResets(s).find(x=>x.id===id);if(!request)throw new Error('PASSWORD_RESET_REQUEST_NOT_FOUND');
-    request.status='ISSUED';request.issuedAt=new Date().toISOString();request.issuedBy=actor.uid;request.linkExpiresAt=linkExpiresAt;request.shareTokenHash=hash(shareToken);this.write(s);this.appendAudit({...actor,organizationId:request.organizationId},'PASSWORD_RESET_LINK_ISSUED','PasswordResetRequest',request.id,'One-time reset link issued to administrator for secure handoff');return {...request,shareTokenHash:undefined};
+    request.status='ISSUED';request.issuedAt=new Date().toISOString();request.issuedBy=actor.uid;request.linkExpiresAt=linkExpiresAt;request.shareTokenHash=sealResetShare(shareToken);this.write(s);this.appendAudit({...actor,organizationId:request.organizationId},'PASSWORD_RESET_LINK_ISSUED','PasswordResetRequest',request.id,'One-time reset link issued to administrator for secure handoff');return {...request,shareTokenHash:undefined};
   }
 
   validatePasswordResetShare(id:string,shareToken:string){
     const s=this.read();if(this.cleanup(s))this.write(s);const request=this.passwordResets(s).find(x=>x.id===id&&x.status==='ISSUED');if(!request||!request.shareTokenHash||!request.linkExpiresAt||new Date(request.linkExpiresAt).getTime()<=Date.now())throw new Error('PASSWORD_RESET_TOKEN_INVALID');
-    const candidate=hash(String(shareToken||''));const a=Buffer.from(candidate);const b=Buffer.from(request.shareTokenHash);if(a.length!==b.length||!crypto.timingSafeEqual(a,b))throw new Error('PASSWORD_RESET_TOKEN_INVALID');
+    if(!resetShareMatches(String(shareToken||''),request.shareTokenHash))throw new Error('PASSWORD_RESET_TOKEN_INVALID');
     return {valid:true,requestId:request.id,displayName:request.displayName,expiresAt:request.linkExpiresAt};
   }
 
