@@ -571,3 +571,73 @@ test('a reset request resolves to the account uid in the registry, never to a co
     assert.equal(h.governance.accountUidForResetRequest('no-such-request'), '');
   } finally { await h.close(); }
 });
+
+/* ---------- كل مسارٍ ينتهي بدورٍ غير عام يُسقط الروابط (updateGrant / resumeGrant / resumeAccount) ---------- */
+/* مدير المنصة وحده يدير حسابًا عامًا (مدير الجهة لا يمنح دورًا عامًا). */
+const platformAdmin = { uid: 'owner-1', role: 'super_admin' as const, organizationId: '__platform__' };
+const grantOf = (h: Harness, uid: string, role: string) => {
+  const state = JSON.parse(fs.readFileSync(path.join(h.dir, 'identity-governance.json'), 'utf8'));
+  const ids = new Set(state.accounts.filter((a: any) => a.uid === uid).map((a: any) => a.id));
+  return state.grants.find((g: any) => ids.has(g.accountId) && g.role === role)!;
+};
+const signinRedirect = async (h: Harness, sub: string) => (await runFlow(h, 'signin', 'google', sub)).complete.body.redirect;
+
+test('updateGrant: participant → link → judge drops the link; demoted back to participant it stays dead', async () => {
+  const h = await harness();
+  try {
+    provision(h, 'fb-u', 'u@example.test');
+    assert.equal((await linkIdentity(h, 'fb-u', 'google', 'g-upd')).body.outcome, 'linked');
+    const grant = grantOf(h, 'fb-u', 'participant');
+    h.governance.updateGrant(platformAdmin, grant.id, { role: 'judge', reason: 'Promoted to the judging panel' });
+    assert.equal(h.store.linksFor('fb-u').length, 0, 'the role change dropped the link');
+    setRegistryRole(h, 'fb-u', 'participant');
+    h.clock.now += 10;
+    assert.equal(await signinRedirect(h, 'g-upd'), '/?idp=not-linked&provider=google');
+    assert.deepEqual(h.minted, []);
+  } finally { await h.close(); }
+});
+
+test('resumeGrant: resuming a suspended staff grant drops links; after the grant is suspended again they stay dead', async () => {
+  const h = await harness();
+  try {
+    provision(h, 'fb-g', 'g@example.test');
+    const inv = h.governance.createInvitation(orgAdmin, { email: 'g@example.test', displayName: 'User fb-g', requestedRole: 'judge', competitionId: 'comp-b', reason: 'Assign judge for comp B' });
+    h.governance.activate({ uid: 'fb-g', email: 'g@example.test' }, inv.activationToken);
+    const judge = grantOf(h, 'fb-g', 'judge');
+    h.governance.suspendGrant(orgAdmin, judge.id, 'Judge rests this round');
+    h.clock.now += 10;
+    /* التحكيم معلَّق، والحساب عامٌّ فعليًا: يربط. */
+    assert.equal((await linkIdentity(h, 'fb-g', 'google', 'g-res')).body.outcome, 'linked');
+    h.governance.resumeGrant(orgAdmin, judge.id, 'Judge returns to the panel');
+    assert.equal(h.store.linksFor('fb-g').length, 0, 'resuming the judge grant dropped the link');
+    h.governance.suspendGrant(orgAdmin, judge.id, 'Judge rests again');
+    h.clock.now += 10;
+    assert.equal(await signinRedirect(h, 'g-res'), '/?idp=not-linked&provider=google');
+    assert.deepEqual(h.minted, []);
+  } finally { await h.close(); }
+});
+
+test('resumeAccount: resuming an account that brings a staff grant back drops links', async () => {
+  const h = await harness();
+  try {
+    provision(h, 'fb-a2', 'a2@example.test');
+    const inv = h.governance.createInvitation(orgAdmin, { email: 'a2@example.test', displayName: 'User fb-a2', requestedRole: 'judge', competitionId: 'comp-b', reason: 'Assign judge for comp B' });
+    h.governance.activate({ uid: 'fb-a2', email: 'a2@example.test' }, inv.activationToken);
+    const judge = grantOf(h, 'fb-a2', 'judge');
+    h.governance.suspendGrant(orgAdmin, judge.id, 'Judge rests this round');
+    h.clock.now += 10;
+    assert.equal((await linkIdentity(h, 'fb-a2', 'google', 'g-acc')).body.outcome, 'linked');
+    const account = JSON.parse(fs.readFileSync(path.join(h.dir, 'identity-governance.json'), 'utf8')).accounts.find((a: any) => a.uid === 'fb-a2');
+    h.governance.suspend(platformAdmin, account.id, 'Account paused for review');
+    h.governance.resumeAccount(platformAdmin, account.id, 'Review finished, account back');
+    assert.equal(h.store.linksFor('fb-a2').length, 0, 'resuming the account (and its judge grant) dropped the link');
+    h.governance.suspendGrant(orgAdmin, judge.id, 'Judge rests again');
+    h.clock.now += 10;
+    assert.equal(await signinRedirect(h, 'g-acc'), '/?idp=not-linked&provider=google');
+  } finally { await h.close(); }
+  const src = read('server/identity-governance.ts');
+  for (const fn of ['resumeAccount', 'updateGrant', 'resumeGrant']) {
+    const body = src.slice(src.indexOf(`  ${fn}(actor`), src.indexOf('\n  }', src.indexOf(`  ${fn}(actor`)));
+    assert.match(body, /this\.notifyPrivilegedAccount\(s,/, `${fn} notifies`);
+  }
+});

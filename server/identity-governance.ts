@@ -416,7 +416,7 @@ export class IdentityGovernanceRepository{
     const s=this.read();const account=s.accounts.find(a=>a.id===accountId&&a.status==='SUSPENDED');if(!account)throw new Error('ACCOUNT_NOT_SUSPENDED');this.assertManageableAccount(actor,s,account);
     account.status='ACTIVE';delete account.suspendedAt;delete account.suspendedBy;delete account.suspensionReason;let resumed=0;
     for(const g of s.grants)if(g.accountId===account.id&&g.status==='SUSPENDED'){if(this.isCompetitionClosed(s,g.organizationId,g.competitionId)&&!ARCHIVE_VISIBILITY_ROLES.has(g.role))continue;g.status='ACTIVE';resumed++}
-    this.write(s);this.appendAudit({...actor,organizationId:account.organizationId},'IDENTITY_ACCOUNT_RESUMED','Account',account.id,reason.trim());return {account,resumedGrants:resumed};
+    this.write(s);this.notifyPrivilegedAccount(s,account.id);this.appendAudit({...actor,organizationId:account.organizationId},'IDENTITY_ACCOUNT_RESUMED','Account',account.id,reason.trim());return {account,resumedGrants:resumed};
   }
 
   updateGrant(actor:ServerIdentity,grantId:string,input:{role:GovernanceRole;reason:string}){
@@ -424,12 +424,12 @@ export class IdentityGovernanceRepository{
     if(nextRole===grant.role)return {grant};if(!this.canManageRoleChange(actor,grant,nextRole))throw new Error('ROLE_GRANT_NOT_ALLOWED');if(grant.role==='org_admin')this.assertOrgAdminContinuity(s,grant,actor);this.assertCompetitionOpen(s,grant.organizationId,grant.competitionId,nextRole);
     if(s.grants.some(g=>g.id!==grant.id&&g.accountId===grant.accountId&&g.organizationId===grant.organizationId&&g.operatorId===grant.operatorId&&g.competitionId===grant.competitionId&&g.role===nextRole&&g.status==='ACTIVE'))throw new Error('ACCOUNT_ALREADY_ACTIVE_IN_COMPETITION');
     const previous=grant.role;grant.role=nextRole;for(const x of s.sessions)if(x.accountId===grant.accountId&&x.status==='ACTIVE'&&x.organizationId===grant.organizationId&&x.competitionId===grant.competitionId){x.status='REVOKED';x.revokedAt=new Date().toISOString();x.revokedBy=actor.uid;x.revocationReason='Grant role changed'}
-    this.write(s);this.appendAudit({...actor,organizationId:grant.organizationId},'IDENTITY_GRANT_UPDATED','Grant',grant.id,`${input.reason.trim()} · ${previous} -> ${nextRole}`);return {grant};
+    this.write(s);{const owner=s.accounts.find(a=>a.id===grant.accountId);if(owner?.uid)this.notifyPrivilegedGrant(owner.uid,nextRole)}this.notifyPrivilegedAccount(s,grant.accountId);this.appendAudit({...actor,organizationId:grant.organizationId},'IDENTITY_GRANT_UPDATED','Grant',grant.id,`${input.reason.trim()} · ${previous} -> ${nextRole}`);return {grant};
   }
 
   resumeGrant(actor:ServerIdentity,grantId:string,reason:string){
     if(!['super_admin','operator_owner','operator_admin','org_admin','comp_admin'].includes(actor.role))throw new Error('RESUME_NOT_ALLOWED');if(reason.trim().length<5)throw new Error('RESUME_REASON_REQUIRED');
-    const s=this.read();const {grant}=this.scopedGrant(actor,s,grantId);this.assertCompetitionOpen(s,grant.organizationId,grant.competitionId,grant.role);if(grant.status!=='SUSPENDED')throw new Error('GRANT_NOT_SUSPENDED');grant.status='ACTIVE';this.write(s);this.appendAudit({...actor,organizationId:grant.organizationId},'IDENTITY_GRANT_RESUMED','Grant',grant.id,reason);return {grant};
+    const s=this.read();const {grant}=this.scopedGrant(actor,s,grantId);this.assertCompetitionOpen(s,grant.organizationId,grant.competitionId,grant.role);if(grant.status!=='SUSPENDED')throw new Error('GRANT_NOT_SUSPENDED');grant.status='ACTIVE';this.write(s);this.notifyPrivilegedAccount(s,grant.accountId);this.appendAudit({...actor,organizationId:grant.organizationId},'IDENTITY_GRANT_RESUMED','Grant',grant.id,reason);return {grant};
   }
 
   reissueQr(actor:ServerIdentity,grantId:string){
@@ -505,7 +505,12 @@ export class IdentityGovernanceRepository{
    */
   /** يُستدعى عند منح دورٍ غير عام (أو إعادة إصداره)، ليُسقط الخادم روابط أبل وقوقل للحساب. */
   onPrivilegedGrant:((uid:string)=>void)|null=null;
-  private notifyPrivilegedGrant(uid:string,role:GovernanceRole){if(!rolesMayLink([role])){try{this.onPrivilegedGrant?.(uid)}catch{/* الإسقاط لا يعطّل التفعيل */}}}
+  private notifyPrivilegedGrant(uid:string,role:GovernanceRole){if(uid&&!rolesMayLink([role])){try{this.onPrivilegedGrant?.(uid)}catch{/* الإسقاط لا يعطّل التفعيل */}}}
+  /*
+   * كل مسارٍ ينتهي بدورٍ غير عام فعّالٍ على حساب (تفعيل، تغيير دور، استئناف تخويل أو حساب) يمرّ من هنا
+   * بعد الكتابة: إن بقي للحساب تخويلٌ فعّال بدورٍ غير عام أُسقطت روابطه، فلا يعود ربطٌ نائم بعد خفض الدور.
+   */
+  private notifyPrivilegedAccount(s:State,accountId:string){const account=s.accounts.find(a=>a.id===accountId);if(!account?.uid)return;const staff=s.grants.find(g=>g.accountId===accountId&&g.status==='ACTIVE'&&!rolesMayLink([g.role]));if(staff)this.notifyPrivilegedGrant(account.uid,staff.role)}
   linkingProfile(uid:string):{active:boolean;roles:GovernanceRole[];displayName:string}|null{
     if(!uid)return null;const s=this.peek();const accounts=s.accounts.filter(a=>a.uid===uid&&a.status==='ACTIVE'&&!a.deletedAt);if(!accounts.length)return null;
     const ids=new Set(accounts.map(a=>a.id));const roles=[...new Set(s.grants.filter(g=>ids.has(g.accountId)&&g.status==='ACTIVE'&&!isRetiredIdentityRole(g.role)).map(g=>g.role))];

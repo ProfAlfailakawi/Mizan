@@ -24,7 +24,7 @@
 - لا يُربط إلا حسابٌ **كل** أدواره عامة: `participant` أو `guardian` (`LINKABLE_ROLES` في `shared/linked-sign-in.ts`).
   أي دورٍ آخر في `ALL_GOVERNANCE_ROLES` — إدارة، تحكيم، تدقيق، تشغيل (`ops_manager`، `exception_host`، `delegation_manager`)، بثّ (`broadcast_operator`)، دعم (`support_agent`) — أو دورٌ يُضاف لاحقًا: لا ربط.
 - مطالبات Firebase تُقرأ أيضًا عند كل ربطٍ ودخول، لأن مزامنتها قد تتأخّر عن السجل: `role`/`roles` غير عام، أو علم `admin`/`super_admin`/`staff`/`isAdmin` ⇒ رفض.
-- منحُ دورٍ غير عام لحسابٍ (أو إعادة إصداره) يُسقط روابطه فورًا (`onPrivilegedGrant`)، فلا يعود ربطٌ نائم إن سُحب الدور لاحقًا.
+- كل مسارٍ ينتهي بدورٍ غير عام فعّال على حساب — تفعيل دعوة أو إعادة إصدارها، `updateGrant`، `resumeGrant`، `resumeAccount` — يُسقط روابطه فورًا (`onPrivilegedGrant`)، فلا يعود ربطٌ نائم إن خُفض الدور لاحقًا.
 - كل حسابٍ يحمل دورًا يشترط له النشر التحقق بخطوتين (`MIZAN_REQUIRE_MFA_FOR_SUPER_ADMIN` / `MIZAN_REQUIRE_MFA_FOR_SENSITIVE`).
 - كل حسابٍ سجّل عاملًا ثانيًا في Firebase: الرمز المخصّص لا يحمل عاملًا ثانيًا، فلا يُفتح به ما يحميه ذلك العامل.
 - الحسابات غير الفعّالة أو المعطَّلة في Firebase، والبيئة التجريبية.

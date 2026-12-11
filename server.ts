@@ -902,7 +902,7 @@ async function startServer() {
   const dropIdentityLinks=(uid:string)=>{if(!uid||!identityLinkStore)return;try{const removed=revokeIdentityLinks(identityLinkStore,uid);if(removed)identityGovernance?.appendIdentityLinkAudit(uid,'IDENTITY_LINKS_REVOKED','Apple/Google sign-in links dropped after a password reset or account deletion')}catch{console.error('MIZAN linked sign-in: link revocation failed')}};
   /* لا يُربط حساب إدارة المنصة أبدًا، ولا حسابٌ يشترط له النشر التحقق بخطوتين. */
   const mfaRequiredForRole=(role:string)=>(role==='super_admin'&&ownerMfaRequired)||(staffMfaRequired&&optionalStaffMfaRoles.has(role));
-  /* منحُ دورٍ غير عام يُسقط روابط الحساب فورًا، فلا يعود ربطٌ نائم إن سُحب الدور لاحقًا. */
+  /* أي مسارٍ ينتهي بدورٍ غير عام فعّال (تفعيل، تغيير دور، استئناف تخويل أو حساب) يُسقط روابط الحساب فورًا، فلا يعود ربطٌ نائم إن خُفض الدور لاحقًا. */
   if(identityGovernance)identityGovernance.onPrivilegedGrant=(uid)=>{if(!uid||!identityLinkStore)return;try{const removed=revokeIdentityLinks(identityLinkStore,uid);if(removed)identityGovernance?.appendIdentityLinkAudit(uid,'IDENTITY_LINKS_REVOKED','Apple/Google sign-in links dropped after a staff role was granted')}catch{console.error('MIZAN linked sign-in: link revocation failed')}};
   if(identityLinkStore&&identityGovernance&&firebaseProjectId){
     const governance=identityGovernance;
