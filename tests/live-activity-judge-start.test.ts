@@ -10,7 +10,7 @@ import {
   CLAIM_COLLECTION, LIVE_COLLECTION, START_LEDGER_COLLECTION, START_TOKEN_COLLECTION, appleReferenceSeconds,
   createLiveActivityService, liveRelevance, planJudgeLivePush, planQueueLivePush, startAlert, type LiveRepo,
 } from '../server/live-activity-push';
-import { changedCompetition, heartbeatBooker, spacedRunner, triggerClaimsAllowed } from '../server/live-activity-wake';
+import { changedCompetition, handleLiveWake, heartbeatBooker, spacedRunner, triggerClaimsAllowed } from '../server/live-activity-wake';
 import { installNativeLiveActivityBridge, liveRegistrationFrom, liveStartTokenFrom } from '../src/native/nativeLiveActivity';
 
 const NOW = Date.parse('2026-12-10T09:00:00Z');
@@ -303,4 +303,24 @@ test('events look only at the changed competition; the heartbeat looks at all; r
   assert.equal(repo.docs.has(`${LIVE_COLLECTION}/other`), true, 'comp2 card not read');
   await svc.tick();
   assert.equal(sent.length, 2, 'a full look reaches comp2 (its participant is gone, so it ends)');
+});
+
+test('a failing sweep and a failing run answer 503 and raise no unhandled rejection', async () => {
+  const seen: unknown[] = [];
+  const onUnhandled = (reason: unknown) => seen.push(reason);
+  process.on('unhandledRejection', onUnhandled);
+  try {
+    const run = spacedRunner(async () => { throw new Error('run failed'); }, 0);
+    const answer = await handleLiveWake({ heartbeat: true, join: () => run.join(), sweep: async () => { throw new Error('sweep failed'); }, log: () => undefined });
+    assert.equal(answer, 503);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    assert.deepEqual(seen, []);
+    // A joiner that is not the owner returns 204 at once, even if the run will fail.
+    const run2 = spacedRunner(async () => { throw new Error('run failed'); }, 0);
+    const owner = run2.join();
+    owner.done.catch(() => undefined);
+    assert.equal(await handleLiveWake({ heartbeat: false, join: () => run2.join(), sweep: async () => undefined }), 204);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    assert.deepEqual(seen, []);
+  } finally { process.off('unhandledRejection', onUnhandled); }
 });

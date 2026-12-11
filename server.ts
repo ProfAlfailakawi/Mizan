@@ -17,7 +17,7 @@ import { NotificationCenterRepository, type NotificationTarget } from './server/
 import { createApnsSender } from './server/apns-push';
 import { NativePushTokenStore, createNativePush, registerNativePushRoutes } from './server/native-push';
 import { LIVE_POLL_MS, createLiveActivityService, registerLiveActivityRoutes, type LiveActivityService, type LiveChange } from './server/live-activity-push';
-import { changedCompetition, heartbeatBooker, liveTriggerAuth, spacedRunner } from './server/live-activity-wake';
+import { changedCompetition, handleLiveWake, heartbeatBooker, liveTriggerAuth, spacedRunner } from './server/live-activity-wake';
 import { ServerAuditLedgerRepository, type ServerAuditActor, type ServerAuditInput } from './server/audit-ledger';
 import { DurableAuditLedger } from './server/durable-audit-ledger';
 import { FirestoreAuditStore } from './server/firestore-audit-store';
@@ -1097,13 +1097,7 @@ async function startServer() {
     const heartbeat=req.path.endsWith('/heartbeat');
     if(heartbeat)liveFullScan=true;
     /* حدثٌ واحد فقط ينتظر الدورة؛ البقية تُسجَّل تغيّراتها وتعود فوراً، فلا تمتلئ خانات الخدمة الواحدة بحزمة كتابات. */
-    const {owner,done}=runLiveDispatch.join();
-    if(!owner)return res.status(204).end();
-    try{
-      if(heartbeat)await liveActivity?.sweepClaims();
-      await done;
-      res.status(204).end();
-    }catch(err){console.warn('[live-activity] dispatch failed:',err instanceof Error?err.message:err);res.status(503).end()}
+    return res.status(await handleLiveWake({heartbeat,join:()=>runLiveDispatch.join(),sweep:()=>liveActivity?.sweepClaims()})).end();
   });
   app.post('/api/notifications/read-all',requireGovernanceRoles(Array.from(governanceRoles)),(req,res)=>{if(!notificationCenter)return res.status(503).json({code:'NOTIFICATION_CENTER_NOT_CONFIGURED'});try{return res.json(notificationCenter.markAllRead((req as any).mizanIdentity,req.body?.contextKey?String(req.body.contextKey):undefined))}catch(err){return res.status(400).json({code:err instanceof Error?err.message:'NOTIFICATION_UPDATE_FAILED'})}});
   app.post('/api/notifications/:id/read',requireGovernanceRoles(Array.from(governanceRoles)),(req,res)=>{if(!notificationCenter)return res.status(503).json({code:'NOTIFICATION_CENTER_NOT_CONFIGURED'});try{const identity=(req as any).mizanIdentity as ServerIdentity;const visible=notificationCenter.list(identity).notifications.some(x=>x.id===String(req.params.id));if(!visible)return res.status(404).json({code:'NOTIFICATION_NOT_FOUND'});return res.json(notificationCenter.markRead(identity.uid,String(req.params.id)))}catch(err){return res.status(400).json({code:err instanceof Error?err.message:'NOTIFICATION_UPDATE_FAILED'})}});

@@ -83,6 +83,29 @@ export function spacedRunner(run: () => Promise<void>, minIntervalMs: number, no
   });
 }
 
+/**
+ * What /events and /heartbeat answer. `done` gets its rejection handler at once, so a sweep that throws first cannot leave a
+ * later failing run as an unhandled rejection (that would end the process on Node 22).
+ */
+export async function handleLiveWake(opts: {
+  heartbeat: boolean;
+  join: () => { owner: boolean; done: Promise<void> };
+  sweep: () => Promise<void> | undefined;
+  log?: (message: string) => void;
+}): Promise<204 | 503> {
+  const { owner, done } = opts.join();
+  done.catch(() => undefined);
+  if (!owner) return 204;
+  try {
+    if (opts.heartbeat) await opts.sweep();
+    await done;
+    return 204;
+  } catch (error) {
+    (opts.log || console.warn)(`[live-activity] dispatch failed: ${error instanceof Error ? error.message : String(error)}`);
+    return 503;
+  }
+}
+
 const SLOT_MS = 5 * 60 * 1000;
 /** Books the next heartbeat 5 to 10 minutes ahead, one per slot. Without the three variables nothing is booked. */
 export function heartbeatBooker(deps: {
