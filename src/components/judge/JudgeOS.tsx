@@ -259,6 +259,14 @@ export const JudgeOS: React.FC = () => {
   * تُلمس مقبضه. وتثبيته بضغطةٍ عليه لمن أراده مفتوحًا.
   */
  const [peek,setPeek]=useState(true);
+ /* ارتفاع شريط البيانات كما رُسم، لتنزاح البوابة تحته بقدره (iPhone Duo وحده؛ غيره على القيمة الثابتة في CSS). */
+ const stripWatch=useRef<ResizeObserver|null>(null);
+ const measureStrip=useCallback((el:HTMLElement|null)=>{
+  stripWatch.current?.disconnect();stripWatch.current=null;
+  if(!el||typeof ResizeObserver==='undefined'||document.documentElement.dataset.device!=='duo')return;
+  stripWatch.current=new ResizeObserver(()=>{if(!document.documentElement.hasAttribute('data-duo-stand'))el.parentElement?.style.setProperty('--mizan-js-h',`${el.offsetHeight}px`)});
+  stripWatch.current.observe(el);
+ },[]);
  /* وضع المحكّم وسمته: تفضيلٌ لهذا الجهاز، يُسنَد بسماتٍ على جذر القمرة وحدها. */
  const judgeMode=useJudgeMode();
  const peekPinRef=useRef(false);
@@ -640,7 +648,7 @@ export const JudgeOS: React.FC = () => {
     * موضع، ثم تنسحب فتبقى الشاشة ورقةً ولوحةً فقط. والاسم يخرج من قناع حجب الهوية نفسه،
     * فما تحجبه سياسةُ التحكيم الأعمى يبقى محجوبًا هنا كما هو في كل مكان.
     */}
-  <header className="mizan-judge-strip"
+  <header className="mizan-judge-strip" ref={measureStrip}
     onClick={e=>{if((e.target as HTMLElement).closest('button'))return;
       peekPinRef.current=!peekPinRef.current;if(!peekPinRef.current)showStrip(1400)}}>
    <span className="js-who truncate">{displayName||'—'}</span>

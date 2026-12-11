@@ -8,6 +8,31 @@ import AppKit
 #endif
 
 #if os(iOS)
+/// Set by the split view only while its sidebar is away: the screen in the detail offers the way back in its own bar.
+struct ShellShowSidebar { let action: () -> Void }
+private struct ShellShowSidebarKey: EnvironmentKey { static let defaultValue: ShellShowSidebar? = nil }
+extension EnvironmentValues {
+    var shellShowSidebar: ShellShowSidebar? {
+        get { self[ShellShowSidebarKey.self] }
+        set { self[ShellShowSidebarKey.self] = newValue }
+    }
+}
+
+/// The sidebar button of a native screen's navigation bar.
+private struct ShellSidebarItem: ViewModifier {
+    @Environment(\.shellShowSidebar) private var sidebar
+    func body(content: Content) -> some View {
+        content.toolbar {
+            if let sidebar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button(action: sidebar.action) { Image(systemName: "sidebar.leading") }
+                        .accessibilityLabel("القائمة")
+                }
+            }
+        }
+    }
+}
+
 // MARK: - A native screen laid over the web view that stays underneath it
 
 /// The web view is never taken out of the window (sign-in, MFA, live judging, the Mushaf, print and the shell's
@@ -22,6 +47,7 @@ struct MizanHost<Content: View>: View {
     @ViewBuilder var native: (_ openWeb: @escaping () -> Void) -> Content
     @State private var showWeb = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.shellShowSidebar) private var sidebar
 
     var body: some View {
         ZStack {
@@ -38,7 +64,7 @@ struct MizanHost<Content: View>: View {
             }
         }
         .overlay(alignment: .bottomLeading) {
-            if showWeb {
+            if showWeb && sidebar == nil {
                 Button { toggle(false) } label: {
                     Label("الشاشة الأصلية", systemImage: "rectangle.on.rectangle.angled")
                         .font(.subheadline.weight(.semibold))
@@ -51,6 +77,11 @@ struct MizanHost<Content: View>: View {
                 .padding(14)
                 .transition(.scale.combined(with: .opacity))
             }
+        }
+        // Split with the sidebar away: the web page gets the title bar, and the way back to the native screen sits in it.
+        .duoMenuBar(shown: showWeb && sidebar != nil, title: ShellBrand.name, open: { sidebar?.action() }) {
+            Button { toggle(false) } label: { Image(systemName: "rectangle.on.rectangle.angled") }
+                .accessibilityLabel("الشاشة الأصلية")
         }
     }
 
@@ -88,6 +119,7 @@ struct MizanContent: View {
                     .modifier(WebSlotEdges(edges: ignoredEdges))
                     // Web-first tab root: the Duo-closed rail keeps its capsule (search, bell), as the native screens had it.
                     .modifier(WebTabRail(active: placement == .tabs, hasButtons: { ShellRailButtons.drawsAny() }) { ShellRailButtons() })
+                    .duoTabLoading()
                     .transition(KitMotion.page(reduce: reduceMotion))
             }
         }
@@ -123,7 +155,7 @@ struct MizanNav<Content: View>: View {
         // The bar takes the screen's own colour: not the system's white or black, which showed as a band above and below.
         #if os(iOS)
         if embedded { content.toolbarBackground(KitTheme.background, for: .navigationBar) }
-        else { NavigationStack { content.toolbarBackground(KitTheme.background, for: .navigationBar) } }
+        else { NavigationStack { content.modifier(ShellSidebarItem()).toolbarBackground(KitTheme.background, for: .navigationBar) } }
         #else
         // The Mac window has no navigation bar of its own to colour: the screen's toolbar items join the window's toolbar.
         if embedded { content } else { NavigationStack { content } }

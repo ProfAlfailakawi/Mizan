@@ -68,12 +68,12 @@ export const Header: React.FC = () => {
       {/* شارة البيئة التجريبية وأدواتها انتقلت إلى `DemoBar` على مستوى التطبيق:
           الترويسة لا تُعرض لدور «مشغّل البثّ» أصلًا، فلا يصحّ أن يسكن فيها المخرج
           الوحيد من البيئة. وتكرارها هنا ضجيجٌ لا فائدة فيه. */}
-      <MihrabToggle ar={language==='ar'} className="mz-hd-wide hidden sm:inline-flex"/>
-      <AccessibilityButton className="mz-hd-wide hidden sm:inline-flex"/>
+      <MihrabToggle ar={language==='ar'} className="mz-hd-wide mz-hd-acct hidden sm:inline-flex"/>
+      <AccessibilityButton className="mz-hd-wide mz-hd-acct hidden sm:inline-flex"/>
       <NotificationCenter/>
-      <span className="hidden sm:contents"><LanguageSwitcher compact/>
+      <span className="mz-hd-acct hidden sm:contents"><LanguageSwitcher compact/>
       <AccountButton/></span>
-      <button onClick={logout} title={language==='ar'?'تسجيل الخروج':'Sign out'} aria-label={language==='ar'?'تسجيل الخروج':'Sign out'} className="hidden sm:grid ms-1 max-[340px]:ms-0 w-11 h-11 place-items-center rounded-xl border border-[#e3cfca] bg-[#F9F0EE] hover:bg-[var(--danger-soft)] text-[#8a4f45] shrink-0"><LogOut className="w-4 h-4"/></button>
+      <button onClick={logout} title={language==='ar'?'تسجيل الخروج':'Sign out'} aria-label={language==='ar'?'تسجيل الخروج':'Sign out'} className="mz-hd-acct hidden sm:grid ms-1 max-[340px]:ms-0 w-11 h-11 place-items-center rounded-xl border border-[#e3cfca] bg-[#F9F0EE] hover:bg-[var(--danger-soft)] text-[#8a4f45] shrink-0"><LogOut className="w-4 h-4"/></button>
     </div>
   </div>
   {/* على الجوال لا يتّسع السطر للاسم بجانب الأزرار فكان ينضغط حرفًا حرفًا: يأخذ سطرًا وحده. */}
