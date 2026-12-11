@@ -13,6 +13,8 @@
 		B7A1C2D3E4F5061728394A01 /* IdentitySheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7A1C2D3E4F5061728394A02 /* IdentitySheet.swift */; };
 		B7A1C2D3E4F5061728394A03 /* IdentitySheetLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7A1C2D3E4F5061728394A04 /* IdentitySheetLogic.swift */; };
 		AA06E4BE431E4D779FA84954 /* NativeShell.swift in Sources */ = {isa = PBXBuildFile; fileRef = 346F1CFFFA934658B9C42FF3 /* NativeShell.swift */; };
+		D00D00000000000000000004 /* DuoStand.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00D00000000000000000003 /* DuoStand.swift */; };
+		D00D00000000000000000002 /* DuoLayoutRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = D00D00000000000000000001 /* DuoLayoutRules.swift */; };
 		0C056A20D072873D88A1E9D8 /* NativeBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A90EBECAD72C5E80A2AD16A /* NativeBridge.swift */; };
 		6CA183D59E46AD669B8E7186 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2047B674A9A0E164288AD79D /* MainViewController.swift */; };
 		2FAD9763203C412B000D30F8 /* config.xml in Resources */ = {isa = PBXBuildFile; fileRef = 2FAD9762203C412B000D30F8 /* config.xml */; };
@@ -88,6 +90,8 @@
 		B7A1C2D3E4F5061728394A02 /* IdentitySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdentitySheet.swift; sourceTree = "<group>"; };
 		B7A1C2D3E4F5061728394A04 /* IdentitySheetLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IdentitySheetLogic.swift; sourceTree = "<group>"; };
 		346F1CFFFA934658B9C42FF3 /* NativeShell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeShell.swift; sourceTree = "<group>"; };
+		D00D00000000000000000003 /* DuoStand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoStand.swift; sourceTree = "<group>"; };
+		D00D00000000000000000001 /* DuoLayoutRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DuoLayoutRules.swift; sourceTree = "<group>"; };
 		1A90EBECAD72C5E80A2AD16A /* NativeBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NativeBridge.swift; sourceTree = "<group>"; };
 		2047B674A9A0E164288AD79D /* MainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
@@ -180,6 +184,8 @@
 				02EF54D2459FC995898D20A8 /* NetworkWatcher.swift */,
 				B7A1C2D3E4F5061728394A02 /* IdentitySheet.swift */,
 				346F1CFFFA934658B9C42FF3 /* NativeShell.swift */,
+				D00D00000000000000000003 /* DuoStand.swift */,
+				D00D00000000000000000001 /* DuoLayoutRules.swift */,
 				1A90EBECAD72C5E80A2AD16A /* NativeBridge.swift */,
 				0CEE3A01CC0DC2267B3D9593 /* OfflineBanner.swift */,
 				A1D0C0DE00000000000000E1 /* App.entitlements */,
@@ -383,6 +389,8 @@
 				B7A1C2D3E4F5061728394A01 /* IdentitySheet.swift in Sources */,
 				B7A1C2D3E4F5061728394A03 /* IdentitySheetLogic.swift in Sources */,
 				AA06E4BE431E4D779FA84954 /* NativeShell.swift in Sources */,
+				D00D00000000000000000004 /* DuoStand.swift in Sources */,
+				D00D00000000000000000002 /* DuoLayoutRules.swift in Sources */,
 				0C056A20D072873D88A1E9D8 /* NativeBridge.swift in Sources */,
 				6CA183D59E46AD669B8E7186 /* MainViewController.swift in Sources */,
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,

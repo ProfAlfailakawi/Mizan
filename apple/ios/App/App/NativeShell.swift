@@ -280,9 +280,16 @@ final class ShellModel: ObservableObject {
         if id == ShellScript.accountID { run("window.__nativeShell && window.__nativeShell.account()") }
         else if id == ShellScript.searchID { openSearch() }
         else if id.hasPrefix("n.") { select(id) }
-        else { select(id); run("window.__nativeShell && window.__nativeShell.dock(\(Self.quote(id)))") }
+        else {
+            select(id)
+            run("window.__nativeShell && window.__nativeShell.dock(\(Self.quote(id)))")
+            DuoTabLoading.shared.track(bridge.webView)
+        }
     }
-    func openSearch() { run("window.__nativeShell && window.__nativeShell.search()") }
+    func openSearch() {
+        run("window.__nativeShell && window.__nativeShell.search()")
+        DuoTabLoading.shared.track(bridge.webView)
+    }
 
     /// A destination asked for from outside the page (menu bar, ⌘ shortcut). Selected as a tap would be.
     func open(_ id: String) { whenSignedIn { self.request = ShellRequest(id: id) } }
@@ -561,6 +568,7 @@ struct ShellRoot: View {
         .onReceive(model.$pageReady) { ready in if ready { lift(after: 0.35) } }
         .onAppear { lift(after: 15) }   // never hold the page hostage
         .tint(Color("ShellAccent"))
+        .duoTypeCap()
         .environment(\.layoutDirection, .rightToLeft)
         .environment(\.locale, Locale(identifier: "ar-u-nu-latn"))
     }
@@ -765,34 +773,6 @@ struct ShellRow: View {
     }
 }
 
-/// Brings the sidebar back when it has slid away. Glass, like the system chrome.
-struct SidebarButton: View {
-    let action: () -> Void
-    var body: some View {
-        Button(action: { selectionHaptic(); action() }) {
-            Image(systemName: "sidebar.right")
-                .font(.system(size: 18, weight: .semibold))
-                .frame(width: 48, height: 48)
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(Color("ShellAccent"))
-        .modifier(GlassCircle())
-        .shadow(color: .black.opacity(0.12), radius: 10, y: 4)
-        .accessibilityLabel("القائمة")
-        .accessibilityHint("يُظهر الشريط الجانبي بكل الصفحات")
-    }
-}
-
-private struct GlassCircle: ViewModifier {
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular.interactive(), in: .circle)
-        } else {
-            content.background(.regularMaterial, in: Circle())
-        }
-    }
-}
-
 /// iPad, Mac and Duo open: a sidebar with every destination.
 struct SplitShell: View {
     @ObservedObject var model: ShellModel
@@ -832,22 +812,21 @@ struct SplitShell: View {
             }
             .navigationSplitViewColumnWidth(min: 240, ideal: hingeSidebarWidth ?? 280, max: max(340, hingeSidebarWidth ?? 0))
         } detail: {
+            let id = model.current ?? model.active ?? ""
             // Top and bottom only: the sidebar reports itself as a side safe area, so the page
             // stops at it rather than run underneath.
-            MizanContent(model: model, id: model.current ?? model.active ?? "", placement: .split, ignoredEdges: .vertical)
+            MizanContent(model: model, id: id, placement: .split, ignoredEdges: .vertical)
+                .environment(\.shellShowSidebar, visibility == .detailOnly ? ShellShowSidebar(action: showSidebar) : nil)
                 .toolbar(.hidden, for: .navigationBar)
-                .overlay(alignment: .bottom) {
-                    if visibility == .detailOnly {
-                        SidebarButton { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { visibility = .all } }
-                            .padding(16)
-                            .transition(.scale.combined(with: .opacity))
-                    }
+                // Web screens get a title bar with the sidebar button; native screens carry it in their own bar.
+                .duoMenuBar(shown: visibility == .detailOnly && MizanScreen.screen(for: id, role: MizanNative.shared.role) == nil,
+                            title: model.label(for: id), open: showSidebar) {
+                    ShellRailButtons(includeTabs: true)
                 }
         }
         .navigationSplitViewStyle(.balanced)
-        // The sidebar's «بحث سريع» stands in for the page header's while the sidebar is on screen.
-        .onAppear { model.setSplitSidebar(visibility != .detailOnly) }
-        .onChange(of: visibility) { v in model.setSplitSidebar(v != .detailOnly) }
+        // «بحث سريع» is in the sidebar, or in the title bar while the sidebar is away: the page header's copy steps aside.
+        .onAppear { model.setSplitSidebar(true) }
         .onDisappear { model.setSplitSidebar(false) }
         .background(HingeReader(sidebarWidth: $hingeSidebarWidth))
         .background(GeometryReader { g in
@@ -872,6 +851,11 @@ struct SplitShell: View {
             guard let r else { return }
             choose(r.id)
         }
+    }
+
+    private func showSidebar() {
+        selectionHaptic()
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { visibility = .all }
     }
 
     private func choose(_ id: String?) {
@@ -1053,15 +1037,17 @@ struct AppQuickAccessTipRow: View {
 struct ShellRailButtons: View {
     /// Off where the screen already has its own bell (مجال).
     var bell = true
+    /// The split view has no tab bar, so the bell shows even when alerts would be a tab on the iPhone.
+    var includeTabs = false
     @ObservedObject private var shell = ShellModel.shared
 
-    private var alerts: ShellNavItem? { Self.alerts(in: shell) }
+    private var alerts: ShellNavItem? { Self.alerts(in: shell, includeTabs: includeTabs) }
 
     /// The alerts destination for the bell, unless it is already a tab of its own.
-    static func alerts(in shell: ShellModel) -> ShellNavItem? {
+    static func alerts(in shell: ShellModel, includeTabs: Bool = false) -> ShellNavItem? {
         let keys = ["notification", "alert", "inbox", "bell", "إشعار", "تنبيه"]
         return shell.destinations.first { item in
-            !shell.tabs.contains(where: { $0.id == item.id })
+            (includeTabs || !shell.tabs.contains(where: { $0.id == item.id }))
                 && keys.contains { item.id.lowercased().contains($0) || item.label.contains($0) }
         }
     }
