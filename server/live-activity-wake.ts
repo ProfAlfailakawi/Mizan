@@ -55,15 +55,18 @@ export function changedCompetition(header: unknown): { organizationId: string; c
 }
 
 /**
- * Runs `run` at most once per `minIntervalMs`. Calls that arrive meanwhile share one later run, so no wake-up is lost;
- * the promise settles with the run that started after the call, and rejects when that run failed.
+ * Runs `run` at most once per `minIntervalMs`. Calls that arrive meanwhile share one later run, so no wake-up is lost
+ * (the caller records what changed before calling, and the run reads it when it starts).
+ * `join()` is for a request that must not be held: only the call that creates the pending run is its `owner` and waits
+ * for it (rejecting when it failed); every other call returns at once with `owner: false`, so a burst of events holds
+ * one connection, not eighty. Plain calls wait as before.
  */
 export function spacedRunner(run: () => Promise<void>, minIntervalMs: number, now: () => number = Date.now,
   wait: (ms: number) => Promise<void> = ms => new Promise(resolve => setTimeout(resolve, ms))) {
   let lastStart = -Infinity;
   let current: Promise<void> = Promise.resolve();
   let queued: Promise<void> | null = null;
-  return (): Promise<void> => queued ??= (async () => {
+  const trigger = (): Promise<void> => queued ??= (async () => {
     await current.catch(() => {});
     const gap = lastStart + minIntervalMs - now();
     if (gap > 0) await wait(gap);
@@ -72,6 +75,12 @@ export function spacedRunner(run: () => Promise<void>, minIntervalMs: number, no
     current = run();
     return current;
   })();
+  return Object.assign(trigger, {
+    join(): { owner: boolean; done: Promise<void> } {
+      const owner = !queued;
+      return { owner, done: owner ? trigger() : Promise.resolve() };
+    },
+  });
 }
 
 const SLOT_MS = 5 * 60 * 1000;

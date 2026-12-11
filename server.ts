@@ -469,19 +469,22 @@ async function startServer() {
   let nativePushStore:NativePushTokenStore|null=null;try{if(notificationCenter){nativePushStore=new NativePushTokenStore(notificationDir);const nativePush=createNativePush(nativePushStore,createApnsSender());notificationCenter.onPublished(n=>{void nativePush.deliver(n).catch(err=>console.warn('[apns] deliver failed',err instanceof Error?err.message:err))})}}catch(err){console.error('Native push disabled:',err)}
   // بطاقة ميزان على شاشة القفل تتحدّث من الخادم (APNs liveactivity). بلا APNS_* أو Firestore لا يعمل شيء.
   // Cloud Run لا يعطي المعالج إلا أثناء طلب، فيوقظ الإرسالَ حدثُ Firestore أو مهمّةُ النبض (/events و/heartbeat أدناه).
-  let liveActivity:LiveActivityService|null=null;try{if(firestoreRepository){liveActivity=createLiveActivityService({repo:firestoreRepository,sender:createApnsSender(),judgeKeys:uid=>{if(!identityGovernance)return [uid];const managed=identityGovernance.identityForUid(uid);if(!managed||!managed.grants.some(g=>g.role==='judge'||g.role==='head_judge'))return [];return [uid,managed.account.id,...managed.grants.map(g=>`judge-${g.id}`)]}})}}catch(err){console.error('Live Activity push disabled:',err)}
   const bookLiveHeartbeat=heartbeatBooker({accessToken:googleAccessToken});
+  let liveActivity:LiveActivityService|null=null;try{if(firestoreRepository){liveActivity=createLiveActivityService({repo:firestoreRepository,sender:createApnsSender(),onRegistered:()=>{void bookLiveHeartbeat().catch(()=>undefined)},judgeKeys:uid=>{if(!identityGovernance)return [uid];const managed=identityGovernance.identityForUid(uid);if(!managed||!managed.grants.some(g=>g.role==='judge'||g.role==='head_judge'))return [];return [uid,managed.account.id,...managed.grants.map(g=>`judge-${g.id}`)]}})}}catch(err){console.error('Live Activity push disabled:',err)}
   // التغيّرات تتجمّع حتى الدورة التالية، فلا تضيع دورةٌ ولا تتكرّر.
   const liveChanges=new Map<string,LiveChange>();
+  /* Un مسح كامل (النبض أو المؤقّت) يلغي الاكتفاء بالمسابقة المتغيّرة. */
+  let liveFullScan=false;
   const runLiveDispatch=spacedRunner(async()=>{
     if(!liveActivity?.configured())return;
     const changes=[...liveChanges.values()];liveChanges.clear();
-    const report=await liveActivity.tick({changes});
+    const full=liveFullScan||!changes.length;liveFullScan=false;
+    const report=await liveActivity.tick({changes,only:!full});
     // A run already under way (or a failed read) leaves the changes for the delivery that follows the 503.
-    if(report.skipped||report.failed){for(const c of changes)liveChanges.set(`${c.organizationId}/${c.competitionId}`,c);throw new Error('LIVE_ACTIVITY_RETRY')}
+    if(report.skipped||report.failed){for(const c of changes)liveChanges.set(`${c.organizationId}/${c.competitionId}`,c);if(full)liveFullScan=true;throw new Error('LIVE_ACTIVITY_RETRY')}
     if(report.alive>0)await bookLiveHeartbeat();
-  },5_000);
-  const liveTimer=setInterval(()=>{if(liveActivity?.configured())void runLiveDispatch().catch(()=>undefined)},Number(process.env.MIZAN_LIVE_ACTIVITY_POLL_MS||LIVE_POLL_MS));liveTimer.unref?.();
+  },20_000);
+  const liveTimer=setInterval(()=>{if(liveActivity?.configured()){liveFullScan=true;void runLiveDispatch().catch(()=>undefined)}},Number(process.env.MIZAN_LIVE_ACTIVITY_POLL_MS||LIVE_POLL_MS));liveTimer.unref?.();
 
   /*
    * الاتصالات الآلية: صندوق صادر متعدد القنوات. «داخل المنصّة» يعمل دائمًا عبر مركز الإشعارات؛
@@ -1091,9 +1094,14 @@ async function startServer() {
   app.post(['/api/live-activity/events','/api/live-activity/heartbeat'],liveTriggerOnly,async(req,res)=>{
     const change=changedCompetition(req.headers['ce-document']||req.headers['ce-subject']);
     if(change)liveChanges.set(`${change.organizationId}/${change.competitionId}`,change);
+    const heartbeat=req.path.endsWith('/heartbeat');
+    if(heartbeat)liveFullScan=true;
+    /* حدثٌ واحد فقط ينتظر الدورة؛ البقية تُسجَّل تغيّراتها وتعود فوراً، فلا تمتلئ خانات الخدمة الواحدة بحزمة كتابات. */
+    const {owner,done}=runLiveDispatch.join();
+    if(!owner)return res.status(204).end();
     try{
-      if(req.path.endsWith('/heartbeat'))await liveActivity?.sweepClaims();
-      await runLiveDispatch();
+      if(heartbeat)await liveActivity?.sweepClaims();
+      await done;
       res.status(204).end();
     }catch(err){console.warn('[live-activity] dispatch failed:',err instanceof Error?err.message:err);res.status(503).end()}
   });

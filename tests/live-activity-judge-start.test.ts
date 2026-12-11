@@ -272,3 +272,35 @@ test('contract: the states the server sends are the ones committed for Swift', (
   if (process.env.UPDATE_CONTRACT) writeFileSync(path, text);
   assert.equal(readFileSync(path, 'utf8'), text);
 });
+
+test('a burst of events: one request waits for the run, the other ninety-nine return at once', async () => {
+  let runs = 0, clock = 0;
+  const run = spacedRunner(async () => { runs++; }, 20_000, () => clock, async ms => { clock += ms; });
+  const joined = Array.from({ length: 100 }, () => run.join());
+  assert.equal(joined.filter(j => j.owner).length, 1);
+  await Promise.all(joined.map(j => j.done));
+  assert.equal(runs, 1);
+  // The next burst, after the run, again has exactly one owner, 20 s later.
+  const next = Array.from({ length: 100 }, () => run.join());
+  assert.equal(next.filter(j => j.owner).length, 1);
+  await Promise.all(next.map(j => j.done));
+  assert.equal(runs, 2);
+  assert.equal(clock, 20_000);
+});
+
+test('events look only at the changed competition; the heartbeat looks at all; registering books a heartbeat', async () => {
+  const docs = seed();
+  docs['organizations/org1/competitions/comp2'] = { competition: { status: 'live' } };
+  docs[`${LIVE_COLLECTION}/other`] = { uid: 'u2', token: TOKEN, organizationId: 'org1', competitionId: 'comp2', participantId: 'zz', createdAt: new Date(NOW).toISOString(), emailHash: 'x', language: 'ar' };
+  const repo = memoryRepo(docs);
+  let booked = 0;
+  const { sender, sent } = fakeSender();
+  const svc = createLiveActivityService({ repo, sender, now: () => NOW, onRegistered: () => { booked++; } });
+  await svc.register(me, { activityId: ACT, token: TOKEN, participantId: 'me', v: '2' });
+  assert.equal(booked, 1);
+  await svc.tick({ changes: [{ organizationId: 'org1', competitionId: 'comp1' }], only: true });
+  assert.deepEqual(sent.map(s => s.token), [TOKEN]);
+  assert.equal(repo.docs.has(`${LIVE_COLLECTION}/other`), true, 'comp2 card not read');
+  await svc.tick();
+  assert.equal(sent.length, 2, 'a full look reaches comp2 (its participant is gone, so it ends)');
+});

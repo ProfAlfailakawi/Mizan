@@ -104,6 +104,8 @@ export function createLiveActivityService(deps: {
   repo: LiveRepo; sender: ApnsSender; now?: () => number; log?: (msg: string) => void;
   /** The ids this signed-in account may appear under in a committee's `judgeIds` (empty: not a judge any more). */
   judgeKeys?: (uid: string) => string[];
+  /** Called after a card registers, so a heartbeat is booked even if nothing else changes (best effort). */
+  onRegistered?: () => void;
 }) {
   const clock = deps.now || Date.now;
   const log = deps.log || (m => console.warn(m));
@@ -195,6 +197,7 @@ export function createLiveActivityService(deps: {
     if (participantId && deviceId && deviceId.length <= 80) {
       await repo.createAtomically([{ path: ledgerPath(deviceId, participantId, clock()), data: { at } }]).catch(() => undefined);
     }
+    deps.onRegistered?.();
     return { ok: true };
   }
 
@@ -218,6 +221,7 @@ export function createLiveActivityService(deps: {
       participantId: str(grant.participantId), language: body?.language === 'en' ? 'en' : 'ar', createdAt: at, updatedAt: at,
       lastFingerprint: '', lastPushAt: '', emailHash: str(grant.emailHash), v: '2', lastKind: str(grant.kind),
     }, existing, str(grant.uid));
+    deps.onRegistered?.();
     return { ok: true };
   }
 
@@ -449,13 +453,18 @@ export function createLiveActivityService(deps: {
    * One look at every registered card, and, for the competitions that changed, remote starts. Never overlaps itself;
    * a failed read pushes nothing. `alive` counts cards that still need heartbeats.
    */
-  async function tick(options: { changes?: LiveChange[] } = {}): Promise<LiveReport> {
+  async function tick(options: { changes?: LiveChange[]; only?: boolean } = {}): Promise<LiveReport> {
     const report: LiveReport = { pushed: 0, ended: 0, started: 0, alive: 0, skipped: false };
     if (running || !sender.configured()) return { ...report, skipped: true };
     running = true;
     try {
       const now = clock();
-      const rows = await queryAll(LIVE_COLLECTION, {});
+      let rows = await queryAll(LIVE_COLLECTION, {});
+      // A Firestore event concerns one competition: only its cards are read again. The heartbeat looks at all of them.
+      if (options.only && options.changes?.length) {
+        const wanted = new Set(options.changes.map(c => `${c.organizationId}/${c.competitionId}`));
+        rows = rows.filter(r => wanted.has(`${str(r.data.organizationId)}/${str(r.data.competitionId)}`) || !ID.test(str(r.data.competitionId)));
+      }
       const cache = new Map<string, Promise<any>>();
       const once: Once = (key, read) => {
         if (!cache.has(key)) cache.set(key, read().catch(() => undefined));
