@@ -41,6 +41,8 @@ export type ClaimSyncOutcome =
 type AdminAuth = {
   setCustomUserClaims(uid: string, claims: Record<string, unknown> | null): Promise<void>;
   deleteUser?(uid: string): Promise<void>;
+  getUser?(uid: string): Promise<{ disabled?: boolean; tokensValidAfterTime?: string; multiFactor?: { enrolledFactors?: unknown[] }; customClaims?: Record<string, unknown> }>;
+  createCustomToken?(uid: string, developerClaims?: Record<string, unknown>): Promise<string>;
 };
 
 let authPromise: Promise<AdminAuth | null> | null = null;
@@ -256,4 +258,55 @@ export async function deleteFirebaseAuthUser(uid: string, injected?: AdminAuth |
     console.error('MIZAN account deletion: auth delete failed', { uid, code: errorCode(err) });
     return 'FAILED';
   }
+}
+
+/*
+ * «حسابٌ واحد» (server/identity-links.ts): ما يلزم الدخول بحساب أبل أو قوقل المربوط.
+ *
+ * حالة مستخدم Firebase تُقرأ عند كل ربطٍ ودخول: معطَّلٌ لا يدخل، ومن سجّل عاملًا ثانيًا لا يُفتح
+ * حسابه برمزٍ مخصّص يتجاوز ذلك العامل، وtokensValidAfterTime يتقدّم مع كل تغيير لكلمة المرور
+ * فيُسقط كل ربطٍ أقدم منه. تعذّر القراءة ⇒ null، والمستدعي يرفض.
+ */
+export type FirebaseUserSecurity = { disabled: boolean; mfaEnrolled: boolean; tokensValidAfterMs: number; claimRoles: string[]; privilegedClaim: boolean };
+
+/**
+ * أدوار المطالبات المخصّصة كما هي الآن في Firebase (قد تتأخّر مزامنتها عن السجل). أي مطالبة دورٍ
+ * تُقرأ: `role` و`roles`، وأي علمٍ إداريّ صريح (`admin`/`super_admin`/`staff`) يُعدّ امتيازًا.
+ */
+export function roleClaimsOf(claims: Record<string, unknown> | null | undefined): { roles: string[]; privileged: boolean } {
+  const c = claims || {};
+  const roles: string[] = [];
+  if (c.role !== undefined && c.role !== null) roles.push(String(c.role));
+  if (Array.isArray(c.roles)) for (const r of c.roles) roles.push(String(r));
+  else if (c.roles !== undefined && c.roles !== null) roles.push(String(c.roles));
+  const privileged = ['admin', 'super_admin', 'staff', 'isAdmin'].some(k => c[k] !== undefined && c[k] !== null && c[k] !== false);
+  return { roles, privileged };
+}
+
+export async function firebaseUserSecurity(uid: string, injected?: AdminAuth | null): Promise<FirebaseUserSecurity | null> {
+  if (!uid) return null;
+  const auth = injected === undefined ? await adminAuth() : injected;
+  if (!auth?.getUser) return null;
+  try {
+    const user = await auth.getUser(uid);
+    const validAfter = Date.parse(String(user.tokensValidAfterTime || ''));
+    const claims = roleClaimsOf(user.customClaims);
+    return { disabled: !!user.disabled, mfaEnrolled: (user.multiFactor?.enrolledFactors?.length || 0) > 0, tokensValidAfterMs: Number.isFinite(validAfter) ? validAfter : 0, claimRoles: claims.roles, privilegedClaim: claims.privileged };
+  } catch (err) {
+    console.error('MIZAN linked sign-in: user lookup failed', { code: errorCode(err) });
+    return null;
+  }
+}
+
+/**
+ * رمز دخولٍ مخصّص لمستخدم Firebase **القائم** نفسه، بلا مطالبات إضافية: رمز الجلسة الناتج يحمل
+ * مطالبات الحساب المكتوبة من سجل الهويات وبريده هو، لا شيئًا من أبل أو قوقل. لا يُسجَّل الرمز.
+ * يتطلّب أن يملك حساب تشغيل Cloud Run صلاحية iam.serviceAccounts.signBlob على نفسه.
+ */
+export async function mintFirebaseSignInToken(uid: string, injected?: AdminAuth | null): Promise<string> {
+  if (!uid) throw new Error('UID_REQUIRED');
+  const auth = injected === undefined ? await adminAuth() : injected;
+  if (!auth?.createCustomToken) throw new Error('CUSTOM_TOKEN_NOT_CONFIGURED');
+  try { return await auth.createCustomToken(uid); }
+  catch (err) { throw new Error(`CUSTOM_TOKEN_FAILED:${errorCode(err) || 'unknown'}`); }
 }

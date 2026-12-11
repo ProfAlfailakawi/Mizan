@@ -2,6 +2,7 @@ import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { StatCachedJson } from './stat-cache';
+import { rolesMayLink } from '../shared/linked-sign-in';
 
 /** Active identity roles. Legacy persisted authority is handled only by the migration guard below. */
 export type GovernanceRole=
@@ -51,6 +52,15 @@ const GRANT_MATRIX:Record<string,GovernanceRole[]>={
 
 const canonical=(v:unknown):string=>{if(v===null||typeof v!=='object')return JSON.stringify(v);if(Array.isArray(v))return `[${v.map(canonical).join(',')}]`;const o=v as Record<string,unknown>;return `{${Object.keys(o).sort().map(k=>`${JSON.stringify(k)}:${canonical(o[k])}`).join(',')}}`};
 const hash=(x:string)=>crypto.createHash('sha256').update(x).digest('hex');
+/*
+ * رمز مشاركة إعادة تعيين كلمة المرور يُحفظ بـ scrypt وملحٍ لكل طلب (لا بتجزئةٍ سريعة): الرمز يعطي
+ * صاحبه حقّ تغيير كلمة المرور، فيُعامَل معاملة كلمة المرور. الصيغة `scrypt$<salt>$<hex>`. ما حُفظ
+ * بالصيغة القديمة قبل هذا التغيير يُرفض، ويُصدر المراجع رابطًا جديدًا (الروابط قصيرة العمر أصلًا).
+ */
+const RESET_SCRYPT={N:16384,r:8,p:1,maxmem:64*1024*1024} as const;
+const resetShareDigest=(token:string,salt:string)=>crypto.scryptSync(token,salt,32,RESET_SCRYPT).toString('hex');
+const sealResetShare=(token:string)=>{const salt=crypto.randomBytes(16).toString('base64url');return `scrypt$${salt}$${resetShareDigest(token,salt)}`};
+const resetShareMatches=(token:string,sealed:string)=>{const m=/^scrypt\$([A-Za-z0-9_-]{22})\$([0-9a-f]{64})$/.exec(sealed);if(!m)return false;const a=Buffer.from(resetShareDigest(token,m[1]),'hex');const b=Buffer.from(m[2],'hex');return a.length===b.length&&crypto.timingSafeEqual(a,b)};
 const normalizeEmail=(x:string)=>x.trim().toLowerCase();
 const safeSegment=(v:string)=>v.replace(/[^a-zA-Z0-9._-]/g,'_').slice(0,120);
 export const operatorIdentityOrganizationId=(operatorId:string)=>`__operator__:${safeSegment(operatorId)}`;
@@ -326,13 +336,14 @@ export class IdentityGovernanceRepository{
     if(existingByUid&&existingByUid.organizationId!==inv.organizationId)throw new Error('CROSS_TENANT_IDENTITY_BLOCKED');
     const account=existingByUid||existingByEmail;
     const existingGrant=account&&s.grants.find(g=>g.accountId===account.id&&g.status==='ACTIVE'&&g.competitionId===inv.competitionId&&g.role===inv.requestedRole);
-    if(existingGrant){inv.status='ACTIVATED';delete inv.activationTokenHash;this.write(s);this.appendAudit({uid:base.uid,role:existingGrant.role,organizationId:existingGrant.organizationId},'IDENTITY_QR_REISSUE_ACTIVATED','Grant',existingGrant.id,'Reissued one-time QR confirmed the existing competition grant');return {account,grant:existingGrant,reissued:true};}
+    if(existingGrant){inv.status='ACTIVATED';delete inv.activationTokenHash;this.write(s);this.notifyPrivilegedGrant(base.uid,existingGrant.role);this.appendAudit({uid:base.uid,role:existingGrant.role,organizationId:existingGrant.organizationId},'IDENTITY_QR_REISSUE_ACTIVATED','Grant',existingGrant.id,'Reissued one-time QR confirmed the existing competition grant');return {account,grant:existingGrant,reissued:true};}
     const now=new Date().toISOString();
     const resolvedAccount:Account=account||{id:crypto.randomUUID(),uid:base.uid,organizationId:inv.organizationId,operatorId:inv.operatorId,email:inv.email,displayName:inv.displayName,status:'ACTIVE',createdAt:now,activatedFromInvitationId:inv.id};
     if(!account)s.accounts.unshift(resolvedAccount);
     else {if(!resolvedAccount.uid)resolvedAccount.uid=base.uid;if(inv.operatorId&&!resolvedAccount.operatorId)resolvedAccount.operatorId=inv.operatorId;}
     const grant:Grant={id:crypto.randomUUID(),accountId:resolvedAccount.id,organizationId:inv.organizationId,operatorId:inv.operatorId,competitionId:inv.competitionId,committeeId:inv.committeeId,role:inv.requestedRole,status:'ACTIVE',createdAt:now,createdBy:inv.createdBy,approvedBy:inv.approvedBy};
     inv.status='ACTIVATED';delete inv.activationTokenHash;s.grants.unshift(grant);this.write(s);
+    this.notifyPrivilegedGrant(base.uid,grant.role);
     this.appendAudit({uid:base.uid,role:grant.role,organizationId:grant.organizationId},'IDENTITY_ACTIVATED','Account',resolvedAccount.id,`One-time invitation bound to ${grant.competitionId||'organization'}`);
     return {account:resolvedAccount,grant};
   }
@@ -405,7 +416,7 @@ export class IdentityGovernanceRepository{
     const s=this.read();const account=s.accounts.find(a=>a.id===accountId&&a.status==='SUSPENDED');if(!account)throw new Error('ACCOUNT_NOT_SUSPENDED');this.assertManageableAccount(actor,s,account);
     account.status='ACTIVE';delete account.suspendedAt;delete account.suspendedBy;delete account.suspensionReason;let resumed=0;
     for(const g of s.grants)if(g.accountId===account.id&&g.status==='SUSPENDED'){if(this.isCompetitionClosed(s,g.organizationId,g.competitionId)&&!ARCHIVE_VISIBILITY_ROLES.has(g.role))continue;g.status='ACTIVE';resumed++}
-    this.write(s);this.appendAudit({...actor,organizationId:account.organizationId},'IDENTITY_ACCOUNT_RESUMED','Account',account.id,reason.trim());return {account,resumedGrants:resumed};
+    this.write(s);this.notifyPrivilegedAccount(s,account.id);this.appendAudit({...actor,organizationId:account.organizationId},'IDENTITY_ACCOUNT_RESUMED','Account',account.id,reason.trim());return {account,resumedGrants:resumed};
   }
 
   updateGrant(actor:ServerIdentity,grantId:string,input:{role:GovernanceRole;reason:string}){
@@ -413,12 +424,12 @@ export class IdentityGovernanceRepository{
     if(nextRole===grant.role)return {grant};if(!this.canManageRoleChange(actor,grant,nextRole))throw new Error('ROLE_GRANT_NOT_ALLOWED');if(grant.role==='org_admin')this.assertOrgAdminContinuity(s,grant,actor);this.assertCompetitionOpen(s,grant.organizationId,grant.competitionId,nextRole);
     if(s.grants.some(g=>g.id!==grant.id&&g.accountId===grant.accountId&&g.organizationId===grant.organizationId&&g.operatorId===grant.operatorId&&g.competitionId===grant.competitionId&&g.role===nextRole&&g.status==='ACTIVE'))throw new Error('ACCOUNT_ALREADY_ACTIVE_IN_COMPETITION');
     const previous=grant.role;grant.role=nextRole;for(const x of s.sessions)if(x.accountId===grant.accountId&&x.status==='ACTIVE'&&x.organizationId===grant.organizationId&&x.competitionId===grant.competitionId){x.status='REVOKED';x.revokedAt=new Date().toISOString();x.revokedBy=actor.uid;x.revocationReason='Grant role changed'}
-    this.write(s);this.appendAudit({...actor,organizationId:grant.organizationId},'IDENTITY_GRANT_UPDATED','Grant',grant.id,`${input.reason.trim()} · ${previous} -> ${nextRole}`);return {grant};
+    this.write(s);{const owner=s.accounts.find(a=>a.id===grant.accountId);if(owner?.uid)this.notifyPrivilegedGrant(owner.uid,nextRole)}this.notifyPrivilegedAccount(s,grant.accountId);this.appendAudit({...actor,organizationId:grant.organizationId},'IDENTITY_GRANT_UPDATED','Grant',grant.id,`${input.reason.trim()} · ${previous} -> ${nextRole}`);return {grant};
   }
 
   resumeGrant(actor:ServerIdentity,grantId:string,reason:string){
     if(!['super_admin','operator_owner','operator_admin','org_admin','comp_admin'].includes(actor.role))throw new Error('RESUME_NOT_ALLOWED');if(reason.trim().length<5)throw new Error('RESUME_REASON_REQUIRED');
-    const s=this.read();const {grant}=this.scopedGrant(actor,s,grantId);this.assertCompetitionOpen(s,grant.organizationId,grant.competitionId,grant.role);if(grant.status!=='SUSPENDED')throw new Error('GRANT_NOT_SUSPENDED');grant.status='ACTIVE';this.write(s);this.appendAudit({...actor,organizationId:grant.organizationId},'IDENTITY_GRANT_RESUMED','Grant',grant.id,reason);return {grant};
+    const s=this.read();const {grant}=this.scopedGrant(actor,s,grantId);this.assertCompetitionOpen(s,grant.organizationId,grant.competitionId,grant.role);if(grant.status!=='SUSPENDED')throw new Error('GRANT_NOT_SUSPENDED');grant.status='ACTIVE';this.write(s);this.notifyPrivilegedAccount(s,grant.accountId);this.appendAudit({...actor,organizationId:grant.organizationId},'IDENTITY_GRANT_RESUMED','Grant',grant.id,reason);return {grant};
   }
 
   reissueQr(actor:ServerIdentity,grantId:string){
@@ -487,6 +498,29 @@ export class IdentityGovernanceRepository{
    * يدل على اسم أو بريد بعد هذا المحو.
    * لا يُسمح بحذف حساب مالك المنصة ولا آخر مدير جهة فعّال، لئلا تبقى جهة بلا من يديرها.
    */
+  /*
+   * «حسابٌ واحد» (server/identity-links.ts): ما يحتاجه ربط حساب أبل أو قوقل، قراءةً فقط.
+   * الأدوار هنا كل تخويلٍ فعّال للحساب في كل الجهات والمسابقات، لتُستثنى أدوار إدارة المنصة
+   * وما يشترط التحقق بخطوتين أينما وقعت. لا يُكتب شيء ولا يُطابَق ببريد.
+   */
+  /** يُستدعى عند منح دورٍ غير عام (أو إعادة إصداره)، ليُسقط الخادم روابط أبل وقوقل للحساب. */
+  onPrivilegedGrant:((uid:string)=>void)|null=null;
+  private notifyPrivilegedGrant(uid:string,role:GovernanceRole){if(uid&&!rolesMayLink([role])){try{this.onPrivilegedGrant?.(uid)}catch{/* الإسقاط لا يعطّل التفعيل */}}}
+  /*
+   * كل مسارٍ ينتهي بدورٍ غير عام فعّالٍ على حساب (تفعيل، تغيير دور، استئناف تخويل أو حساب) يمرّ من هنا
+   * بعد الكتابة: إن بقي للحساب تخويلٌ فعّال بدورٍ غير عام أُسقطت روابطه، فلا يعود ربطٌ نائم بعد خفض الدور.
+   */
+  private notifyPrivilegedAccount(s:State,accountId:string){const account=s.accounts.find(a=>a.id===accountId);if(!account?.uid)return;const staff=s.grants.find(g=>g.accountId===accountId&&g.status==='ACTIVE'&&!rolesMayLink([g.role]));if(staff)this.notifyPrivilegedGrant(account.uid,staff.role)}
+  linkingProfile(uid:string):{active:boolean;roles:GovernanceRole[];displayName:string}|null{
+    if(!uid)return null;const s=this.peek();const accounts=s.accounts.filter(a=>a.uid===uid&&a.status==='ACTIVE'&&!a.deletedAt);if(!accounts.length)return null;
+    const ids=new Set(accounts.map(a=>a.id));const roles=[...new Set(s.grants.filter(g=>ids.has(g.accountId)&&g.status==='ACTIVE'&&!isRetiredIdentityRole(g.role)).map(g=>g.role))];
+    return {active:roles.length>0,roles,displayName:accounts[0].displayName};
+  }
+  /** سطر تدقيقٍ لحدث ربطٍ أو دخولٍ بحساب أبل أو قوقل، في سجل كل جهةٍ للحساب. بلا معرّف مزوّدٍ ولا بريد ولا رمز. */
+  appendIdentityLinkAudit(uid:string,action:string,reason:string){
+    if(!uid)return;const s=this.peek();const accounts=s.accounts.filter(a=>a.uid===uid);const seen=new Set<string>();
+    for(const a of accounts){if(seen.has(a.organizationId))continue;seen.add(a.organizationId);const role=s.grants.find(g=>g.accountId===a.id&&g.status==='ACTIVE')?.role||'participant';this.appendAudit({uid,role,organizationId:a.organizationId},action,'IdentityLink',a.id,reason)}
+  }
   selfDelete(uid:string){
     if(!uid)throw new Error('UID_REQUIRED');
     const s=this.read();const accounts=s.accounts.filter(a=>a.uid===uid&&!a.deletedAt);
@@ -589,15 +623,21 @@ export class IdentityGovernanceRepository{
   markPasswordResetIssued(actor:ServerIdentity,id:string,shareToken:string,linkExpiresAt:string){
     if(!shareToken||shareToken.length<20)throw new Error('PASSWORD_RESET_TOKEN_INVALID');this.authorizePasswordResetIssue(actor,id);
     const s=this.read();this.cleanup(s);const request=this.passwordResets(s).find(x=>x.id===id);if(!request)throw new Error('PASSWORD_RESET_REQUEST_NOT_FOUND');
-    request.status='ISSUED';request.issuedAt=new Date().toISOString();request.issuedBy=actor.uid;request.linkExpiresAt=linkExpiresAt;request.shareTokenHash=hash(shareToken);this.write(s);this.appendAudit({...actor,organizationId:request.organizationId},'PASSWORD_RESET_LINK_ISSUED','PasswordResetRequest',request.id,'One-time reset link issued to administrator for secure handoff');return {...request,shareTokenHash:undefined};
+    request.status='ISSUED';request.issuedAt=new Date().toISOString();request.issuedBy=actor.uid;request.linkExpiresAt=linkExpiresAt;request.shareTokenHash=sealResetShare(shareToken);this.write(s);this.appendAudit({...actor,organizationId:request.organizationId},'PASSWORD_RESET_LINK_ISSUED','PasswordResetRequest',request.id,'One-time reset link issued to administrator for secure handoff');return {...request,shareTokenHash:undefined};
   }
 
   validatePasswordResetShare(id:string,shareToken:string){
     const s=this.read();if(this.cleanup(s))this.write(s);const request=this.passwordResets(s).find(x=>x.id===id&&x.status==='ISSUED');if(!request||!request.shareTokenHash||!request.linkExpiresAt||new Date(request.linkExpiresAt).getTime()<=Date.now())throw new Error('PASSWORD_RESET_TOKEN_INVALID');
-    const candidate=hash(String(shareToken||''));const a=Buffer.from(candidate);const b=Buffer.from(request.shareTokenHash);if(a.length!==b.length||!crypto.timingSafeEqual(a,b))throw new Error('PASSWORD_RESET_TOKEN_INVALID');
+    if(!resetShareMatches(String(shareToken||''),request.shareTokenHash))throw new Error('PASSWORD_RESET_TOKEN_INVALID');
     return {valid:true,requestId:request.id,displayName:request.displayName,expiresAt:request.linkExpiresAt};
   }
 
+  /** صاحب طلب إعادة التعيين (للخادم وحده: إسقاط روابط أبل وقوقل)، لا يُعاد إلى أي واجهة. */
+  /*
+   * مالك طلب إعادة التعيين كما هو في سجل الحسابات (لا كما نُسخ في الطلب): يُطابَق الحساب بمعرّفه فقط،
+   * ويُرجَع uid الحساب نفسه. للخادم وحده (إسقاط روابط أبل وقوقل)، ولا يُعاد إلى أي واجهة.
+   */
+  accountUidForResetRequest(id:string){const s=this.peek();const accountId=this.passwordResets(s).find(x=>x.id===id)?.accountId;if(!accountId)return '';const account=s.accounts.find(a=>a.id===accountId);return account?.uid||''}
   consumePasswordResetShare(id:string,shareToken:string){
     this.validatePasswordResetShare(id,shareToken);const s=this.read();this.cleanup(s);const request=this.passwordResets(s).find(x=>x.id===id&&x.status==='ISSUED');if(!request)throw new Error('PASSWORD_RESET_TOKEN_INVALID');
     request.status='USED';request.usedAt=new Date().toISOString();delete request.shareTokenHash;this.write(s);this.appendAudit({uid:request.uid,role:'password_reset_user',organizationId:request.organizationId},'PASSWORD_RESET_COMPLETED','PasswordResetRequest',request.id,'User set a new password through one-time administrator-issued link');return {used:true,requestId:request.id};
