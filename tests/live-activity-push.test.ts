@@ -104,6 +104,10 @@ function memoryRepo(seed: Record<string, Record<string, unknown>> = {}) {
   const repo: LiveRepo & { docs: typeof docs; failGet?: boolean } = {
     docs,
     async get(path) { if (repo.failGet) throw new Error('FIRESTORE_UNAVAILABLE'); return docs.get(path) ?? null; },
+    async createAtomically(documents) {
+      if (documents.some(d => docs.has(d.path))) throw new Error('FIRESTORE_CONFLICT');
+      for (const d of documents) docs.set(d.path, d.data);
+    },
     async commitAtomically({ upserts = [], deletes = [] }) { for (const u of upserts) docs.set(u.path, u.data); for (const d of deletes) docs.delete(d); },
     async delete(path) { docs.delete(path); },
     async patchFields(path, fields) {
@@ -335,8 +339,9 @@ test('routes: 503 and nothing stored while APNs is not configured', async () => 
   const repo = memoryRepo(seed());
   const svc = createLiveActivityService({ repo, sender: createApnsSender({ env: () => ({}) }), now: () => NOW });
   const app = express(); app.use(express.json());
-  const requireParticipant = (req: any, _res: any, next: any) => { req.mizanIdentity = me; next(); };
-  registerLiveActivityRoutes(app, { requireParticipant, rateLimit: (_q, _s, n) => n(), service: () => svc });
+  const requireFollower = (req: any, _res: any, next: any) => { req.mizanIdentity = me; next(); };
+  const pass = (_q: any, _s: any, n: any) => n();
+  registerLiveActivityRoutes(app, { requireFollower, rateLimit: pass, openRateLimit: pass, service: () => svc });
   const server = app.listen(0);
   try {
     const port = (server.address() as any).port;

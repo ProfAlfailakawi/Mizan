@@ -59,10 +59,16 @@ final class MizanIntentsLogicTests: XCTestCase {
 
     func testLiveRegistrationHandsOverOnlyFourFields() throws {
         XCTAssertEqual(MizanLivePushToken.hex(Data([0x0a, 0xff, 0x00])), "0aff00")
-        let r = try XCTUnwrap(MizanLivePushToken.registration(activityID: "A-1", token: Data([1, 2]), participantID: "p1", english: false))
-        XCTAssertEqual(r, ["activityId": "A-1", "token": "0102", "participantId": "p1", "language": "ar"])
-        XCTAssertNil(MizanLivePushToken.registration(activityID: "A-1", token: Data([1]), participantID: " ", english: true))
-        XCTAssertNil(MizanLivePushToken.registration(activityID: "A-1", token: Data(), participantID: "p1", english: true))
+        let owner = MizanLivePushToken.Owner(role: "participant", participantID: "p1", competitionID: "c1", deviceID: "d1")
+        let r = try XCTUnwrap(MizanLivePushToken.registration(activityID: "A-1", token: "0102", claim: nil, owner: owner, english: false))
+        XCTAssertEqual(r, ["activityId": "A-1", "token": "0102", "participantId": "p1", "competitionId": "c1", "deviceId": "d1", "language": "ar", "v": "2"])
+        let judge = MizanLivePushToken.Owner(role: "head_judge", competitionID: "c1")
+        XCTAssertEqual(MizanLivePushToken.registration(activityID: "A-1", token: "01", claim: nil, owner: judge, english: true)?["role"], "judge")
+        XCTAssertEqual(MizanLivePushToken.registration(activityID: "A-1", token: "01", claim: "k", owner: nil, english: false), ["activityId": "A-1", "token": "01", "claim": "k", "language": "ar"])
+        XCTAssertNil(MizanLivePushToken.registration(activityID: "A-1", token: "01", claim: nil, owner: MizanLivePushToken.Owner(role: "participant", participantID: " "), english: true))
+        XCTAssertNil(MizanLivePushToken.registration(activityID: "A-1", token: "", claim: nil, owner: owner, english: true))
+        XCTAssertEqual(MizanLivePushToken.startRegistration(token: "01", owner: owner, os: 18)?["os"], "18")
+        XCTAssertNil(MizanLivePushToken.startRegistration(token: "01", owner: judge, os: 18))
     }
 
     /// The server's push must decode as the app's own state (ActivityKit uses the default JSONDecoder: dates since 2001).

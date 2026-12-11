@@ -212,7 +212,6 @@ struct MizanAlertsControl: ControlWidget {
 /// the deep green. The card keeps its own dark ground in light and dark appearance alike. Digits are always Latin.
 private enum LiveInk {
     static let secondary = Color.white.opacity(0.80)
-    static let track = Color.white.opacity(0.22)
 }
 
 private extension View {
@@ -221,32 +220,33 @@ private extension View {
 }
 
 private enum MizanLiveText {
-    static func title(_ s: MizanLiveState) -> String {
-        switch s.kind {
-        case .queue: return s.english ? "Your turn in the queue" : "دورك في الطابور"
-        case .session: return s.english ? "Your turn is on" : "دورك الآن"
-        case .panel: return s.english ? "Judging in progress" : "جلسة التحكيم جارية"
-        }
-    }
+    /// «دورك بعد 3», «تفضّل الآن», «اختبرت 7 من 20», «تم اختبارك» (MizanLiveState.headline).
     static func symbol(_ s: MizanLiveState) -> String {
         switch s.kind {
         case .queue: return "person.3.sequence.fill"
         case .session: return "checkmark.seal.fill"
         case .panel: return "scalemass.fill"
+        case .done: return "checkmark.circle.fill"
         }
     }
-    /// «قبلك 3» / «3 waiting · 12 done»
-    static func countLine(_ s: MizanLiveState) -> String {
-        switch s.kind {
-        case .queue: return s.english ? "\(s.count) before you" : "قبلك \(s.count)"
-        case .session: return s.english ? "Inside the committee" : "داخل اللجنة"
-        case .panel: return s.english ? "\(s.count) waiting · \(s.done) done" : "\(s.count) في الانتظار · \(s.done) منجز"
-        }
-    }
-    static func place(_ s: MizanLiveState) -> String { s.place }
     static func staleHint(_ english: Bool) -> String { english ? "Open the app to refresh" : "افتح التطبيق للتحديث" }
     static func timerCaption(_ s: MizanLiveState) -> String {
-        s.kind == .panel ? (s.english ? "Estimated" : "تقدير") : (s.english ? "Expected" : "المتوقع")
+        s.kind == .panel ? (s.english ? "Session" : "الجلسة") : (s.english ? "Expected" : "المتوقع")
+    }
+    /// The whole card as one VoiceOver sentence.
+    static func spoken(_ s: MizanLiveState, stale: Bool) -> String {
+        LiveSentence.join([s.english ? "Mizan" : "ميزان", s.headline, s.detail, stale ? staleHint(s.english) : ""], english: s.english)
+    }
+}
+
+/// The running clock of a card: a judge's session time counts up, a participant's expected turn counts down.
+private enum MizanLiveClock {
+    case up(Date), down(ClosedRange<Date>)
+    static func of(_ s: MizanLiveState, now: Date = Date()) -> MizanLiveClock? {
+        if s.kind == .panel { return s.startedAt.flatMap { $0 <= now ? .up($0) : nil } }
+        // One reading of the clock: a range whose start has passed its end would trap.
+        if s.kind == .queue, let end = s.timerEnd(at: now) { return .down(now...end) }
+        return nil
     }
 }
 
@@ -254,41 +254,62 @@ private enum MizanLiveText {
 struct MizanCompetitionLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: MizanLiveAttributes.self) { context in
-            MizanLiveCard(state: context.state, stale: context.isStale)
-                .padding(16)
-                .background(MizanPalette.field)
-                .activityBackgroundTint(MizanPalette.deep)
-                .activitySystemActionForegroundColor(MizanPalette.gold)
-                .widgetURL(MizanLink.url(context.state.destination))
+            LiveFamily {
+                MizanLiveSmallCard(state: context.state, stale: context.isStale)
+            } full: {
+                MizanLiveCard(state: context.state, stale: context.isStale)
+            }
+            .activityBackgroundTint(MizanPalette.deep)
+            .activitySystemActionForegroundColor(MizanPalette.gold)
+            .widgetURL(MizanLink.url(context.state.destination))
         } dynamicIsland: { context in
             let s = context.state
+            let stale = context.isStale
+            let link = MizanLink.url(s.destination)
             return DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) { MizanLiveGlyph(state: s).frame(width: 34, height: 34) }
+                DynamicIslandExpandedRegion(.leading) {
+                    Link(destination: link) { MizanLiveGlyph(state: s).frame(width: 34, height: 34) }
+                        .accessibilityLabel(Text(verbatim: s.english ? "Mizan" : "ميزان"))
+                }
                 DynamicIslandExpandedRegion(.trailing) {
-                    MizanLiveBigNumber(state: s).font(.title3.weight(.bold).monospacedDigit()).foregroundStyle(.white)
-                        .frame(maxWidth: 84, alignment: .trailing)
+                    Link(destination: link) {
+                        MizanLiveValue(state: s, stale: stale).font(.title3.weight(.bold)).foregroundStyle(.white)
+                            .frame(maxWidth: 84, alignment: .trailing)
+                    }
+                    .liveDirection(english: s.english).privacySensitive()
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    Text(MizanLiveText.title(s)).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(1)
+                    Link(destination: link) {
+                        Text(verbatim: s.headline).font(.subheadline.weight(.semibold)).foregroundStyle(.white).lineLimit(2).liveNumeric()
+                    }
+                    .liveDirection(english: s.english).liveTypeCap().privacySensitive()
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack(spacing: 8) {
-                        Text([MizanLiveText.countLine(s), MizanLiveText.place(s)].filter { !$0.isEmpty }.joined(separator: " · "))
-                            .font(.caption).foregroundStyle(LiveInk.secondary).lineLimit(2)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        if #available(iOS 17.0, *) { MizanLiveHideButton(english: s.english) }
+                        Link(destination: link) {
+                            Text(verbatim: stale ? MizanLiveText.staleHint(s.english) : s.detail)
+                                .font(.caption).foregroundStyle(stale ? MizanPalette.gold : LiveInk.secondary).lineLimit(2)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .privacySensitive()
+                        if #available(iOS 17.0, *), s.kind != .done { MizanLiveHideButton(english: s.english) }
                     }
+                    .liveDirection(english: s.english).liveTypeCap()
                 }
             } compactLeading: {
                 Image(systemName: MizanLiveText.symbol(s)).foregroundStyle(MizanPalette.gold)
+                    .accessibilityLabel(Text(verbatim: MizanLiveText.spoken(s, stale: stale)))
             } compactTrailing: {
-                MizanLiveCompactValue(state: s).font(.caption.weight(.semibold).monospacedDigit()).frame(maxWidth: 48)
+                MizanLiveCompactValue(state: s, stale: stale).font(.caption.weight(.semibold)).frame(maxWidth: 48)
+                    .liveDirection(english: s.english).liveTypeCap().privacySensitive()
             } minimal: {
-                Image(systemName: MizanLiveText.symbol(s)).foregroundStyle(MizanPalette.gold)
+                Image(systemName: stale ? "arrow.triangle.2.circlepath" : MizanLiveText.symbol(s)).foregroundStyle(MizanPalette.gold)
+                    .accessibilityLabel(Text(verbatim: MizanLiveText.spoken(s, stale: stale)))
             }
             .keylineTint(MizanPalette.gold)
-            .widgetURL(MizanLink.url(s.destination))
+            .widgetURL(link)
         }
+        .liveSmallFamily()
     }
 }
 
@@ -306,19 +327,28 @@ private struct MizanLiveHideButton: View {
     }
 }
 
-/// The big number: the time left when the page gave one, else the count.
+/// The value beside the headline: the clock when the card has one, else the count. An old reading shows no number.
 @available(iOS 16.2, *)
-private struct MizanLiveBigNumber: View {
+private struct MizanLiveValue: View {
     let state: MizanLiveState
+    let stale: Bool
     var body: some View {
-        let now = Date()   // one reading of the clock: a range whose start has passed its end would trap
-        if let end = state.timerEnd(at: now) {
-            Text(timerInterval: now...end, pauseTime: nil, countsDown: true, showsHours: false)
-                .monospacedDigit().multilineTextAlignment(.trailing).latinDigits()
-        } else if state.kind == .session {
-            Image(systemName: "checkmark").foregroundStyle(MizanPalette.gold)
+        if stale {
+            Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(MizanPalette.gold)
+                .accessibilityLabel(Text(verbatim: MizanLiveText.staleHint(state.english)))
+        } else if let clock = MizanLiveClock.of(state) {
+            Group {
+                switch clock {
+                case .up(let start): Text(start, style: .timer)
+                case .down(let range): Text(timerInterval: range, pauseTime: nil, countsDown: true, showsHours: false)
+                }
+            }
+            .monospacedDigit().multilineTextAlignment(.trailing).latinDigits()
+            .accessibilityLabel(Text(verbatim: MizanLiveText.timerCaption(state)))
+        } else if state.kind == .session || state.kind == .done {
+            Image(systemName: "checkmark").foregroundStyle(MizanPalette.gold).accessibilityHidden(true)
         } else {
-            Text(verbatim: String(state.count)).monospacedDigit()
+            Text(verbatim: String(state.kind == .panel ? state.done : state.count)).liveNumeric()
         }
     }
 }
@@ -326,20 +356,33 @@ private struct MizanLiveBigNumber: View {
 @available(iOS 16.2, *)
 private struct MizanLiveCompactValue: View {
     let state: MizanLiveState
+    let stale: Bool
     var body: some View {
-        if state.kind == .session { Image(systemName: "checkmark").foregroundStyle(MizanPalette.gold) }
-        else { Text(verbatim: String(state.count)).monospacedDigit() }
+        if stale {
+            Image(systemName: "arrow.triangle.2.circlepath").foregroundStyle(MizanPalette.gold)
+                .accessibilityLabel(Text(verbatim: MizanLiveText.staleHint(state.english)))
+        } else if state.kind == .session || state.kind == .done {
+            Image(systemName: "checkmark").foregroundStyle(MizanPalette.gold)
+        } else if state.kind == .panel, let total = state.total, total > 0 {
+            Text(verbatim: "\(state.done)/\(total)").liveNumeric()
+        } else {
+            Text(verbatim: String(state.count)).liveNumeric()
+        }
     }
 }
 
 @available(iOS 16.2, *)
 private struct MizanLiveGlyph: View {
     let state: MizanLiveState
+    @Environment(\.isLuminanceReduced) private var dimmed
     var body: some View {
         ZStack {
-            Circle().fill(Color.white.opacity(0.14))
-            Image(systemName: MizanLiveText.symbol(state)).font(.system(size: 15, weight: .bold)).foregroundStyle(MizanPalette.gold)
+            Circle().fill(Color.white.opacity(dimmed ? 0.06 : 0.14))
+            Image(systemName: MizanLiveText.symbol(state)).font(.subheadline.weight(.bold))
+                .foregroundStyle(LiveDim.color(MizanPalette.gold, dimmed))
         }
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
+        .accessibilityHidden(true)
     }
 }
 
@@ -348,38 +391,66 @@ private struct MizanLiveCard: View {
     let state: MizanLiveState
     let stale: Bool
     @Environment(\.dynamicTypeSize) private var type
+    @Environment(\.isLuminanceReduced) private var dimmed
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .center, spacing: 12) {
-                MizanLiveGlyph(state: state).frame(width: 40, height: 40)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(state.english ? "Mizan" : "ميزان").font(.caption.weight(.semibold)).foregroundStyle(MizanPalette.gold)
-                    Text(MizanLiveText.title(state)).font(.headline).foregroundStyle(.white)
-                        .lineLimit(type.isAccessibilitySize ? 3 : 2).fixedSize(horizontal: false, vertical: true)
+                if !type.isAccessibilitySize { MizanLiveGlyph(state: state).frame(width: 40, height: 40) }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: state.english ? "Mizan" : "ميزان").font(.caption.weight(.semibold)).foregroundStyle(LiveDim.color(MizanPalette.gold, dimmed))
+                    Text(verbatim: state.headline).font(.headline).foregroundStyle(.white)
+                        .lineLimit(2).minimumScaleFactor(0.8).liveNumeric()
+                    if !type.isAccessibilitySize, !state.detail.isEmpty {
+                        Text(verbatim: state.detail).font(.subheadline).foregroundStyle(LiveInk.secondary).lineLimit(2)
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 VStack(alignment: .trailing, spacing: 2) {
-                    MizanLiveBigNumber(state: state).font(.title2.weight(.bold).monospacedDigit()).foregroundStyle(.white)
-                    if state.timerEnd() != nil {
-                        Text(MizanLiveText.timerCaption(state)).font(.caption2).foregroundStyle(LiveInk.secondary)
+                    MizanLiveValue(state: state, stale: stale).font(.title2.weight(.bold)).foregroundStyle(.white)
+                    if !stale, MizanLiveClock.of(state) != nil {
+                        Text(verbatim: MizanLiveText.timerCaption(state)).font(.caption2).foregroundStyle(LiveInk.secondary)
                     }
                 }
-                .frame(minWidth: 56, alignment: .trailing)
+                .frame(minWidth: 56, maxWidth: 96, alignment: .trailing)
             }
-            Text([MizanLiveText.countLine(state), MizanLiveText.place(state)].filter { !$0.isEmpty }.joined(separator: " · "))
-                .font(.subheadline).foregroundStyle(LiveInk.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            .liveSpoken(MizanLiveText.spoken(state, stale: stale))
+            // The turn is one person's own: the system's redaction applies where it applies it.
+            .privacySensitive()
             HStack(spacing: 8) {
                 if stale {
-                    Label(MizanLiveText.staleHint(state.english), systemImage: "arrow.triangle.2.circlepath").font(.caption2).foregroundStyle(MizanPalette.gold)
+                    Label(MizanLiveText.staleHint(state.english), systemImage: "arrow.triangle.2.circlepath").font(.caption2)
+                        .foregroundStyle(MizanPalette.gold).accessibilityHidden(true)
                 }
                 Spacer(minLength: 0)
-                if #available(iOS 17.0, *) { MizanLiveHideButton(english: state.english) }
+                if #available(iOS 17.0, *), state.kind != .done { MizanLiveHideButton(english: state.english) }
             }
         }
-        // The queue position is about one person: the system's own redaction applies where it applies it.
+        .padding(16)
+        .background(dimmed ? AnyShapeStyle(LiveDim.background(MizanPalette.deep, true)) : AnyShapeStyle(MizanPalette.field))
+        .liveDirection(english: state.english)
+        .liveTypeCap()
+    }
+}
+
+/// Apple Watch Smart Stack and CarPlay: the one line that matters, and the committee or hall under it.
+@available(iOS 16.2, *)
+private struct MizanLiveSmallCard: View {
+    let state: MizanLiveState
+    let stale: Bool
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(state.english ? "Mizan" : "ميزان", systemImage: MizanLiveText.symbol(state))
+                .font(.caption2.weight(.semibold)).foregroundStyle(MizanPalette.gold)
+            Text(verbatim: state.headline).font(.headline).foregroundStyle(.white).lineLimit(2).minimumScaleFactor(0.7).liveNumeric()
+            Text(verbatim: stale ? MizanLiveText.staleHint(state.english) : state.detail)
+                .font(.caption2).foregroundStyle(stale ? MizanPalette.gold : LiveInk.secondary).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .padding(8)
+        .liveSpoken(MizanLiveText.spoken(state, stale: stale))
         .privacySensitive()
-        .latinDigits()
-        .environment(\.layoutDirection, state.english ? .leftToRight : .rightToLeft)
+        .liveDirection(english: state.english)
+        .liveTypeCap()
     }
 }
 #endif

@@ -10,6 +10,6 @@ let package = Package(
     targets: [
         .target(name: "NativeKit", path: "Sources/NativeKit"),
         .target(name: "MizanLogic", dependencies: ["NativeKit"], path: "Sources/MizanLogic"),
-        .testTarget(name: "NativeCoreTests", dependencies: ["NativeKit", "MizanLogic"], path: "Tests/NativeCoreTests"),
+        .testTarget(name: "NativeCoreTests", dependencies: ["NativeKit", "MizanLogic"], path: "Tests/NativeCoreTests", exclude: ["live-activity-states.json"]),
     ]
 )

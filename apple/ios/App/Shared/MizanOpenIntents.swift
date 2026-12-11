@@ -71,9 +71,16 @@ struct OpenMizanAlertsIntent: AppIntent {
 #if canImport(ActivityKit) && os(iOS)
 import ActivityKit
 
+/// Installed by the app: ends the cards and waits until the server has been told (the intent runs in the background, with no
+/// page loaded). In the widget extension it has no handler.
+@MainActor
+enum MizanLiveHideRouter {
+    static var handler: (() async -> Void)?
+}
+
 /// «إخفاء» inside the Live Activity: ends the card now and keeps it hidden for this event (MizanLiveDismissal). Runs in the
-/// app's process (LiveActivityIntent), in the background: the app does not open. The server stops following the card once it
-/// ends (the app unregisters its token).
+/// app's process (LiveActivityIntent), in the background: the app does not open. The app also tells the server to stop
+/// following it, directly (no WebView).
 @available(iOS 17.0, *)
 struct HideMizanLiveCardIntent: LiveActivityIntent {
     static let title: LocalizedStringResource = "إخفاء بطاقة ميزان"
@@ -88,7 +95,8 @@ struct HideMizanLiveCardIntent: LiveActivityIntent {
             let event = UserDefaults.standard.string(forKey: MizanLiveDismissal.eventKey) ?? ""
             UserDefaults.standard.set(MizanLiveDismissal.token(kind, event: event), forKey: MizanLiveDismissal.key)
         }
-        for activity in running { await activity.end(nil, dismissalPolicy: .immediate) }
+        if let handler = await MizanLiveHideRouter.handler { await handler() }
+        else { for activity in running { await activity.end(nil, dismissalPolicy: .immediate) } }
         return .result()
     }
 }

@@ -115,10 +115,10 @@ export function NativeDataPublisher({ ar }: { ar: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [native, admin]);
 
-  // Lock Screen turn card: the app hands its ActivityKit token here and the page registers it with the participant's own session.
-  const participantSignedIn = native && !IS_DEMO_SESSION && currentUser.role === 'participant' && !!currentUser.id && currentUser.id !== 'unauthenticated';
+  // Lock Screen card: the app hands its ActivityKit token here and the page registers it with the person's own session.
+  const followerSignedIn = native && !IS_DEMO_SESSION && ['participant', 'judge', 'head_judge'].includes(currentUser.role) && !!currentUser.id && currentUser.id !== 'unauthenticated';
   useEffect(() => {
-    if (!participantSignedIn) return;
+    if (!followerSignedIn) return;
     return installNativeLiveActivityBridge(async (path, body) => {
       const user = auth.currentUser;
       if (!user) throw new Error('IDENTITY_REQUIRED');
@@ -127,7 +127,7 @@ export function NativeDataPublisher({ ar }: { ar: boolean }) {
       if (!r.ok) throw new Error(`HTTP_${r.status}`);
       return r.json().catch(() => ({}));
     });
-  }, [participantSignedIn, currentUser.id]);
+  }, [followerSignedIn, currentUser.id]);
 
   useEffect(() => () => { if (native) clearNativeData(); }, [native]);
   return null;

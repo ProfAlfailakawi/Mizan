@@ -1,0 +1,40 @@
+{
+  "queue": {
+    "kind": "queue",
+    "english": false,
+    "place": "القاعة 2",
+    "count": 1,
+    "done": 0,
+    "asOf": 818586000,
+    "committee": "اللجنة الأولى",
+    "expected": 818586960
+  },
+  "session": {
+    "kind": "session",
+    "english": false,
+    "place": "القاعة 2",
+    "count": 0,
+    "done": 0,
+    "asOf": 818586000,
+    "committee": "اللجنة الأولى"
+  },
+  "done": {
+    "kind": "done",
+    "english": false,
+    "place": "",
+    "count": 0,
+    "done": 0,
+    "asOf": 818586000
+  },
+  "panel": {
+    "kind": "panel",
+    "english": false,
+    "place": "اللجنة الأولى",
+    "count": 2,
+    "done": 7,
+    "total": 10,
+    "asOf": 818586000,
+    "startedAt": 818585640,
+    "expected": 818587200
+  }
+}
