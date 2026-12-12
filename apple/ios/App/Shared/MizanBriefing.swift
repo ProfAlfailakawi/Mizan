@@ -227,6 +227,10 @@ struct MizanLiveState: Codable, Hashable {
         }
     }
 
+    /// True when `current` (what the card shows now, possibly pushed by the server) was read after this reading, so applying this
+    /// one would put older numbers over newer ones. The app then leaves the card to the newer state.
+    func isOlder(than current: MizanLiveState) -> Bool { asOf < current.asOf }
+
     /// A reading from the app carries no call-in time; the server's is kept while the same person is inside.
     func keeping(_ old: MizanLiveState) -> MizanLiveState {
         guard kind == .panel, old.kind == .panel, startedAt == nil, done == old.done, total == old.total else { return self }

@@ -101,27 +101,32 @@ test('sender: liveactivity push type and topic', async () => {
 
 function memoryRepo(seed: Record<string, Record<string, unknown>> = {}) {
   const docs = new Map(Object.entries(seed));
+  // Like Firestore's update time: every write to a document gives it a new version.
+  const versions = new Map<string, number>();
+  const touch = (path: string) => versions.set(path, (versions.get(path) ?? 0) + 1);
   const repo: LiveRepo & { docs: typeof docs; failGet?: boolean } = {
     docs,
     async get(path) { if (repo.failGet) throw new Error('FIRESTORE_UNAVAILABLE'); return docs.get(path) ?? null; },
     async createAtomically(documents) {
       if (documents.some(d => docs.has(d.path))) throw new Error('FIRESTORE_CONFLICT');
-      for (const d of documents) docs.set(d.path, d.data);
+      for (const d of documents) { docs.set(d.path, d.data); touch(d.path); }
     },
-    async commitAtomically({ upserts = [], deletes = [] }) { for (const u of upserts) docs.set(u.path, u.data); for (const d of deletes) docs.delete(d); },
+    async commitAtomically({ upserts = [], deletes = [] }) { for (const u of upserts) { docs.set(u.path, u.data); touch(u.path); } for (const d of deletes) docs.delete(d); },
     async delete(path) { docs.delete(path); },
-    async patchFields(path, fields) {
+    async patchFields(path, fields, ifVersion) {
       const current = docs.get(path);
       if (!current) throw new Error('FIRESTORE_NOT_FOUND');
+      if (ifVersion !== undefined && ifVersion !== String(versions.get(path) ?? 0)) throw new Error('FIRESTORE_CONFLICT');
       docs.set(path, { ...current, ...fields });
+      touch(path);
     },
     async queryEquals(collection, equals, limit = 500, after) {
-      const out: { path: string; data: Record<string, unknown> }[] = [];
+      const out: { path: string; data: Record<string, unknown>; version?: string }[] = [];
       for (const path of [...docs.keys()].sort()) {
         const data = docs.get(path)!;
         const parent = path.split('/').slice(0, -1).join('/');
         if (parent !== collection || (after !== undefined && path <= after)) continue;
-        if (Object.entries(equals).every(([k, v]) => data[k] === v)) out.push({ path, data });
+        if (Object.entries(equals).every(([k, v]) => data[k] === v)) out.push({ path, data, version: String(versions.get(path) ?? 0) });
       }
       return out.slice(0, limit);
     },
@@ -199,6 +204,18 @@ test('look: pushes a change once, then ends and forgets when the turn is over', 
   now += 60_000; await svc.tick();
   assert.equal(sent[2].event, 'end');
   assert.equal((await repo.queryEquals(LIVE_COLLECTION, {})).length, 0);
+});
+
+test('look: two instances reading the same card at once send it once (the claim fails for the second)', async () => {
+  const repo = memoryRepo(seed());
+  const first = fakeSender(), second = fakeSender();
+  const a = createLiveActivityService({ repo, sender: first.sender, now: () => NOW });
+  const b = createLiveActivityService({ repo, sender: second.sender, now: () => NOW });
+  await a.register(me, body);
+  await Promise.all([a.tick(), b.tick()]);
+  assert.equal(first.sent.length + second.sent.length, 1, 'one push for one change, not one per instance');
+  const [row] = await repo.queryEquals(LIVE_COLLECTION, {});
+  assert.ok(row.data.lastFingerprint, 'the winner recorded what it sent');
 });
 
 test('look: a failed read pushes nothing; a dead token is forgotten; a re-assigned document ends the card', async () => {

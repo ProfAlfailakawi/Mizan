@@ -81,6 +81,8 @@ final class MizanLive {
         for id in plan.end where !(state == nil && finished != nil) { kit.end(kit.activity(id)) }
         guard decision.show, var state, kit.enabled else { return }
         if let same = kit.activity(plan.keep) {
+            // A reading older than what the card already shows (the server pushed meanwhile) never replaces it.
+            if state.isOlder(than: same.content.state) { return }
             state = state.keeping(same.content.state)
             kit.update(same, content: content(state))
         } else {

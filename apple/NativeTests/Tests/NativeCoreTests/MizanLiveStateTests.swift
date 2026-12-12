@@ -119,6 +119,15 @@ final class MizanLiveStateTests: XCTestCase {
         XCTAssertEqual(states["queue"]?.committee, "اللجنة الأولى")
     }
 
+    /// A reading from the app that is older than what the card already shows (the server pushed meanwhile) must not replace it.
+    func testAnOlderReadingNeverReplacesANewerCard() throws {
+        let older = try XCTUnwrap(MizanLiveState.make(from: participant(), now: now))
+        let newer = try XCTUnwrap(MizanLiveState.make(from: participant(status: "in_session"), now: now.addingTimeInterval(30)))
+        XCTAssertTrue(older.isOlder(than: newer), "even when the newer card is of another kind")
+        XCTAssertFalse(newer.isOlder(than: older))
+        XCTAssertFalse(older.isOlder(than: older), "the same instant is applied, as before")
+    }
+
     func testRoundTrips() throws {
         let s = try XCTUnwrap(MizanLiveState.make(from: participant(), now: now))
         XCTAssertEqual(try JSONDecoder().decode(MizanLiveState.self, from: JSONEncoder().encode(s)), s)
