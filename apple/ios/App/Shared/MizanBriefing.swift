@@ -227,6 +227,14 @@ struct MizanLiveState: Codable, Hashable {
         }
     }
 
+    /// How far behind a card the app's reading may be before it is dropped. The card's `asOf` may be the server's clock and the
+    /// reading's the phone's, so only a clear gap counts as «older»; a phone clock a little behind never silences the app.
+    static let clockTolerance: TimeInterval = 120
+
+    /// True when `current` (what the card shows now, possibly pushed by the server) was read clearly after this reading, so applying
+    /// this one would put older numbers over newer ones. The app then leaves the card to the newer state.
+    func isOlder(than current: MizanLiveState) -> Bool { current.asOf.timeIntervalSince(asOf) > Self.clockTolerance }
+
     /// A reading from the app carries no call-in time; the server's is kept while the same person is inside.
     func keeping(_ old: MizanLiveState) -> MizanLiveState {
         guard kind == .panel, old.kind == .panel, startedAt == nil, done == old.done, total == old.total else { return self }

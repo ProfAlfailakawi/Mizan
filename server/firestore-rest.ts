@@ -1,7 +1,7 @@
 import {googleAccessToken} from './google-oauth';
 
 type FirestoreValue={nullValue?:null;booleanValue?:boolean;integerValue?:string;doubleValue?:number;stringValue?:string;arrayValue?:{values?:FirestoreValue[]};mapValue?:{fields?:Record<string,FirestoreValue>}};
-type FirestoreDocument={name:string;fields?:Record<string,FirestoreValue>};
+type FirestoreDocument={name:string;fields?:Record<string,FirestoreValue>;updateTime?:string};
 
 const encodeValue=(value:unknown):FirestoreValue=>{
   if(value===null||value===undefined)return {nullValue:null};
@@ -93,12 +93,16 @@ export class FirestoreRestRepository{
    * Update only the named top-level fields of an existing document (Firestore update mask).
    * Fields not listed keep whatever another writer set meanwhile — no stale full-document overwrite.
    */
-  async patchFields(path:string,fields:Record<string,unknown>){
+  async patchFields(path:string,fields:Record<string,unknown>,ifVersion?:string){
     const keys=Object.keys(fields);if(!keys.length)return;
     const token=await this.tokenProvider();
-    const writes=[{update:{name:this.name(path),fields:encodeFields(fields)},updateMask:{fieldPaths:keys.map(k=>/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)?k:`\`${k.replace(/`/g,'')}\``)},currentDocument:{exists:true}}];
+    const writes=[{update:{name:this.name(path),fields:encodeFields(fields)},updateMask:{fieldPaths:keys.map(k=>/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)?k:`\`${k.replace(/`/g,'')}\``)},currentDocument:ifVersion?{updateTime:ifVersion}:{exists:true}}];
     const response=await fetch(`${this.root}:commit`,{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify({writes}),signal:AbortSignal.timeout(12000)});
-    if(!response.ok){const code=response.status===404||response.status===400?'FIRESTORE_NOT_FOUND':response.status===409?'FIRESTORE_CONFLICT':response.status===401||response.status===403?'FIRESTORE_PERMISSION_DENIED':'FIRESTORE_UNAVAILABLE';throw new Error(code)}
+    if(!response.ok){
+      /* A failed updateTime precondition is HTTP 400 FAILED_PRECONDITION (409 is ABORTED, contention); 404 is NOT_FOUND. Without ifVersion, 400 keeps its old meaning. */
+      let status='';if(ifVersion){try{status=String(((await response.json()) as {error?:{status?:string}})?.error?.status||'')}catch{}}
+      const conflict=ifVersion?(response.status===409||response.status===412||(response.status===400&&status==='FAILED_PRECONDITION')):response.status===409;
+      const code=conflict?'FIRESTORE_CONFLICT':response.status===404||(response.status===400&&!ifVersion)?'FIRESTORE_NOT_FOUND':response.status===401||response.status===403?'FIRESTORE_PERMISSION_DENIED':'FIRESTORE_UNAVAILABLE';throw new Error(code)}
   }
 
   async createAtomically(documents:{path:string;data:Record<string,unknown>}[]){
@@ -146,7 +150,7 @@ export class FirestoreRestRepository{
    * single-field indexes serve it; no composite index to deploy). Empty `equals` = the first `limit` documents.
    * Ordered by document name; `after` (a document path from the previous page) continues past it, so a caller can page through all.
    */
-  async queryEquals(collectionPath:string,equals:Record<string,string|number|boolean>,limit=500,after?:string):Promise<{path:string;data:Record<string,unknown>}[]>{
+  async queryEquals(collectionPath:string,equals:Record<string,string|number|boolean>,limit=500,after?:string):Promise<{path:string;data:Record<string,unknown>;version?:string}[]>{
     const segments=collectionPath.split('/').filter(Boolean);if(!segments.length||segments.length%2!==1)throw new Error('FIRESTORE_BAD_COLLECTION');
     const collectionId=segments[segments.length-1];const parent=segments.slice(0,-1).join('/');
     const encoded=encodeFields(equals);
@@ -155,10 +159,10 @@ export class FirestoreRestRepository{
     const token=await this.tokenProvider();
     const response=await fetch(`${parent?this.url(parent):this.root}:runQuery`,{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify({structuredQuery:{from:[{collectionId}],...(where?{where}:{}),orderBy:[{field:{fieldPath:'__name__'},direction:'ASCENDING'}],...(after?{startAt:{values:[{referenceValue:this.name(after)}],before:false}}:{}),limit:Math.max(1,Math.min(1000,limit))}}),signal:AbortSignal.timeout(12000)});
     if(!response.ok)throw new Error(response.status===401||response.status===403?'FIRESTORE_PERMISSION_DENIED':'FIRESTORE_UNAVAILABLE');
-    const rows=await response.json() as {document?:FirestoreDocument}[];const out:{path:string;data:Record<string,unknown>}[]=[];
+    const rows=await response.json() as {document?:FirestoreDocument}[];const out:{path:string;data:Record<string,unknown>;version?:string}[]=[];
     for(const row of Array.isArray(rows)?rows:[]){
       const document=row?.document;if(!document)continue;const marker='/documents/';const at=document.name.indexOf(marker);if(at<0)continue;
-      out.push({path:document.name.slice(at+marker.length).split('/').map(decodeURIComponent).join('/'),data:decodeFields(document.fields||{})});
+      out.push({path:document.name.slice(at+marker.length).split('/').map(decodeURIComponent).join('/'),data:decodeFields(document.fields||{}),...(document.updateTime?{version:document.updateTime}:{})});
     }
     return out;
   }

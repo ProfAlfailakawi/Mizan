@@ -63,9 +63,12 @@ export interface LiveRepo {
   createAtomically(documents: { path: string; data: Record<string, unknown> }[]): Promise<void>;
   delete(path: string): Promise<void>;
   /** Ordered by document path; `after` continues past that path (paging). */
-  queryEquals(collectionPath: string, equals: Record<string, string | number | boolean>, limit?: number, after?: string): Promise<{ path: string; data: Record<string, unknown> }[]>;
-  /** Writes only the named fields, and only if the document still exists (throws FIRESTORE_NOT_FOUND otherwise). */
-  patchFields(path: string, fields: Record<string, unknown>): Promise<void>;
+  queryEquals(collectionPath: string, equals: Record<string, string | number | boolean>, limit?: number, after?: string): Promise<{ path: string; data: Record<string, unknown>; version?: string }[]>;
+  /**
+   * Writes only the named fields, and only if the document still exists (throws FIRESTORE_NOT_FOUND otherwise).
+   * With `ifVersion` (the `version` a query returned) it also fails with FIRESTORE_CONFLICT when the document changed since.
+   */
+  patchFields(path: string, fields: Record<string, unknown>, ifVersion?: string): Promise<void>;
 }
 
 /** Registrations read per page by a look (it pages through all of them). */
@@ -117,7 +120,7 @@ export function createLiveActivityService(deps: {
   const competitionRoot = (organizationId: string, competitionId: string) => `organizations/${organizationId}/competitions/${competitionId}`;
 
   async function queryAll(collection: string, equals: Record<string, string | number | boolean>) {
-    const rows: { path: string; data: Record<string, unknown> }[] = [];
+    const rows: { path: string; data: Record<string, unknown>; version?: string }[] = [];
     for (let after: string | undefined; ;) {
       const page = await repo.queryEquals(collection, equals, LIVE_PAGE_SIZE, after);
       rows.push(...page);
@@ -338,7 +341,7 @@ export function createLiveActivityService(deps: {
   const parseState = (v: unknown): LiveCardState | null => { try { return JSON.parse(str(v)) as LiveCardState; } catch { return null; } };
 
   /** One registered card: send what changed, or the same state again before it goes stale. */
-  async function look(once: Once, path: string, data: Record<string, unknown>, now: number, report: LiveReport) {
+  async function look(once: Once, path: string, data: Record<string, unknown>, now: number, report: LiveReport, version?: string) {
     const reg = data as Partial<LiveRegistration>;
     const created = Date.parse(str(reg.createdAt));
     if (!Number.isFinite(created) || now - created > LIVE_REGISTRATION_TTL_MS || !APNS_TOKEN_PATTERN.test(str(reg.token))) {
@@ -373,9 +376,19 @@ export function createLiveActivityService(deps: {
     // Claim before sending, so a second look while this one is in flight does not send the same state again. The row is
     // written only if it still exists: a row removed meanwhile (unregister, account deletion) is never brought back, and
     // a token re-registered meanwhile is never overwritten. A row that is gone (or cannot be claimed) is skipped.
+    // The claim also holds only if the row is still the one this look read: `running` guards one process, but two instances
+    // (or two revisions while one rolls out) can read the same row; the second one's write then fails and it sends nothing.
     try {
-      await repo.patchFields(path, { lastFingerprint: plan.fingerprint, lastPushAt: new Date(now).toISOString(), lastKind: plan.state.kind, lastState: JSON.stringify(plan.state) });
-    } catch { return; }
+      await repo.patchFields(path, { lastFingerprint: plan.fingerprint, lastPushAt: new Date(now).toISOString(), lastKind: plan.state.kind, lastState: JSON.stringify(plan.state) }, version);
+    } catch (error) {
+      // Another instance claimed this change, or the row is gone: nothing to do. Anything else is a failure to see.
+      const code = error instanceof Error ? error.message : String(error);
+      if (code === 'FIRESTORE_CONFLICT') { report.conflicts++; report.alive++; return; }
+      if (code === 'FIRESTORE_NOT_FOUND') return;
+      report.claimFailed++; report.alive++;
+      log(`[live-activity] claim failed: ${code.slice(0, 80)}`);
+      return;
+    }
     const result = await sender.sendLiveActivity(str(reg.token), {
       event: plan.event, contentState: plan.state as unknown as Record<string, unknown>,
       staleSeconds: plan.staleSeconds, dismissAfterSeconds: plan.dismissAfterSeconds || 0,
@@ -454,7 +467,7 @@ export function createLiveActivityService(deps: {
    * a failed read pushes nothing. `alive` counts cards that still need heartbeats.
    */
   async function tick(options: { changes?: LiveChange[]; only?: boolean } = {}): Promise<LiveReport> {
-    const report: LiveReport = { pushed: 0, ended: 0, started: 0, alive: 0, skipped: false };
+    const report: LiveReport = { pushed: 0, ended: 0, started: 0, alive: 0, skipped: false, conflicts: 0, claimFailed: 0 };
     if (running || !sender.configured()) return { ...report, skipped: true };
     running = true;
     try {
@@ -470,9 +483,9 @@ export function createLiveActivityService(deps: {
         if (!cache.has(key)) cache.set(key, read().catch(() => undefined));
         return cache.get(key)!;
       };
-      for (const { path, data } of rows) {
+      for (const { path, data, version } of rows) {
         // One card's failure never holds the others back.
-        try { await look(once, path, data, now, report); } catch (error) { log(`[live-activity] card failed: ${error instanceof Error ? error.message : String(error)}`); }
+        try { await look(once, path, data, now, report, version); } catch (error) { log(`[live-activity] card failed: ${error instanceof Error ? error.message : String(error)}`); }
       }
       for (const change of options.changes || []) {
         try { await startNearTurns(once, change, rows, now, report); } catch (error) { log(`[live-activity] start failed: ${error instanceof Error ? error.message : String(error)}`); }
@@ -496,7 +509,8 @@ export function createLiveActivityService(deps: {
 
   return { register, registerStarted, unregister, release, registerStartToken, removeStartToken, purgeUser, sweepClaims, tick, configured: () => sender.configured() };
 }
-export type LiveReport = { pushed: number; ended: number; started: number; alive: number; skipped: boolean; failed?: boolean };
+/** `conflicts`: cards another instance had already claimed. `claimFailed`: claims that failed for any other reason (a persistent count means no pushes are going out). */
+export type LiveReport = { pushed: number; ended: number; started: number; alive: number; skipped: boolean; failed?: boolean; conflicts: number; claimFailed: number };
 export type LiveActivityService = ReturnType<typeof createLiveActivityService>;
 
 /**
