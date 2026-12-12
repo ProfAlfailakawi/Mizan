@@ -230,7 +230,7 @@ struct MizanCompetitionLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.center) {
                     Link(destination: link) {
                         LiveRenderStyleReader {
-                            MizanLiveCard(state: s, stale: stale, surface: .expanded, slot: "expanded", celebrationStore: MizanLiveBeauty.store())
+                            MizanLiveCard(state: s, stale: stale, surface: .expanded)
                         }
                     }
                     .privacySensitive()
@@ -280,7 +280,7 @@ private struct MizanLiveLockCard: View {
     @Environment(\.isLuminanceReduced) private var dimmed
     var body: some View {
         LiveRenderStyleReader {
-            MizanLiveCard(state: state, stale: stale, surface: dimmed ? .alwaysOn : .lockScreen, celebrationStore: MizanLiveBeauty.store()) {
+            MizanLiveCard(state: state, stale: stale, surface: dimmed ? .alwaysOn : .lockScreen) {
                 HStack(spacing: 8) {
                     MizanLiveClockRow(state: state, stale: stale)
                     Spacer(minLength: 0)

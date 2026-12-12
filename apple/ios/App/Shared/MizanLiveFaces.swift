@@ -111,64 +111,35 @@ enum MizanLiveFace {
     private static func nonEmpty(_ s: String) -> String? { s.isEmpty ? nil : s }
 }
 
-// MARK: - Phase 10: the one celebration, the Ramadan touch and the switches
+// MARK: - Phase 10: the Ramadan touch (and NO celebration, by design)
 
-/// What Phase 10 adds to Mizan's card, and how to turn it off.
+/// What Phase 10 adds to Mizan's card.
 ///
-/// Celebration: ONLY «تم اختبارك» (charter 4.4), the participant's turn-over card. It says that the turn happened and nothing else:
-/// no score, ruling, rank, draw or «qualified» (the competition's fairness rules are binding, see apple/LIVE_ACTIVITY.md), and the card
-/// carries no field that could tell one outcome from another, so every participant who was tested sees the same moment. A queue
-/// number, «تفضّل الآن» (an invitation to go in), and every judge card stay still.
+/// NO celebration, on purpose. The `done` card («تم اختبارك») is built for a participant whose status is tested, certified OR
+/// appealed (`MizanBriefingBuild.finished`, `server/live-activity-plan.ts`), and the state has no status field, so any moment
+/// of joy on it would play for every outcome alike and could read as a favourable one before the official release. Mizan shows
+/// nothing that implies a score, ruling, draw, rank or winner (apple/LIVE_ACTIVITY.md). The kit's celebration API is deliberately
+/// not called anywhere in this app; a test scans the shipped sources and fails if it is.
 ///
 /// Seasons: Ramadan only, computed on the device. Mizan's live state has no competition or exam dates, so none are injected (an
-/// empty `LiveSeasonWindows`): a competition tint never happens. The tint is the kit's moon symbol and a colour on the leading glyph;
-/// it says nothing about a result.
+/// empty `LiveSeasonWindows`): a competition tint never happens. The tint is the kit's moon symbol and a colour on the leading
+/// glyph; it says nothing about a result.
 ///
-/// Switches: `killCelebration` and `killSeasons` are compile-time kill flags (set one to `true` and ship to switch the feature off for
-/// everyone: a one-line revert). `celebrationEnabled` and `seasonsEnabled` read the device's own defaults, default ON. Mizan has no
-/// Live Activity control page (see apple/LIVE_ACTIVITY.md) and, with no App Groups, an app setting could not reach the widget
-/// extension that draws the card, so there is no in-app toggle; the defaults keys exist for tests and for a future control page.
+/// Switch: `killSeasons` is a compile-time kill flag (set it to `true` and ship to switch the touch off for everyone). `seasonsEnabled`
+/// reads the device's own defaults, default ON. Mizan has no Live Activity control page and, with no App Groups, an app setting
+/// could not reach the widget extension that draws the card, so there is no in-app toggle.
 enum MizanLiveBeauty {
-    static let killCelebration = false
     static let killSeasons = false
-    static let celebrationKey = "mizan.live.celebrationEnabled"
     static let seasonsKey = "mizan.live.seasonsEnabled"
 
-    static func celebrationEnabled(_ defaults: UserDefaults = .standard) -> Bool {
-        !killCelebration && (defaults.object(forKey: celebrationKey) as? Bool ?? true)
-    }
     static func seasonsEnabled(_ defaults: UserDefaults = .standard) -> Bool {
         !killSeasons && (defaults.object(forKey: seasonsKey) as? Bool ?? true)
-    }
-
-    /// The only state that may celebrate.
-    static func ending(for state: MizanLiveState) -> LiveCelebrationEnding? { state.kind == .done ? .tested : nil }
-
-    /// One key per person's «تم اختبارك» on a given day, the same for the app's own card and the server's push (both are the one
-    /// `done` state, whose `asOf` is its time): a second final card the same day never celebrates again. `slot` is "lock" for the
-    /// Lock Screen card and "expanded" for the expanded island.
-    static func eventKey(for state: MizanLiveState, timeZone: TimeZone = .current) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
-        let c = calendar.dateComponents([.year, .month, .day], from: state.asOf)
-        return String(format: "mizan.tested.%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
-    }
-
-    /// Nil unless this is the tested ending, the switch is on, and the data is the card's own fresh final state.
-    static func celebrationRequest(for state: MizanLiveState, stale: Bool, now: Date, slot: String = "lock", enabled: Bool = celebrationEnabled(),
-                                   timeZone: TimeZone = .current) -> LiveCelebrationRequest? {
-        guard enabled, let ending = ending(for: state) else { return nil }
-        let old = MizanLiveFace.summary(for: state, now: now, stale: stale).isOld
-        return LiveCelebrationRequest(ending: ending, eventKey: eventKey(for: state, timeZone: timeZone), finalAt: state.asOf, isOld: old, slot: slot)
     }
 
     /// The face's theme, with Ramadan's touch when the switch is on and it is Ramadan.
     static func theme(for state: MizanLiveState, now: Date, enabled: Bool = seasonsEnabled(), timeZone: TimeZone = .current) -> LiveTheme {
         LiveSeasonedTheme(MizanLiveFace.theme(for: state), now: now, windows: LiveSeasonWindows(), timeZone: timeZone, enabled: enabled)
     }
-
-    /// The card's own memory of what already celebrated (the extension's defaults: there are no App Groups).
-    static func store(_ defaults: UserDefaults = .standard) -> LiveCalmStore { LiveCalmStore(prefix: "mizan.live", defaults: defaults) }
 }
 
 // MARK: - The card
@@ -179,43 +150,28 @@ struct MizanLiveCard<Accessory: View>: View {
     var stale = false
     let surface: LiveSurface
     var now = Date()
-    /// The presentation: "lock" (Lock Screen and the small family) or "expanded" (the expanded island). Each plays its moment once.
-    var slot = "lock"
-    /// Where the "already celebrated" memory lives. Nil (the gallery, tests) means the card never celebrates.
-    var celebrationStore: LiveCalmStore? = nil
-    /// The Phase 10 switches; nil reads the device's defaults.
+    /// The Phase 10 season switch; nil reads the device's defaults.
     var seasonsOn: Bool? = nil
-    var celebrationOn: Bool? = nil
     let accessory: Accessory
 
-    init(state: MizanLiveState, stale: Bool = false, surface: LiveSurface, now: Date = Date(), slot: String = "lock",
-         celebrationStore: LiveCalmStore? = nil, seasonsOn: Bool? = nil, celebrationOn: Bool? = nil, @ViewBuilder accessory: () -> Accessory) {
-        self.state = state; self.stale = stale; self.surface = surface; self.now = now; self.slot = slot
-        self.celebrationStore = celebrationStore; self.seasonsOn = seasonsOn; self.celebrationOn = celebrationOn
+    init(state: MizanLiveState, stale: Bool = false, surface: LiveSurface, now: Date = Date(), seasonsOn: Bool? = nil,
+         @ViewBuilder accessory: () -> Accessory) {
+        self.state = state; self.stale = stale; self.surface = surface; self.now = now; self.seasonsOn = seasonsOn
         self.accessory = accessory()
-    }
-
-    private var request: LiveCelebrationRequest? {
-        guard celebrationStore != nil else { return nil }
-        return MizanLiveBeauty.celebrationRequest(for: state, stale: stale, now: now, slot: slot,
-                                                  enabled: celebrationOn ?? MizanLiveBeauty.celebrationEnabled())
     }
 
     var body: some View {
         LivePatternView(summary: MizanLiveFace.summary(for: state, now: now, stale: stale),
                         theme: MizanLiveBeauty.theme(for: state, now: now, enabled: seasonsOn ?? MizanLiveBeauty.seasonsEnabled()),
                         surface: surface, english: state.english) { accessory }
-            .liveCelebration(request, store: celebrationStore ?? MizanLiveBeauty.store())
             .liveCardLanguage(english: state.english)
             .environment(\.colorScheme, .dark)
     }
 }
 
 extension MizanLiveCard where Accessory == EmptyView {
-    init(state: MizanLiveState, stale: Bool = false, surface: LiveSurface, now: Date = Date(), slot: String = "lock",
-         celebrationStore: LiveCalmStore? = nil, seasonsOn: Bool? = nil, celebrationOn: Bool? = nil) {
-        self.init(state: state, stale: stale, surface: surface, now: now, slot: slot, celebrationStore: celebrationStore,
-                  seasonsOn: seasonsOn, celebrationOn: celebrationOn) { EmptyView() }
+    init(state: MizanLiveState, stale: Bool = false, surface: LiveSurface, now: Date = Date(), seasonsOn: Bool? = nil) {
+        self.init(state: state, stale: stale, surface: surface, now: now, seasonsOn: seasonsOn) { EmptyView() }
     }
 }
 

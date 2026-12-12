@@ -1,7 +1,7 @@
 import XCTest
 @testable import MizanLogic
 
-/// Phase 10 (Mizan): the one celebration («تم اختبارك», charter 4.4), the Ramadan touch and the switches, on the code that ships.
+/// Phase 10 (Mizan): the Ramadan touch and the guard that Mizan has no celebration, on the code that ships.
 /// Fairness (apple/LIVE_ACTIVITY.md): nothing here may show or imply a score, ruling, draw, rank or winner.
 final class MizanLivePhase10Tests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
@@ -11,78 +11,58 @@ final class MizanLivePhase10Tests: XCTestCase {
         MizanLiveState(kind: kind, english: false, place: "قاعة 1", count: kind == .queue ? 2 : 0, done: kind == .panel ? 7 : 0, expected: nil, asOf: asOf ?? now,
                        committee: "اللجنة الأولى", total: kind == .panel ? 10 : nil)
     }
-    private func store() -> LiveCalmStore {
-        let name = "mizan.phase10.\(UUID().uuidString)"
-        return LiveCalmStore(prefix: "t", defaults: UserDefaults(suiteName: name)!)
+    // MARK: No celebration, by design (fairness)
+
+    private func data(status: String) -> MizanData {
+        MizanData.decode("""
+        {"snapshot":{"role":"participant","account":"u1","name":"x","ar":true,
+          "competition":{"id":"c1","name":"c","status":"live"},
+          "participant":{"id":"p1","code":"A-101","name":"x","status":"\(status)","committee":{"code":"C1","name":"c","hall":"h"},
+            "queue":{"number":7,"ahead":0,"waitMinutes":0,"expectedAt":"2027-03-01T09:30:00Z"},"result":{"score":97.5,"status":"published"}}}}
+        """)!
     }
 
-    // MARK: Which states may celebrate
-
-    func testOnlyTheTestedCardCelebrates() {
-        for kind in [MizanLiveState.Kind.queue, .session, .panel] {
-            XCTAssertNil(MizanLiveBeauty.ending(for: state(kind)), "\(kind)")
-            XCTAssertNil(MizanLiveBeauty.celebrationRequest(for: state(kind), stale: false, now: now, enabled: true), "\(kind)")
+    /// The `done` card is built for tested, certified AND appealed participants alike and carries no status, so no moment of joy may
+    /// exist on it: it could read as a favourable outcome before the official release.
+    func testTheDoneCardIsIdenticalForTestedCertifiedAndAppealed() throws {
+        let states = try ["tested", "certified", "appealed"].map { try XCTUnwrap(MizanLiveState.finished(from: data(status: $0), now: now)) }
+        XCTAssertEqual(states[0], states[1])
+        XCTAssertEqual(states[1], states[2])
+        for st in states {
+            XCTAssertEqual(st.kind, .done)
+            let keys = Set((try JSONSerialization.jsonObject(with: JSONEncoder().encode(st)) as! [String: Any]).keys)
+            XCTAssertFalse(keys.contains("status"))
+            let summary = MizanLiveFace.summary(for: st, now: now, stale: false)
+            XCTAssertEqual(summary.hero, "تم اختبارك")
+            XCTAssertNil(summary.title); XCTAssertNil(summary.footnote)
         }
-        XCTAssertEqual(MizanLiveBeauty.ending(for: state(.done)), .tested)
-        XCTAssertEqual(LiveCelebrationEnding.tested.word(english: false), MizanLiveFace.summary(for: state(.done), now: now, stale: false).hero)
     }
 
-    func testTheRequestUsesTheFinalStatesOwnTime() throws {
-        let r = try XCTUnwrap(MizanLiveBeauty.celebrationRequest(for: state(.done), stale: false, now: now, enabled: true, timeZone: utc))
-        XCTAssertEqual(r.finalAt, now)
-        XCTAssertEqual(r.slot, "lock")
-        XCTAssertFalse(r.isOld)
-        XCTAssertEqual(r.eventKey, "mizan.tested.2027-01-15")
-        let island = try XCTUnwrap(MizanLiveBeauty.celebrationRequest(for: state(.done), stale: false, now: now, slot: "expanded", enabled: true, timeZone: utc))
-        XCTAssertEqual(island.slot, "expanded")
-        XCTAssertEqual(island.eventKey, r.eventKey)
+    /// Mizan has no celebration wiring: the kit's celebration API must not appear in any source this app ships.
+    func testNoCelebrationAPIInShippedSources() throws {
+        let app = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("../ios/App").standardized
+        let roots = [app.appendingPathComponent("Shared"), app.appendingPathComponent("MizanWidgets"), app.appendingPathComponent("App")]
+        var scanned = 0
+        for root in roots {
+            let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)?.compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" } ?? []
+            for file in files {
+                let text = try String(contentsOf: file, encoding: .utf8)
+                scanned += 1
+                for banned in [".liveCelebration(", "LiveCelebrationRequest", "LiveCelebrationGate", "LiveCelebrationEnding", "LiveCelebrationDriver", "celebrationEnabled", "killCelebration"] {
+                    XCTAssertFalse(text.contains(banned), "\(banned) in \(file.lastPathComponent)")
+                }
+            }
+        }
+        XCTAssertGreaterThan(scanned, 10)
     }
 
-    func testTheKeyHasNoNameCodeCommitteeOrScore() throws {
-        var s = state(.done); s.committee = "اللجنة الأولى"; s.place = "قاعة 1"
-        let key = MizanLiveBeauty.eventKey(for: s, timeZone: utc)
-        XCTAssertEqual(key, MizanLiveBeauty.eventKey(for: state(.done), timeZone: utc))
-        XCTAssertNil(key.range(of: "[^a-z0-9.\\-]", options: .regularExpression), key)
-    }
-
-    // MARK: Once, never old, slots, switch
-
-    func testOncePerEventAndSlotAndNeverOnOldData() throws {
-        let st = store()
-        let lock = try XCTUnwrap(MizanLiveBeauty.celebrationRequest(for: state(.done), stale: false, now: now, enabled: true, timeZone: utc))
-        let island = try XCTUnwrap(MizanLiveBeauty.celebrationRequest(for: state(.done), stale: false, now: now, slot: "expanded", enabled: true, timeZone: utc))
-        XCTAssertTrue(LiveCelebrationGate.shouldPlay(lock, now: now.addingTimeInterval(2), store: st))
-        XCTAssertFalse(LiveCelebrationGate.shouldPlay(lock, now: now.addingTimeInterval(3), store: st), "once per event")
-        XCTAssertTrue(LiveCelebrationGate.shouldPlay(island, now: now.addingTimeInterval(4), store: st), "the island is its own slot")
-        XCTAssertFalse(LiveCelebrationGate.shouldPlay(island, now: now.addingTimeInterval(5), store: st))
-
-        // A relaunch or a late render (more than 90 seconds after the final state) never celebrates and does not spend the key.
-        let late = store()
-        XCTAssertFalse(LiveCelebrationGate.shouldPlay(lock, now: now.addingTimeInterval(200), store: late))
-        XCTAssertTrue(LiveCelebrationGate.shouldPlay(lock, now: now.addingTimeInterval(10), store: late))
-    }
-
-    func testStaleDataNeverCelebrates() throws {
-        let stale = try XCTUnwrap(MizanLiveBeauty.celebrationRequest(for: state(.done), stale: true, now: now, enabled: true))
-        XCTAssertTrue(stale.isOld)
-        XCTAssertFalse(LiveCelebrationGate.shouldPlay(stale, now: now.addingTimeInterval(1), store: store()))
-        // Far past its stale date (the kit hides the number): also old.
-        let past = state(.done, asOf: now.addingTimeInterval(-3 * 3600))
-        let r = try XCTUnwrap(MizanLiveBeauty.celebrationRequest(for: past, stale: false, now: now, enabled: true))
-        XCTAssertFalse(LiveCelebrationGate.shouldPlay(r, now: now, store: store()))
-    }
-
-    func testSwitchOffMeansNothing() {
-        XCTAssertNil(MizanLiveBeauty.celebrationRequest(for: state(.done), stale: false, now: now, enabled: false))
+    func testSeasonSwitch() {
         let d = UserDefaults(suiteName: "mizan.phase10.sw.\(UUID().uuidString)")!
-        XCTAssertTrue(MizanLiveBeauty.celebrationEnabled(d), "default ON")
         XCTAssertTrue(MizanLiveBeauty.seasonsEnabled(d), "default ON")
-        d.set(false, forKey: MizanLiveBeauty.celebrationKey)
         d.set(false, forKey: MizanLiveBeauty.seasonsKey)
-        XCTAssertFalse(MizanLiveBeauty.celebrationEnabled(d))
         XCTAssertFalse(MizanLiveBeauty.seasonsEnabled(d))
-        XCTAssertFalse(MizanLiveBeauty.killCelebration, "ships ON; flip the constant to roll back")
-        XCTAssertFalse(MizanLiveBeauty.killSeasons)
+        XCTAssertFalse(MizanLiveBeauty.killSeasons, "ships ON; flip the constant to roll back")
     }
 
     // MARK: Seasons: Ramadan only, no competition tint
