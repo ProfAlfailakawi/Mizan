@@ -87,6 +87,8 @@ final class MizanLive {
             kit.update(same, content: content(state))
         } else {
             kit.request(MizanLiveAttributes(role: next.isJudge ? "judge" : "participant", key: desired), content: content(state))
+            // One counter on the device: a card was shown (kinds are four static labels; nothing leaves the phone).
+            MizanLiveCalm.record(.shown, state)
         }
     }
 
@@ -98,6 +100,7 @@ final class MizanLive {
     /// «إخفاء»: every card goes, and the server has been told before the background run ends.
     func hide() async {
         guard #available(iOS 16.2, *) else { return }
+        for a in kit.activities { MizanLiveCalm.record(.hidden, a.content.state) }
         let sent = kit.activities.map { kit.end($0) }
         for task in sent { await task?.value }
     }

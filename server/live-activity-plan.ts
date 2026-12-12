@@ -17,6 +17,14 @@ export const QUEUE_STALE_SECONDS = 20 * 60;
 export const SESSION_STALE_SECONDS = 30 * 60;
 /** «تم اختبارك» stays this long. */
 export const DONE_LINGER_SECONDS = 15 * 60;
+/**
+ * A judge's session is «over the usual time» once it has run this many times the committee's average and at least
+ * `OVERRUN_MIN_MINUTES`. Silent: a word on the card, never a sound.
+ */
+export const OVERRUN_FACTOR = 1.5;
+export const OVERRUN_MIN_MINUTES = 6;
+/** Between two participants, after every this many finished sessions, the card says «a short break?» (silent). */
+export const REST_EVERY = 10;
 /** The server opens a waiting participant's card when this many or fewer are before them. */
 export const START_WHEN_AHEAD = 3;
 const FINISHED = ['tested', 'certified', 'appealed'];
@@ -29,6 +37,10 @@ export const appleReferenceSeconds = (ms: number) => Math.round(ms / 1000) - APP
 export type LiveCardState = {
   kind: 'queue' | 'session' | 'panel' | 'done'; english: boolean; place: string; count: number; done: number;
   expected?: number; asOf: number; committee?: string; total?: number; startedAt?: number;
+  /** Judge only (app v3, optional): the running session is past the usual time. Only ever `true`; absent otherwise. */
+  overrun?: boolean;
+  /** Judge only (app v3, optional): between two participants after a run of finished sessions. Only ever `true`. */
+  rest?: boolean;
 };
 export type LivePlan = { event: 'update' | 'end'; state: LiveCardState; staleSeconds: number; fingerprint: string; dismissAfterSeconds?: number };
 
@@ -137,12 +149,17 @@ export function planJudgeLivePush(input: {
   const started = calledInAt(current);
   const average = num(committee!.averageSessionMinutes);
   const place = committeeName(committee, english);
+  const running = Number.isFinite(started) && now - started < 3 * 60 * 60 * 1000;
+  // Words about the judge's own session, never about a participant: the time of the session and a count of finished ones.
+  const overrun = !!current && running && average > 0 && now - started >= Math.max(OVERRUN_MIN_MINUTES, average * OVERRUN_FACTOR) * 60_000;
+  const rest = !current && done > 0 && done % REST_EVERY === 0 && waiting > 0;
   const state: LiveCardState = {
     kind: 'panel', english, place, count: waiting, done, total: done + waiting + (current ? 1 : 0), asOf: appleReferenceSeconds(now),
-    ...(Number.isFinite(started) && now - started < 3 * 60 * 60 * 1000 ? { startedAt: appleReferenceSeconds(started) } : {}),
+    ...(running ? { startedAt: appleReferenceSeconds(started) } : {}),
     ...(average > 0 && waiting > 0 ? { expected: appleReferenceSeconds(now + waiting * average * 60_000) } : {}),
+    ...(overrun ? { overrun: true } : {}), ...(rest ? { rest: true } : {}),
   };
-  return { event: 'update', state, staleSeconds: QUEUE_STALE_SECONDS, fingerprint: JSON.stringify(['panel', place, english, waiting, done, state.total, state.startedAt || 0]) };
+  return { event: 'update', state, staleSeconds: QUEUE_STALE_SECONDS, fingerprint: JSON.stringify(['panel', place, english, waiting, done, state.total, state.startedAt || 0, overrun, rest]) };
 }
 
 // MARK: - Delivery decisions
