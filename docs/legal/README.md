@@ -14,6 +14,11 @@
 > على `/legal/terms` و`/legal/privacy`، والمتغيّراتُ السبعة في `cloudbuild.yaml`.
 > فـ`preflight` بإعداد النشر يقول: **لا موانع.**
 
+> **12 ديسمبر 2026:** سياسةُ الخصوصية صارت النسخةَ `1.1` (تاريخ السريان `2026-12-12`) بإضافة
+> فقرةٍ عن بطاقة شاشة القفل (المعرّف العشوائيّ المجزّأ ورموز إشعارات Apple). والشروط باقيةٌ
+> على `1.0`. ومتغيّرا `MIZAN_LEGAL_PRIVACY_VERSION` و`MIZAN_LEGAL_PRIVACY_EFFECTIVE` في
+> `cloudbuild.yaml` رُفعا معها. وعبارةُ المحامي لم تُعرض على المحامي بعد: يراجعها المالك.
+
 ---
 
 ## الخطوات
@@ -81,8 +86,8 @@ MIZAN_LEGAL_TERMS_VERSION="1.0"
 MIZAN_LEGAL_TERMS_EFFECTIVE="2026-09-20"
 
 MIZAN_LEGAL_PRIVACY_URL="https://mizan-quran.web.app/legal/privacy"
-MIZAN_LEGAL_PRIVACY_VERSION="1.0"
-MIZAN_LEGAL_PRIVACY_EFFECTIVE="2026-09-20"
+MIZAN_LEGAL_PRIVACY_VERSION="1.1"
+MIZAN_LEGAL_PRIVACY_EFFECTIVE="2026-12-12"
 ```
 
 **النقصُ الجزئيّ ليس نشرًا.** رابطٌ بلا نسخة، أو نسخةٌ بلا تاريخ سريان، يبقى
