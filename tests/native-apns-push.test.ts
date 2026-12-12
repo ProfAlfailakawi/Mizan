@@ -172,7 +172,7 @@ test('notification privacy: push alert carries only fixed words per category; ro
   let i = 0;
   for (const category of cats) {
     const id = `id-${i++}`;
-    await push.deliver({ id, title: secrets.join(' | '), body: secrets.join(' '), senderName: secrets[0], category: category as any, priority: 'high',
+    await push.deliver({ id, title: secrets.join(' | '), body: secrets.join(' '), senderName: secrets[0], category: category as any, priority: 'normal',
       target: { type: 'user', userId: 'u1' }, createdBy: 'x', createdByRole: 'x', createdAt: '', actionHref: '#competition?round=3', context: { competitionId: secrets[1] } as any });
   }
   assert.equal(apple.calls.length, cats.length);
