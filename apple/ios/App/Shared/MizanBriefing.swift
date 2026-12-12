@@ -177,6 +177,10 @@ struct MizanLiveState: Codable, Hashable {
     var total: Int? = nil
     /// Judge only: when the person now inside was called in.
     var startedAt: Date? = nil
+    /// Judge only (server, app v3): the running session is past the usual time. Optional, so a state without it still decodes.
+    var overrun: Bool? = nil
+    /// Judge only (server, app v3): between two participants after a run of finished sessions: «a short break?».
+    var rest: Bool? = nil
 
     /// The system dims the card after this; the card then says it needs the app to refresh (no fresh reading reached it, from the app or the server).
     var staleDate: Date {
@@ -218,6 +222,14 @@ struct MizanLiveState: Codable, Hashable {
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
     }
 
+    /// The one extra line a judge's card can carry: about the judge's own session, never about a participant. Nil when none.
+    var note: String? {
+        guard kind == .panel else { return nil }
+        if overrun == true { return english ? "Past the usual session time" : "تجاوزت وقت الجلسة المعتاد" }
+        if rest == true { return english ? "A short break?" : "استراحة قصيرة؟" }
+        return nil
+    }
+
     /// Which card the Dynamic Island shows when there are several.
     var relevance: Double {
         switch kind {
@@ -240,6 +252,8 @@ struct MizanLiveState: Codable, Hashable {
         guard kind == .panel, old.kind == .panel, startedAt == nil, done == old.done, total == old.total else { return self }
         var copy = self
         copy.startedAt = old.startedAt
+        // The pace is the server's reading (it knows the committee's average): kept only while it is still the same moment.
+        if count == old.count { copy.overrun = old.overrun; copy.rest = old.rest }
         return copy
     }
 }

@@ -36,5 +36,28 @@
     "asOf": 818586000,
     "startedAt": 818585640,
     "expected": 818587200
+  },
+  "panelOverrun": {
+    "kind": "panel",
+    "english": false,
+    "place": "اللجنة الأولى",
+    "count": 1,
+    "done": 7,
+    "total": 9,
+    "asOf": 818586000,
+    "startedAt": 818585040,
+    "expected": 818586600,
+    "overrun": true
+  },
+  "panelRest": {
+    "kind": "panel",
+    "english": false,
+    "place": "اللجنة الأولى",
+    "count": 1,
+    "done": 10,
+    "total": 11,
+    "asOf": 818586000,
+    "expected": 818586600,
+    "rest": true
   }
 }

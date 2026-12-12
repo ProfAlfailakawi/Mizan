@@ -110,13 +110,18 @@ final class MizanLiveStateTests: XCTestCase {
         let data = try Data(contentsOf: url)
         let states = try JSONDecoder().decode([String: MizanLiveState].self, from: data)
         let raw = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: [String: Any]])
-        XCTAssertEqual(Set(states.keys), ["queue", "session", "done", "panel"])
+        XCTAssertEqual(Set(states.keys), ["queue", "session", "done", "panel", "panelOverrun", "panelRest"])
         for (name, state) in states {
             let back = try XCTUnwrap(try JSONSerialization.jsonObject(with: JSONEncoder().encode(state)) as? [String: Any])
             XCTAssertEqual(Set(back.keys), Set(raw[name]!.keys), "every field the server sends is read: \(name)")
         }
         XCTAssertEqual(states["panel"]?.headline, "اختبرت 7 من 10")
         XCTAssertEqual(states["queue"]?.committee, "اللجنة الأولى")
+        XCTAssertEqual(states["panelOverrun"]?.overrun, true)
+        XCTAssertEqual(states["panelOverrun"]?.note, "تجاوزت وقت الجلسة المعتاد")
+        XCTAssertEqual(states["panelRest"]?.rest, true)
+        XCTAssertEqual(states["panelRest"]?.note, "استراحة قصيرة؟")
+        XCTAssertNil(states["panel"]?.note)
     }
 
     /// A reading from the app that is clearly older than what the card already shows (the server pushed meanwhile) must not replace it;

@@ -63,6 +63,17 @@
 		1932D24BF6E397956504C1CB /* LiveKitCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8CFBC1D762D6348D5F52D86 /* LiveKitCoordinator.swift */; };
 		821DC8FDD6AB1675D0594068 /* LiveKitViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33BC1FF587A1C71539944EEB /* LiveKitViews.swift */; };
 		3C3896AD4AA339E2919FD85A /* LiveKitViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33BC1FF587A1C71539944EEB /* LiveKitViews.swift */; };
+		C0DE90000000000000000002 /* LiveKitCalm.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE90000000000000000001 /* LiveKitCalm.swift */; };
+		C0DE90000000000000000003 /* LiveKitCalm.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE90000000000000000001 /* LiveKitCalm.swift */; };
+		C0DE90000000000000000005 /* LiveKitCalmState.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE90000000000000000004 /* LiveKitCalmState.swift */; };
+		C0DE90000000000000000006 /* LiveKitCalmState.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE90000000000000000004 /* LiveKitCalmState.swift */; };
+		C0DE90000000000000000008 /* LiveKitPatterns.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE90000000000000000007 /* LiveKitPatterns.swift */; };
+		C0DE90000000000000000009 /* LiveKitPatterns.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE90000000000000000007 /* LiveKitPatterns.swift */; };
+		C0DE9000000000000000000B /* LiveKitPatternViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE9000000000000000000A /* LiveKitPatternViews.swift */; };
+		C0DE9000000000000000000C /* LiveKitPatternViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE9000000000000000000A /* LiveKitPatternViews.swift */; };
+		C0DE9000000000000000000E /* MizanLiveFaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE9000000000000000000D /* MizanLiveFaces.swift */; };
+		C0DE9000000000000000000F /* MizanLiveFaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE9000000000000000000D /* MizanLiveFaces.swift */; };
+		C0DE9000000000000000F002 /* MizanLiveCalm.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE9000000000000000F001 /* MizanLiveCalm.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -146,6 +157,12 @@
 		350C1230AE4A94955423AD06 /* LiveKitOutbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitOutbox.swift; path = ../../LiveActivityKit/Sources/LiveKitOutbox.swift; sourceTree = SOURCE_ROOT; };
 		E8CFBC1D762D6348D5F52D86 /* LiveKitCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitCoordinator.swift; path = ../../LiveActivityKit/Sources/LiveKitCoordinator.swift; sourceTree = SOURCE_ROOT; };
 		33BC1FF587A1C71539944EEB /* LiveKitViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitViews.swift; path = ../../LiveActivityKit/Sources/LiveKitViews.swift; sourceTree = SOURCE_ROOT; };
+		C0DE90000000000000000001 /* LiveKitCalm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitCalm.swift; path = ../../LiveActivityKit/Sources/LiveKitCalm.swift; sourceTree = SOURCE_ROOT; };
+		C0DE90000000000000000004 /* LiveKitCalmState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitCalmState.swift; path = ../../LiveActivityKit/Sources/LiveKitCalmState.swift; sourceTree = SOURCE_ROOT; };
+		C0DE90000000000000000007 /* LiveKitPatterns.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitPatterns.swift; path = ../../LiveActivityKit/Sources/LiveKitPatterns.swift; sourceTree = SOURCE_ROOT; };
+		C0DE9000000000000000000A /* LiveKitPatternViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitPatternViews.swift; path = ../../LiveActivityKit/Sources/LiveKitPatternViews.swift; sourceTree = SOURCE_ROOT; };
+		C0DE9000000000000000000D /* MizanLiveFaces.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MizanLiveFaces.swift; sourceTree = "<group>"; };
+		C0DE9000000000000000F001 /* MizanLiveCalm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MizanLiveCalm.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -247,6 +264,10 @@
 				350C1230AE4A94955423AD06 /* LiveKitOutbox.swift */,
 				E8CFBC1D762D6348D5F52D86 /* LiveKitCoordinator.swift */,
 				33BC1FF587A1C71539944EEB /* LiveKitViews.swift */,
+				C0DE90000000000000000001 /* LiveKitCalm.swift */,
+				C0DE90000000000000000004 /* LiveKitCalmState.swift */,
+				C0DE90000000000000000007 /* LiveKitPatterns.swift */,
+				C0DE9000000000000000000A /* LiveKitPatternViews.swift */,
 				1B7E014A40D53F90D1A49D86 /* MizanComponents.swift */,
 				9A35F2059538DAAE51FE3B4F /* MizanNative.swift */,
 				E1AAE7FE8D942F63A5950C16 /* MizanTones.swift */,
@@ -260,6 +281,7 @@
 			children = (
 				A1D4073CA094E58B6A3F0C71 /* MizanBriefingBuild.swift */,
 				B7A1C2D3E4F5061728394A04 /* IdentitySheetLogic.swift */,
+				C0DE9000000000000000F001 /* MizanLiveCalm.swift */,
 				832945EE23BCC2468B4D32FB /* MizanModels.swift */,
 			);
 			path = Logic;
@@ -271,6 +293,7 @@
 				BA986B8BE9A4ECB0ECEBEC10 /* MizanBriefing.swift */,
 				242AC83BE1633B369111453A /* MizanShared.swift */,
 				C0FFEE5A0000000000000001 /* MizanOpenIntents.swift */,
+				C0DE9000000000000000000D /* MizanLiveFaces.swift */,
 			);
 			name = Shared;
 			path = Shared;
@@ -438,6 +461,12 @@
 				BCC6E9C7832F3247E6671EB9 /* LiveKitOutbox.swift in Sources */,
 				1932D24BF6E397956504C1CB /* LiveKitCoordinator.swift in Sources */,
 				821DC8FDD6AB1675D0594068 /* LiveKitViews.swift in Sources */,
+				C0DE9000000000000000F002 /* MizanLiveCalm.swift in Sources */,
+				C0DE90000000000000000002 /* LiveKitCalm.swift in Sources */,
+				C0DE90000000000000000005 /* LiveKitCalmState.swift in Sources */,
+				C0DE90000000000000000008 /* LiveKitPatterns.swift in Sources */,
+				C0DE9000000000000000000B /* LiveKitPatternViews.swift in Sources */,
+				C0DE9000000000000000000E /* MizanLiveFaces.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -451,6 +480,11 @@
 				C0FFEE5A0000000000000003 /* MizanOpenIntents.swift in Sources */,
 				98F710E3FC2854CE021B51E5 /* LiveKitCore.swift in Sources */,
 				3C3896AD4AA339E2919FD85A /* LiveKitViews.swift in Sources */,
+				C0DE90000000000000000003 /* LiveKitCalm.swift in Sources */,
+				C0DE90000000000000000006 /* LiveKitCalmState.swift in Sources */,
+				C0DE90000000000000000009 /* LiveKitPatterns.swift in Sources */,
+				C0DE9000000000000000000C /* LiveKitPatternViews.swift in Sources */,
+				C0DE9000000000000000000F /* MizanLiveFaces.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

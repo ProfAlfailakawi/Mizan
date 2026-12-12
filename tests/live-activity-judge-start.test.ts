@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { liveActivityPayload, APNS_TOKEN_PATTERN, type ApnsSender } from '../server/apns-push';
 import {
   CLAIM_COLLECTION, LIVE_COLLECTION, START_LEDGER_COLLECTION, START_TOKEN_COLLECTION, appleReferenceSeconds,
-  createLiveActivityService, liveRelevance, planJudgeLivePush, planQueueLivePush, startAlert, type LiveRepo,
+  OVERRUN_FACTOR, OVERRUN_MIN_MINUTES, REST_EVERY, createLiveActivityService, liveRelevance, planJudgeLivePush, planQueueLivePush, startAlert, type LiveRepo,
 } from '../server/live-activity-push';
 import { changedCompetition, handleLiveWake, heartbeatBooker, spacedRunner, triggerClaimsAllowed } from '../server/live-activity-wake';
 import { installNativeLiveActivityBridge, liveRegistrationFrom, liveStartTokenFrom } from '../src/native/nativeLiveActivity';
@@ -88,6 +88,78 @@ test('judge: kept between two participants; ends when empty, paused, not live or
   assert.equal(planJudgeLivePush({ ...base, members: waiting, competition: { status: 'completed' } })!.event, 'end');
   assert.equal(planJudgeLivePush({ ...base, members: waiting, judgeKeys: ['someone'] })!.event, 'end');
   assert.equal(planJudgeLivePush({ ...base, members: undefined }), null);
+});
+
+// MARK: - Phase 9: the judge's session pace (words about the judge's own session only, silent)
+
+const pace = (over: Record<string, unknown>, members: any[], now = NOW) => planJudgeLivePush({
+  committee: { ...committee, id: 'c1', ...over }, members, competition: { status: 'live' }, judgeKeys: ['judge-g1'], english: false, now,
+})!;
+const inSessionSince = (minutesAgo: number, now = NOW) => ({ id: 'now', status: 'in_session', statusHistory: [{ status: 'in_session', timestamp: new Date(now - minutesAgo * 60_000).toISOString() }] });
+
+test('pace: the running session is over the usual time only past 1.5 times the average and 6 minutes', () => {
+  const waiting = [{ id: 'a', status: 'in_queue' }];
+  assert.equal(OVERRUN_FACTOR, 1.5); assert.equal(OVERRUN_MIN_MINUTES, 6);
+  assert.equal(pace({}, [inSessionSince(14), ...waiting]).state.overrun, undefined, '14 < 15 minutes');
+  assert.equal(pace({}, [inSessionSince(15), ...waiting]).state.overrun, true, '15 = 1.5 x 10');
+  assert.equal(pace({ averageSessionMinutes: 2 }, [inSessionSince(5), ...waiting]).state.overrun, undefined, 'a short average still needs 6 minutes');
+  assert.equal(pace({ averageSessionMinutes: 2 }, [inSessionSince(6), ...waiting]).state.overrun, true);
+  assert.equal(pace({ averageSessionMinutes: 0 }, [inSessionSince(60), ...waiting]).state.overrun, undefined, 'no average, no judgement');
+  // A call-in time that is missing or absurdly old is not evidence.
+  assert.equal(pace({}, [{ id: 'now', status: 'in_session' }, ...waiting]).state.overrun, undefined);
+  assert.equal(pace({}, [inSessionSince(4 * 60), ...waiting]).state.overrun, undefined);
+  // Only ever `true` (absent otherwise), so a card of an older build sees nothing new.
+  assert.ok(!('overrun' in pace({}, [inSessionSince(1), ...waiting]).state) && !('rest' in pace({}, [inSessionSince(1), ...waiting]).state));
+});
+
+test('pace: «a short break?» only between two participants, after every tenth finished session, with someone waiting', () => {
+  const waiting = [{ id: 'a', status: 'in_queue' }];
+  assert.equal(REST_EVERY, 10);
+  const between = { currentParticipantId: '' };
+  assert.equal(pace({ ...between, completedCount: 10 }, waiting).state.rest, true);
+  assert.equal(pace({ ...between, completedCount: 20 }, waiting).state.rest, true);
+  assert.equal(pace({ ...between, completedCount: 7 }, waiting).state.rest, undefined);
+  assert.equal(pace({ ...between, completedCount: 10 }, []).event, 'end', 'nobody waiting: the card ends, no break is suggested');
+  assert.equal(pace({ completedCount: 10 }, [inSessionSince(2), ...waiting]).state.rest, undefined, 'never during a session');
+});
+
+test('pace: no score, name or rank on the card, and no sound; the same card keeps its fingerprint until the pace changes', () => {
+  const waiting = [{ id: 'a', status: 'in_queue', fullName: 'سرّي', score: 99 }];
+  const calm = pace({}, [inSessionSince(5), ...waiting]);
+  const late = pace({}, [inSessionSince(16), ...waiting]);
+  assert.notEqual(calm.fingerprint, late.fingerprint);
+  assert.equal(pace({}, [inSessionSince(5), ...waiting], NOW + 60_000).fingerprint, calm.fingerprint);
+  for (const secret of ['سرّي', 'score', '99', 'rank']) assert.ok(!JSON.stringify(late.state).includes(secret), secret);
+  assert.equal(liveRelevance(late.state), liveRelevance(calm.state));
+});
+
+test('pace: the server alone moves it (app closed, two devices): priority 5, no alert, once; a static two hours keeps a fresh reading and never repeats', async () => {
+  const repo = memoryRepo(seed());
+  set(repo, `${ROOT}/participants/now`, { statusHistory: [{ status: 'in_session', timestamp: new Date(NOW - 5 * 60_000).toISOString() }] });
+  const { sender, sent } = fakeSender();
+  let clock = NOW;
+  const svc = createLiveActivityService({ repo, sender, now: () => clock, judgeKeys: uid => (uid === 'u-j' ? ['judge-g1'] : []) });
+  const TOKEN2 = 'cd'.repeat(40), ACT2 = 'A1B2C3D4-0000-4000-8000-000000000002';
+  await svc.register(judge, { activityId: ACT, token: TOKEN, role: 'judge', language: 'ar', v: '2' });
+  await svc.register(judge, { activityId: ACT2, token: TOKEN2, role: 'judge', language: 'ar', v: '2' });
+  await svc.tick();
+  assert.equal(sent.length, 2, 'both devices');
+  assert.ok(sent.every(u => u.contentState.overrun === undefined && !u.alert));
+  // Ten minutes on, the same session is now over the usual time: both devices are told, silently, at priority 5.
+  clock = NOW + 10 * 60_000;
+  await svc.tick();
+  const late = sent.slice(2);
+  assert.equal(late.length, 2);
+  for (const u of late) { assert.equal(u.contentState.overrun, true); assert.equal(u.alert, undefined); assert.equal(u.urgent, false); assert.equal(u.event, 'update'); }
+  // Nothing changes for two hours: only heartbeats, each with a fresh reading time, and the flag stays; no alert ever.
+  const before = sent.length;
+  for (let m = 15; m <= 130; m += 5) { clock = NOW + m * 60_000; await svc.tick(); }
+  const beats = sent.slice(before);
+  assert.ok(beats.length > 0 && beats.length <= 2 * 30);
+  for (const u of beats) { assert.equal(u.contentState.overrun, true); assert.equal(u.alert, undefined); assert.equal(u.urgent, false); }
+  const asOfs = beats.filter(u => u.token === TOKEN).map(u => u.contentState.asOf);
+  assert.deepEqual(asOfs, [...asOfs].sort((a, b) => a - b));
+  assert.ok(asOfs[asOfs.length - 1] > appleReferenceSeconds(NOW + 100 * 60_000), 'the reading time keeps moving: never a frozen number shown as fresh');
 });
 
 test('judge: registers only on their own committee, and the server moves the card', async () => {
@@ -266,6 +338,8 @@ test('contract: the states the server sends are the ones committed for Swift', (
     session: planQueueLivePush({ ...input, participant: { status: 'in_session' }, committeeQueue: null })!.state,
     done: planQueueLivePush({ ...input, participant: { status: 'tested' }, committeeQueue: null, lastKind: 'session' })!.state,
     panel: planJudgeLivePush({ committee: input.committee, members: members(repo.docs), competition: live, judgeKeys: ['judge-g1'], english: false, now: NOW })!.state,
+    panelOverrun: pace({}, [inSessionSince(16), { id: 'a', status: 'in_queue' }]).state,
+    panelRest: pace({ currentParticipantId: '', completedCount: 10 }, [{ id: 'a', status: 'in_queue' }]).state,
   };
   const path = new URL('../apple/NativeTests/Tests/NativeCoreTests/live-activity-states.json', import.meta.url);
   const text = JSON.stringify(states, null, 2) + '\n';
