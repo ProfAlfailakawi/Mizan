@@ -11,7 +11,7 @@ import { EventEmitter } from 'node:events';
 import { generateKeyPairSync, verify } from 'node:crypto';
 import express from 'express';
 import { APNS_PRODUCTION_ORIGIN, APNS_SANDBOX_ORIGIN, apnsConfigFromEnv, createApnsSender, type ApnsClientLike } from '../server/apns-push';
-import { NativePushTokenStore, createNativePush, personalRecipients, pushUrlFor, registerNativePushRoutes } from '../server/native-push';
+import { NativePushTokenStore, createNativePush, personalRecipients, pushTextFor, pushUrlFor, registerNativePushRoutes } from '../server/native-push';
 import { NotificationCenterRepository } from '../server/notification-center';
 import { navigateToPushUrl, isNativePushAvailable } from '../src/lib/nativePush';
 
@@ -160,4 +160,38 @@ test('switch is native-only and wired into the notification center; shell has AP
   assert.match(fs.readFileSync('apple/ios/App/App/AppDelegate.swift', 'utf8'), /capacitorDidRegisterForRemoteNotifications/);
   assert.match(fs.readFileSync('apple/ios/App/CapApp-SPM/Package.swift', 'utf8'), /CapacitorPushNotifications/);
   assert.match(fs.readFileSync('apple/ios/App/App.xcodeproj/project.pbxproj', 'utf8'), /CODE_SIGN_ENTITLEMENTS = App\/App.entitlements;/);
+});
+
+test('notification privacy: push alert carries only fixed words per category; routes and ids unchanged', async () => {
+  const dir = tmp();
+  const store = new NativePushTokenStore(dir); store.register('u1', T1);
+  const apple = fakeApple(() => ({ status: 200 }));
+  const push = createNativePush(store, createApnsSender({ env: () => ENV, connect: apple.connect }), () => undefined);
+  const secrets = ['أحمد الفيلكاوي', 'جائزة الكويت الكبرى', '98.5', '+96555512345', 'judge@example.com', 'الجولة الثالثة', 'DRAW-7731', 'ملخص النتيجة'];
+  const cats = ['admin', 'system', 'identity', 'support', 'competition', 'weird-future-category'];
+  let i = 0;
+  for (const category of cats) {
+    const id = `id-${i++}`;
+    await push.deliver({ id, title: secrets.join(' | '), body: secrets.join(' '), senderName: secrets[0], category: category as any, priority: 'normal',
+      target: { type: 'user', userId: 'u1' }, createdBy: 'x', createdByRole: 'x', createdAt: '', actionHref: '#competition?round=3', context: { competitionId: secrets[1] } as any });
+  }
+  assert.equal(apple.calls.length, cats.length);
+  apple.calls.forEach((c, k) => {
+    const raw = c.body; const b = JSON.parse(raw);
+    for (const s of secrets) assert.ok(!raw.includes(s), `${cats[k]} leaked ${s}`);
+    assert.ok(b.aps.alert.title.length > 0 && b.aps.alert.body === 'افتح ميزان.');
+    assert.equal(b.url, '#competition?round=3');                // route unchanged
+    assert.equal(b.aps['thread-id'], cats[k]);                  // thread-id unchanged
+    assert.equal(b.aps.category, 'MIZAN_ALERT');
+    assert.equal(c.headers['apns-collapse-id'], `id-${k}`);     // collapse id unchanged
+  });
+});
+
+test('notification privacy: inbox keeps the full text; only the push is sanitized', () => {
+  const center = new NotificationCenterRepository(tmp());
+  const seen: any[] = [];
+  center.onPublished(n => seen.push(n));
+  center.system({ title: 'درجتك 95', body: 'تفاصيل المسابقة', category: 'competition', target: { type: 'user', userId: 'u1' } });
+  assert.equal(seen[0].title, 'درجتك 95'); assert.equal(seen[0].body, 'تفاصيل المسابقة');
+  assert.equal(pushTextFor(seen[0]).title.includes('95'), false);
 });

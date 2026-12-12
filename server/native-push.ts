@@ -52,6 +52,22 @@ export const pushUrlFor = (n: Pick<NotificationRecord, 'actionHref'>): string =>
   return '#';
 };
 
+/**
+ * خصوصية الإشعارات: حمولة التنبيه على شاشة القفل كلمات ثابتة فقط حسب الفئة، بلا عنوان ولا نص ولا اسم ولا درجة
+ * ولا اسم مسابقة. النص الكامل يبقى في مركز الإشعارات داخل التطبيق (خلف الدخول) ويُجلب بعد الفتح.
+ * فئة غير معروفة تقع على النص العام. لا تُمرَّر أي حقول من `NotificationRecord` إلى النص المرئي.
+ */
+export const PUSH_PRIVACY_TEXT: Record<string, { title: string; body: string }> = {
+  admin: { title: 'تحديث جديد في حسابك', body: 'افتح ميزان.' },
+  system: { title: 'تحديث جديد في حسابك', body: 'افتح ميزان.' },
+  identity: { title: 'تحديث جديد في حسابك', body: 'افتح ميزان.' },
+  support: { title: 'رد جديد على طلبك', body: 'افتح ميزان.' },
+  competition: { title: 'إشعار جديد من المسابقات', body: 'افتح ميزان.' },
+};
+const GENERIC_PUSH = { title: 'تحديث جديد في حسابك', body: 'افتح ميزان.' };
+export const pushTextFor = (n: Pick<NotificationRecord, 'category'>): { title: string; body: string } =>
+  Object.prototype.hasOwnProperty.call(PUSH_PRIVACY_TEXT, String(n.category)) ? PUSH_PRIVACY_TEXT[String(n.category)] : GENERIC_PUSH;
+
 export function createNativePush(store: NativePushTokenStore, sender: ApnsSender, log: (msg: string) => void = m => console.warn(m)) {
   return {
     configured: () => sender.configured(),
@@ -59,7 +75,7 @@ export function createNativePush(store: NativePushTokenStore, sender: ApnsSender
       const report = { sent: 0, failed: 0, removed: 0 };
       if (!sender.configured()) return report;
       const users = personalRecipients(n);
-      const message = { title: n.title, body: n.body.slice(0, 400), url: pushUrlFor(n), tag: n.category };
+      const message = { ...pushTextFor(n), url: pushUrlFor(n), tag: n.category };
       for (const uid of users) {
         for (const token of store.tokensFor(uid)) {
           const r = await sender.send(token, message, { collapseId: n.id });
