@@ -119,13 +119,18 @@ final class MizanLiveStateTests: XCTestCase {
         XCTAssertEqual(states["queue"]?.committee, "اللجنة الأولى")
     }
 
-    /// A reading from the app that is older than what the card already shows (the server pushed meanwhile) must not replace it.
+    /// A reading from the app that is clearly older than what the card already shows (the server pushed meanwhile) must not replace it;
+    /// a small gap (the phone's clock against the server's) does not count.
     func testAnOlderReadingNeverReplacesANewerCard() throws {
         let older = try XCTUnwrap(MizanLiveState.make(from: participant(), now: now))
-        let newer = try XCTUnwrap(MizanLiveState.make(from: participant(status: "in_session"), now: now.addingTimeInterval(30)))
+        let newer = try XCTUnwrap(MizanLiveState.make(from: participant(status: "in_session"), now: now.addingTimeInterval(300)))
         XCTAssertTrue(older.isOlder(than: newer), "even when the newer card is of another kind")
         XCTAssertFalse(newer.isOlder(than: older))
-        XCTAssertFalse(older.isOlder(than: older), "the same instant is applied, as before")
+        XCTAssertFalse(older.isOlder(than: older), "the same instant is applied")
+        let skewed = try XCTUnwrap(MizanLiveState.make(from: participant(status: "in_session"), now: now.addingTimeInterval(MizanLiveState.clockTolerance)))
+        XCTAssertFalse(older.isOlder(than: skewed), "a gap within the clock tolerance is applied")
+        let beyond = try XCTUnwrap(MizanLiveState.make(from: participant(status: "in_session"), now: now.addingTimeInterval(MizanLiveState.clockTolerance + 1)))
+        XCTAssertTrue(older.isOlder(than: beyond))
     }
 
     func testRoundTrips() throws {

@@ -98,7 +98,11 @@ export class FirestoreRestRepository{
     const token=await this.tokenProvider();
     const writes=[{update:{name:this.name(path),fields:encodeFields(fields)},updateMask:{fieldPaths:keys.map(k=>/^[A-Za-z_][A-Za-z0-9_]*$/.test(k)?k:`\`${k.replace(/`/g,'')}\``)},currentDocument:ifVersion?{updateTime:ifVersion}:{exists:true}}];
     const response=await fetch(`${this.root}:commit`,{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify({writes}),signal:AbortSignal.timeout(12000)});
-    if(!response.ok){const code=response.status===404||response.status===400?'FIRESTORE_NOT_FOUND':response.status===409||response.status===412?'FIRESTORE_CONFLICT':response.status===401||response.status===403?'FIRESTORE_PERMISSION_DENIED':'FIRESTORE_UNAVAILABLE';throw new Error(code)}
+    if(!response.ok){
+      /* A failed updateTime precondition is HTTP 400 FAILED_PRECONDITION (409 is ABORTED, contention); 404 is NOT_FOUND. Without ifVersion, 400 keeps its old meaning. */
+      let status='';if(ifVersion){try{status=String(((await response.json()) as {error?:{status?:string}})?.error?.status||'')}catch{}}
+      const conflict=ifVersion?(response.status===409||response.status===412||(response.status===400&&status==='FAILED_PRECONDITION')):response.status===409;
+      const code=conflict?'FIRESTORE_CONFLICT':response.status===404||(response.status===400&&!ifVersion)?'FIRESTORE_NOT_FOUND':response.status===401||response.status===403?'FIRESTORE_PERMISSION_DENIED':'FIRESTORE_UNAVAILABLE';throw new Error(code)}
   }
 
   async createAtomically(documents:{path:string;data:Record<string,unknown>}[]){

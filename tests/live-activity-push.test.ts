@@ -212,10 +212,28 @@ test('look: two instances reading the same card at once send it once (the claim 
   const a = createLiveActivityService({ repo, sender: first.sender, now: () => NOW });
   const b = createLiveActivityService({ repo, sender: second.sender, now: () => NOW });
   await a.register(me, body);
-  await Promise.all([a.tick(), b.tick()]);
+  // Both ticks start before either finishes: every repo call is an await, so the two ticks interleave at microtask boundaries
+  // and both read the row (same version) before either one's claim is written. The second claim then conflicts.
+  const [ra, rb] = await Promise.all([a.tick(), b.tick()]);
+  assert.equal(ra.conflicts + rb.conflicts, 1, 'the loser counts one conflict');
   assert.equal(first.sent.length + second.sent.length, 1, 'one push for one change, not one per instance');
   const [row] = await repo.queryEquals(LIVE_COLLECTION, {});
   assert.ok(row.data.lastFingerprint, 'the winner recorded what it sent');
+});
+
+test('look: a claim that fails for another reason is logged and counted, and nothing is sent', async () => {
+  const repo = memoryRepo(seed());
+  const { sender, sent } = fakeSender();
+  const logs: string[] = [];
+  const svc = createLiveActivityService({ repo, sender, now: () => NOW, log: m => logs.push(m) });
+  await svc.register(me, body);
+  repo.patchFields = async () => { throw new Error('FIRESTORE_PERMISSION_DENIED'); };
+  const report = await svc.tick();
+  assert.equal(sent.length, 0);
+  assert.equal(report.claimFailed, 1);
+  assert.equal(report.conflicts, 0);
+  assert.ok(logs.some(l => l.includes('claim failed: FIRESTORE_PERMISSION_DENIED')));
+  assert.ok(!logs.join('\n').includes(TOKEN), 'no token in the log');
 });
 
 test('look: a failed read pushes nothing; a dead token is forgotten; a re-assigned document ends the card', async () => {

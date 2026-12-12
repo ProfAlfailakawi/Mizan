@@ -380,7 +380,15 @@ export function createLiveActivityService(deps: {
     // (or two revisions while one rolls out) can read the same row; the second one's write then fails and it sends nothing.
     try {
       await repo.patchFields(path, { lastFingerprint: plan.fingerprint, lastPushAt: new Date(now).toISOString(), lastKind: plan.state.kind, lastState: JSON.stringify(plan.state) }, version);
-    } catch { return; }
+    } catch (error) {
+      // Another instance claimed this change, or the row is gone: nothing to do. Anything else is a failure to see.
+      const code = error instanceof Error ? error.message : String(error);
+      if (code === 'FIRESTORE_CONFLICT') { report.conflicts++; report.alive++; return; }
+      if (code === 'FIRESTORE_NOT_FOUND') return;
+      report.claimFailed++; report.alive++;
+      log(`[live-activity] claim failed: ${code.slice(0, 80)}`);
+      return;
+    }
     const result = await sender.sendLiveActivity(str(reg.token), {
       event: plan.event, contentState: plan.state as unknown as Record<string, unknown>,
       staleSeconds: plan.staleSeconds, dismissAfterSeconds: plan.dismissAfterSeconds || 0,
@@ -459,7 +467,7 @@ export function createLiveActivityService(deps: {
    * a failed read pushes nothing. `alive` counts cards that still need heartbeats.
    */
   async function tick(options: { changes?: LiveChange[]; only?: boolean } = {}): Promise<LiveReport> {
-    const report: LiveReport = { pushed: 0, ended: 0, started: 0, alive: 0, skipped: false };
+    const report: LiveReport = { pushed: 0, ended: 0, started: 0, alive: 0, skipped: false, conflicts: 0, claimFailed: 0 };
     if (running || !sender.configured()) return { ...report, skipped: true };
     running = true;
     try {
@@ -501,7 +509,8 @@ export function createLiveActivityService(deps: {
 
   return { register, registerStarted, unregister, release, registerStartToken, removeStartToken, purgeUser, sweepClaims, tick, configured: () => sender.configured() };
 }
-export type LiveReport = { pushed: number; ended: number; started: number; alive: number; skipped: boolean; failed?: boolean };
+/** `conflicts`: cards another instance had already claimed. `claimFailed`: claims that failed for any other reason (a persistent count means no pushes are going out). */
+export type LiveReport = { pushed: number; ended: number; started: number; alive: number; skipped: boolean; failed?: boolean; conflicts: number; claimFailed: number };
 export type LiveActivityService = ReturnType<typeof createLiveActivityService>;
 
 /**

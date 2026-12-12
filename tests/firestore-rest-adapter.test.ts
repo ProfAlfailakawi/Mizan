@@ -124,3 +124,31 @@ test('the codec refuses to invent a value for undefined instead of writing a wro
   assert.equal('dropped' in encoded, false, 'an absent field stays absent — it is not turned into null');
   assert.deepEqual(encoded.nulled, { nullValue: null }, 'an explicit null is kept explicit');
 });
+
+/* The wire format of the update-time precondition, against a mocked fetch (no emulator needed). */
+test('update time: runQuery hands it back unchanged, patchFields posts that exact string, and a failed precondition is a conflict', async () => {
+  const UPDATE_TIME = '2026-12-12T02:14:41.123456789Z';
+  const real = globalThis.fetch;
+  const calls: { url: string; body: any }[] = [];
+  let answer: () => Response = () => new Response('{}');
+  globalThis.fetch = (async (url: any, init: any) => { calls.push({ url: String(url), body: init?.body ? JSON.parse(init.body) : undefined }); return answer(); }) as typeof fetch;
+  try {
+    const store = new FirestoreRestRepository(PROJECT, '(default)', async () => 't');
+    answer = () => new Response(JSON.stringify([{ document: { name: `projects/${PROJECT}/databases/(default)/documents/native_live_activities/x`, fields: { a: { stringValue: 'b' } }, updateTime: UPDATE_TIME } }]));
+    const [row] = await store.queryEquals('native_live_activities', {});
+    assert.equal(row.version, UPDATE_TIME);
+    answer = () => new Response('{}');
+    await store.patchFields('native_live_activities/x', { a: 'c' }, row.version);
+    assert.deepEqual(calls.at(-1)!.body.writes[0].currentDocument, { updateTime: UPDATE_TIME });
+    await store.patchFields('native_live_activities/x', { a: 'c' });
+    assert.deepEqual(calls.at(-1)!.body.writes[0].currentDocument, { exists: true });
+    answer = () => new Response(JSON.stringify({ error: { code: 400, status: 'FAILED_PRECONDITION', message: 'the stored version does not match the requested version' } }), { status: 400 });
+    await assert.rejects(store.patchFields('native_live_activities/x', { a: 'c' }, UPDATE_TIME), /FIRESTORE_CONFLICT/);
+    answer = () => new Response(JSON.stringify({ error: { code: 409, status: 'ABORTED' } }), { status: 409 });
+    await assert.rejects(store.patchFields('native_live_activities/x', { a: 'c' }, UPDATE_TIME), /FIRESTORE_CONFLICT/);
+    answer = () => new Response(JSON.stringify({ error: { code: 404, status: 'NOT_FOUND' } }), { status: 404 });
+    await assert.rejects(store.patchFields('native_live_activities/x', { a: 'c' }, UPDATE_TIME), /FIRESTORE_NOT_FOUND/);
+    answer = () => new Response(JSON.stringify({ error: { code: 400, status: 'INVALID_ARGUMENT' } }), { status: 400 });
+    await assert.rejects(store.patchFields('native_live_activities/x', { a: 'c' }, UPDATE_TIME), /FIRESTORE_UNAVAILABLE/);
+  } finally { globalThis.fetch = real; }
+});
