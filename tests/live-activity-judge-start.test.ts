@@ -123,6 +123,20 @@ test('pace: «a short break?» only between two participants, after every tenth 
   assert.equal(pace({ completedCount: 10 }, [inSessionSince(2), ...waiting]).state.rest, undefined, 'never during a session');
 });
 
+test('start alert text (queue and turn) carries only words, a count, the committee and the hall', () => {
+  for (const english of [false, true]) {
+    for (const state of [
+      { kind: 'queue' as const, english, place: 'H', count: 2, done: 0, asOf: 0, committee: 'C' },
+      { kind: 'session' as const, english, place: 'H', count: 0, done: 0, asOf: 0, committee: 'C' },
+    ]) {
+      const a = startAlert(state);
+      const text = `${a.title} ${a.body}`;
+      for (const banned of ['@', 'score', 'rank', 'result', 'name', 'code', 'نتيجة', 'اسم', 'رمز', 'درجة', 'الترتيب', 'تأهل']) assert.ok(!text.includes(banned), `${banned} in ${text}`);
+      assert.equal(a.sound === true, state.kind === 'session', 'only the turn itself has a sound; a waiting card starts silently');
+    }
+  }
+});
+
 test('pace: no score, name or rank on the card, and no sound; the same card keeps its fingerprint until the pace changes', () => {
   const waiting = [{ id: 'a', status: 'in_queue', fullName: 'سرّي', score: 99 }];
   const calm = pace({}, [inSessionSince(5), ...waiting]);

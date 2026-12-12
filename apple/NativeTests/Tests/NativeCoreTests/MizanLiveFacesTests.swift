@@ -30,7 +30,7 @@ final class MizanLiveFacesTests: XCTestCase {
                     let text = words(summary) + " " + summary.spoken(english: english)
                     seen.insert(text)
                     XCTAssertNil(text.range(of: "(^|[^0-9])0:00", options: .regularExpression), text)
-                    for banned in ["@", "A-1", "score", "درجة", "الدرجة", "rank", "الترتيب", "تأهل", "qualified", "winner", "فاز", "الطابور رقم", "queue number"] {
+                    for banned in ["@", "A-1", "score", "درجة", "الدرجة", "rank", "الترتيب", "تأهل", "qualified", "winner", "فاز", "الطابور رقم", "queue number", "نتيجة", "result", "اسم", "name", "رمز", "code", "تجاوز", "Over ", "late", "تأخر"] {
                         XCTAssertFalse(text.contains(banned), "\(banned) in \(text)")
                     }
                 }
@@ -46,9 +46,11 @@ final class MizanLiveFacesTests: XCTestCase {
         XCTAssertEqual(MizanLiveFace.summary(for: queue(0, english: true), now: now, stale: false).hero, "You are next")
         XCTAssertEqual(MizanLiveFace.summary(for: panel(), now: now, stale: false).title, "اختبرت من 10")
         XCTAssertEqual(MizanLiveFace.summary(for: panel(english: true), now: now, stale: false).title, "tested of 10")
-        XCTAssertEqual(MizanLiveFace.summary(for: panel(overrun: true), now: now, stale: false).footnote, "تجاوزت وقت الجلسة المعتاد")
+        XCTAssertEqual(MizanLiveFace.summary(for: panel(overrun: true), now: now, stale: false).footnote, "مضى وقت أطول من المعتاد")
         XCTAssertEqual(MizanLiveFace.summary(for: panel(rest: true), now: now, stale: false).footnote, "استراحة قصيرة؟")
-        XCTAssertEqual(MizanLiveFace.summary(for: panel(overrun: true, rest: nil), now: now, stale: false).tone, .attention)
+        let late = MizanLiveFace.summary(for: panel(overrun: true), now: now, stale: false)
+        XCTAssertEqual(late.tone, .calm, "an advisory word, never an alarm a bystander could read")
+        XCTAssertNil(late.stateWord)
         XCTAssertEqual(MizanLiveFace.summary(for: MizanLiveState(kind: .done, english: false, place: "", count: 0, done: 0, asOf: now), now: now, stale: false).hero, "تم اختبارك")
         XCTAssertEqual(MizanLiveFace.summary(for: MizanLiveState(kind: .session, english: false, place: "", count: 0, done: 0, asOf: now), now: now, stale: false).hero, "تفضّل الآن")
     }

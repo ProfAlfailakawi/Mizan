@@ -96,11 +96,9 @@ enum MizanLiveFace {
             let total = max(s.total ?? 0, s.done)
             let hero = String(s.done)
             let title = total > 0 ? LiveWords.pick(en, "اختبرت من \(total)", "tested of \(total)") : LiveWords.pick(en, "اختبرت", "tested")
-            let tone: LiveTone = s.overrun == true ? .attention : .calm
-            return LivePatternSummary(pattern: .queue, hero: hero, title: title, footnote: s.note ?? nonEmpty(s.detail),
-                                      compactValue: total > 0 ? ratio(s.done, total) : hero, tone: tone,
-                                      progress: LiveProgressData(fraction: total > 0 ? Double(s.done) / Double(total) : nil),
-                                      stateWord: s.overrun == true ? LiveWords.pick(en, "تجاوز", "Over") : nil)
+                        return LivePatternSummary(pattern: .queue, hero: hero, title: title, footnote: s.note ?? nonEmpty(s.detail),
+                                      compactValue: total > 0 ? ratio(s.done, total) : hero, tone: .calm,
+                                      progress: LiveProgressData(fraction: total > 0 ? Double(s.done) / Double(total) : nil))
         case .done:
             return LivePatternSummary(pattern: .approvalPath, hero: LiveWords.pick(en, "تم اختبارك", "You have been tested"), title: nil, footnote: nil,
                                       compactValue: "", compactGlyph: "checkmark", tone: .done, progress: LiveProgressData(fraction: 1, steps: 3, step: 2))

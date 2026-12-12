@@ -225,7 +225,7 @@ struct MizanLiveState: Codable, Hashable {
     /// The one extra line a judge's card can carry: about the judge's own session, never about a participant. Nil when none.
     var note: String? {
         guard kind == .panel else { return nil }
-        if overrun == true { return english ? "Past the usual session time" : "تجاوزت وقت الجلسة المعتاد" }
+        if overrun == true { return english ? "Longer than usual" : "مضى وقت أطول من المعتاد" }
         if rest == true { return english ? "A short break?" : "استراحة قصيرة؟" }
         return nil
     }

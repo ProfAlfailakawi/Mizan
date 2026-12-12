@@ -118,7 +118,7 @@ final class MizanLiveStateTests: XCTestCase {
         XCTAssertEqual(states["panel"]?.headline, "اختبرت 7 من 10")
         XCTAssertEqual(states["queue"]?.committee, "اللجنة الأولى")
         XCTAssertEqual(states["panelOverrun"]?.overrun, true)
-        XCTAssertEqual(states["panelOverrun"]?.note, "تجاوزت وقت الجلسة المعتاد")
+        XCTAssertEqual(states["panelOverrun"]?.note, "مضى وقت أطول من المعتاد")
         XCTAssertEqual(states["panelRest"]?.rest, true)
         XCTAssertEqual(states["panelRest"]?.note, "استراحة قصيرة؟")
         XCTAssertNil(states["panel"]?.note)
