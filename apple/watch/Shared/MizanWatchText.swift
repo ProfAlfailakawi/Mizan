@@ -66,7 +66,6 @@ struct MizanWatchText: Equatable {
     var between: String { arabic ? "بين جلستين" : "Between sessions" }
     var noSession: String { arabic ? "لا جلسة الآن" : "No session now" }
     var committeePaused: String { arabic ? "اللجنة متوقفة" : "Committee paused" }
-    var longer: String { arabic ? "مضى وقت أطول من المعتاد" : "Longer than usual" }
     var shortBreak: String { arabic ? "استراحة قصيرة؟" : "A short break?" }
     var sessionShort: String { arabic ? "الجلسة" : "Session" }
 

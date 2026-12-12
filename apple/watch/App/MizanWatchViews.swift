@@ -206,7 +206,6 @@ private struct JudgeScreen: View {
 
     private var note: String? {
         guard !model.dimmed else { return nil }
-        if session.phase == .testing, let over = session.overrunAt, now >= over { return text.longer }
         if let brk = session.breakAt, now >= brk { return text.shortBreak }
         return nil
     }

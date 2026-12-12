@@ -355,15 +355,13 @@ enum MizanWristHaptics {
         }
     }
 
-    /// The judge's two timed cues (both REMINDER, calm, about the judge's own session; never about a participant):
-    /// the running session passed the committee's usual time, and a long run of work could use a short break.
+    /// The judge's one timed cue (a REMINDER, calm, about the judge's own timeline only; never about a participant or the committee's pace):
+    /// a long run of work could use a short break. There is deliberately no «session passed the usual time» cue: it would come from the
+    /// committee-wide average, which includes other judges, and could pressure scoring. The owner may revisit.
     static func due(_ s: WatchSnapshot, now: Date) -> MizanWristTap? {
         guard s.status == .signedIn, let r = MizanWristWire.reading(from: s), r.role == .judge, let sess = r.session else { return nil }
         // The reading must still be believable: a judge may have finished long ago.
         guard WatchKitFreshness.age(of: s.readAt, at: now) <= MizanWristTrust.trust(r) + MizanWristTrust.grace else { return nil }
-        if sess.phase == .testing, let over = sess.overrunAt, let since = sess.since, now >= over, now.timeIntervalSince(over) <= reminderFreshness {
-            return MizanWristTap(kind: .reminder, eventID: "over.\(r.event).\(Int(since.timeIntervalSince1970))")
-        }
         if sess.phase != .idle, sess.phase != .paused, let brk = sess.breakAt, let run = sess.runSince, now >= brk, now.timeIntervalSince(brk) <= reminderFreshness {
             return MizanWristTap(kind: .reminder, eventID: "break.\(r.event).\(Int(run.timeIntervalSince1970))")
         }
@@ -373,7 +371,7 @@ enum MizanWristHaptics {
     /// The next moment a timed cue could come due after `now` (the watch app wakes itself for it while it is on screen).
     static func nextDue(_ s: WatchSnapshot, after now: Date) -> Date? {
         guard let r = MizanWristWire.reading(from: s), r.role == .judge, let sess = r.session else { return nil }
-        let candidates = [sess.phase == .testing ? sess.overrunAt : nil, sess.breakAt].compactMap { $0 }.filter { $0 > now }
+        let candidates = [sess.breakAt].compactMap { $0 }.filter { $0 > now }
         return candidates.min()
     }
 }

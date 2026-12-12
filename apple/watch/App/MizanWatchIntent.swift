@@ -4,7 +4,8 @@ import SwiftUI
 // MARK: - The Action button (Apple Watch Ultra)
 //
 // For a judge the one clear action is «open the session»: the watch app opens on the judge's screen and offers the session to the
-// iPhone (Handoff). Nothing is checked in, advanced or recorded from the wrist.
+// iPhone (Handoff). Nothing is checked in, advanced or recorded from the wrist. Only the judge role has an effect: for any other role the
+// screen simply opens on its own reading and no session is offered.
 
 @MainActor
 final class MizanWatchRouter: ObservableObject {

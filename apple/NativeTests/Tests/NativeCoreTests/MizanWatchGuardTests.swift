@@ -32,11 +32,24 @@ final class MizanWatchGuardTests: XCTestCase {
             let code = try WatchGuard.code(of: apple.appendingPathComponent(file)).lowercased()
             // A participant's own name or code is never read: only the committee's (`.committee`), checked below.
             XCTAssertFalse(code.contains("participant?.name") || code.contains("me.name") || code.contains("me.code"), "\(file) reads a person")
-            for word in ["queuenumber", "result", "score", "rank", "qualif", "winner", "question", "draw", "certificate", "notification", "token", "cookie", "password", "email", "guardian", "scan"] {
+            for word in ["queuenumber", "result", "score", "rank", "qualif", "winner", "question", "draw", "certificate", "notification", "token", "cookie", "password", "email", "guardian", "scan", "participants", "published", "certificates", "scope", ".title", "queue[", "queue.first", "queue.map", ".queue.filter"] {
                 let hits = code.components(separatedBy: word).count - 1
                 XCTAssertEqual(hits, 0, "\(file) mentions «\(word)»")
             }
         }
+    }
+
+    /// `.name` / `.code` may be read only from a committee (the organiser's word for a place), never from a person, a queue row or a result.
+    func testTheBuilderReadsNamesAndCodesOnlyFromACommittee() throws {
+        let code = try WatchGuard.code(of: apple.appendingPathComponent("ios/App/App/Screens/Logic/MizanWatchBuild.swift"))
+        let regex = try NSRegularExpression(pattern: #"([A-Za-z_][A-Za-z0-9_]*\??)\.(name|code)\b"#)
+        let ns = code as NSString
+        var seen: [String] = []
+        for m in regex.matches(in: code, range: NSRange(location: 0, length: ns.length)) {
+            seen.append(ns.substring(with: m.range(at: 1)) + "." + ns.substring(with: m.range(at: 2)))
+        }
+        XCTAssertFalse(seen.isEmpty)
+        for s in seen { XCTAssertTrue(["c.name", "committee?.name", "committee.name", "committee?.hall"].contains(s) || s.hasSuffix(".hall"), "\(s) reads a person or a code") }
     }
 
     func testTheWristNeverNamesAnActionThatChangesAnything() throws {

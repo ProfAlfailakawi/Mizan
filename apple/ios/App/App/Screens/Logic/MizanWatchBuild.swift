@@ -18,10 +18,6 @@ struct MizanWristTracker: Codable, Equatable {
 }
 
 extension MizanWristReading {
-    /// The committee's usual time is stretched by this much (and at least `overrunFloor`) before a judge is told it has passed.
-    /// The same rule as the Live Activity's server cue.
-    static let overrunFactor = 1.5
-    static let overrunFloor: TimeInterval = 6 * 60
     /// A break is suggested after this long without a gap of `runGap`.
     static let breakAfter: TimeInterval = 90 * 60
     static let runGap: TimeInterval = 30 * 60
@@ -135,13 +131,12 @@ extension MizanWristReading {
         if j.inSession && !paused {
             if tracker.sessionKey != key || tracker.sessionSince == nil { tracker.sessionKey = key; tracker.sessionSince = now }
             x.since = tracker.sessionSince
-            if let since = x.since, c.averageMinutes > 0 {
-                x.overrunAt = since.addingTimeInterval(max(overrunFloor, Double(c.averageMinutes) * 60 * overrunFactor))
-            }
         } else {
             tracker.sessionSince = nil
             tracker.sessionKey = ""
         }
+        // Note: a run only advances on readings the iPhone really receives (`lastBusy` is the time of such a reading); a cached reading re-sent to the
+        // watch never extends it.
         // A run of work: no gap of `runGap` between two readings that show a session or people waiting.
         let busy = !paused && (j.inSession || x.waiting > 0)
         if busy {

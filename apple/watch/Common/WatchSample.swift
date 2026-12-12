@@ -11,7 +11,7 @@ extension MizanWristReading {
             r.turn = Turn(phase: .queue, ahead: 3, startedWith: 8, expected: now.addingTimeInterval(25 * 60), committee: "لجنة 1", hall: "قاعة 2")
         case .judge:
             r.session = Session(phase: .testing, committee: "لجنة 1", hall: "قاعة 2", done: 7, waiting: 4, total: 12,
-                                since: now.addingTimeInterval(-4 * 60), overrunAt: now.addingTimeInterval(6 * 60),
+                                since: now.addingTimeInterval(-4 * 60),
                                 runSince: now.addingTimeInterval(-50 * 60), breakAt: now.addingTimeInterval(40 * 60))
         case .operations:
             r.operations = Operations(done: 140, total: 300, frozen: false, incidents: 1, critical: ["sample"],

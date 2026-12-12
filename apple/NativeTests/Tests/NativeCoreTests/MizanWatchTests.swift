@@ -120,7 +120,6 @@ final class MizanWatchTests: XCTestCase {
         XCTAssertEqual(s.waiting, 4)
         XCTAssertEqual(s.total, 12)
         XCTAssertEqual(s.since, now)
-        XCTAssertEqual(s.overrunAt, now.addingTimeInterval(7.5 * 60), "1.5 × the committee's usual 5 minutes")
         let json = String(decoding: try JSONEncoder().encode(snap(r)), as: UTF8.self)
         for secret in ["A-9", "سري", "الحفظ", "الشيخ"] { XCTAssertFalse(json.contains(secret)) }
         XCTAssertEqual(MizanWatchText(arabic: true).tested(7, of: 12), "اختبرت 7 من 12")
@@ -135,31 +134,37 @@ final class MizanWatchTests: XCTestCase {
         XCTAssertEqual(next.session?.since, now.addingTimeInterval(240), "a new session starts a new timer")
     }
 
-    func testJudgeCuesOverrunAndBreakAreTimedRemindersAndOncePerEvent() throws {
+    func testJudgeHasNoPaceCueAndOnlyOwnTimelineBreakCue() throws {
         var tr = MizanWristTracker()
-        _ = make(judge(), at: now, &tr)
-        let r = try XCTUnwrap(make(judge(), at: now.addingTimeInterval(60), &tr))
+        _ = make(judge(avg: 1), at: now, &tr)
+        let r = try XCTUnwrap(make(judge(avg: 1), at: now.addingTimeInterval(60), &tr))
         let s = snap(r, readAt: now.addingTimeInterval(60))
-        XCTAssertNil(MizanWristHaptics.due(s, now: now.addingTimeInterval(120)))
-        let over = try XCTUnwrap(MizanWristHaptics.due(s, now: now.addingTimeInterval(8 * 60)))
-        XCTAssertEqual(over.kind, .reminder)
-        XCTAssertNil(MizanWristHaptics.due(s, now: now.addingTimeInterval(8 * 60 + 600)), "a moment long past is not tapped")
-        // A long run: ninety minutes without a gap.
+        // The committee's average (even a tiny one) never reaches the wire, and no cue follows from it.
+        let json = String(decoding: try JSONEncoder().encode(s), as: UTF8.self)
+        XCTAssertFalse(json.contains("limit"))
+        for minutes in [2, 8, 15, 40] { XCTAssertNil(MizanWristHaptics.due(s, now: now.addingTimeInterval(Double(minutes) * 60))) }
+        XCTAssertEqual(MizanWristHaptics.nextDue(s, after: now), try XCTUnwrap(MizanWristWire.reading(from: s)?.session?.breakAt), "the only wake-up is the break")
+        let a = snap(try XCTUnwrap(make(judge(avg: 1), at: now.addingTimeInterval(120), &tr)))
+        let b = snap(try XCTUnwrap(make(judge(avg: 60), at: now.addingTimeInterval(120), &tr)))
+        XCTAssertEqual(a.items.map(\.id), b.items.map(\.id))
+        XCTAssertEqual(a.items.map(\.end), b.items.map(\.end), "the committee average changes nothing sent")
+        // A long run of work: ninety minutes without a gap.
         var t = now
         var last: MizanWristReading?
         for _ in 0..<20 { t = t.addingTimeInterval(5 * 60); last = make(judge(), at: t, &tr) }
-        XCTAssertNotNil(last?.session?.breakAt)
         let brk = try XCTUnwrap(last?.session?.breakAt)
         let s2 = snap(try XCTUnwrap(last), readAt: brk)
+        XCTAssertNil(MizanWristHaptics.due(s2, now: brk.addingTimeInterval(-10)))
         let cue = try XCTUnwrap(MizanWristHaptics.due(s2, now: brk.addingTimeInterval(10)))
         XCTAssertEqual(cue.kind, .reminder)
-        XCTAssertTrue(cue.eventID.hasPrefix("break.") || cue.eventID.hasPrefix("over."))
+        XCTAssertTrue(cue.eventID.hasPrefix("break."))
+        XCTAssertNil(MizanWristHaptics.due(s2, now: brk.addingTimeInterval(600)), "a moment long past is not tapped")
     }
 
     func testJudgeScreenHasNoScoreOrQuestionWords() {
         for arabic in [true, false] {
             let t = MizanWatchText(arabic: arabic)
-            let all = [t.tested(7, of: 20), t.waitingLine(4), t.sessionNow, t.between, t.noSession, t.committeePaused, t.longer, t.shortBreak, t.openSessionOnPhone].joined(separator: " ")
+            let all = [t.tested(7, of: 20), t.waitingLine(4), t.sessionNow, t.between, t.noSession, t.committeePaused, t.shortBreak, t.openSessionOnPhone].joined(separator: " ")
             for bad in ["درجة", "نتيجة", "سؤال", "score", "result", "question", "rank", "ترتيب", "مؤهل", "qualified"] {
                 XCTAssertFalse(all.lowercased().contains(bad), bad)
             }
@@ -312,6 +317,68 @@ final class MizanWatchTests: XCTestCase {
         XCTAssertEqual(MizanWristHaptics.onArrival(before: queue, after: snap(try XCTUnwrap(make(participant(ahead: 2), &tr))), now: now)?.kind, .reminder)
     }
 
+    func testAlreadyNearDoesNotTapAgainAndNewcomerDoes() throws {
+        var tr = MizanWristTracker()
+        let two = snap(try XCTUnwrap(make(participant(ahead: 2), &tr)))
+        let one = snap(try XCTUnwrap(make(participant(ahead: 1), &tr)))
+        XCTAssertNil(MizanWristHaptics.onArrival(before: two, after: one, now: now), "already near: no second reminder")
+        XCTAssertNil(MizanWristHaptics.onArrival(before: two, after: two, now: now))
+        // A newcomer's first fresh reading that is already time-critical DOES tap (the event id includes the account).
+        XCTAssertEqual(MizanWristHaptics.onArrival(before: nil, after: one, now: now)?.kind, .reminder)
+        let called = snap(try XCTUnwrap(make(participant(status: "in_session"), &tr)))
+        XCTAssertEqual(MizanWristHaptics.onArrival(before: nil, after: called, now: now)?.kind, .call)
+        // First looks of the other roles are silent.
+        var t2 = MizanWristTracker()
+        for d in [judge(), ops(frozen: true, critical: true)] { XCTAssertNil(MizanWristHaptics.onArrival(before: nil, after: snap(try XCTUnwrap(make(d, &t2))), now: now)) }
+    }
+
+    // MARK: Fairness: no person, code, mark, result, certificate, incident title or scope text on any wrist
+
+    private let poison = ["ZZNAME", "ZZCODE", "ZZSCORE", "96.37", "ZZCERT", "ZZINCIDENT", "ZZSCOPE", "ZZQUEUE", "ZZPUB", "ZZJUDGE"]
+
+    private func poisoned(_ role: String) -> MizanData {
+        MizanData.decode("""
+        {"snapshot":{"role":"\(role)","account":"ZZJUDGE-acct","name":"ZZNAME","ar":true,
+         "competition":{"id":"c1","name":"ZZPUB","status":"live","start":"2027-03-01T00:00:00Z","day":2,"days":5},
+         "participant":{"id":"p1","code":"ZZCODE","name":"ZZNAME","status":"in_queue","category":"ZZSCOPE","committee":{"code":"C1","name":"لجنة","hall":"قاعة"},
+           "queue":{"number":9,"ahead":3,"waitMinutes":20,"expectedAt":"2027-03-01T09:30:00Z"},"result":{"score":96.37,"status":"published"},
+           "scope":{"from":"ZZSCOPE","to":"ZZSCOPE","text":"ZZSCOPE"}},
+         "judge":{"committee":{"code":"ZZCODE","name":"لجنة","hall":"قاعة","completed":7,"averageMinutes":5,"status":"testing","categories":["ZZSCOPE"]},"waiting":4,"inSession":true,
+           "queue":[{"code":"ZZQUEUE","category":"ZZSCOPE","queueNumber":1,"status":"in_session","name":"ZZNAME"}]},
+         "admin":{"counts":{"approved":100,"tested":50,"submitted":3},
+           "committees":[{"id":"x","code":"ZZCODE","name":"لجنة 1","status":"paused","queue":6,"done":3,"judges":2}],
+           "participants":[{"id":"p","code":"ZZCODE","name":"ZZNAME","status":"tested","category":"ZZSCOPE","committee":"ZZQUEUE"}],
+           "published":[{"code":"ZZCODE","name":"ZZPUB","score":96.37,"category":"ZZSCOPE"}],
+           "certificates":[{"number":"ZZCERT","code":"ZZCODE","name":"ZZNAME"}],
+           "results":{"total":9,"sealed":1,"published":2,"pending":3},
+           "attention":[{"id":"inc-ZZINCIDENT","title":"ZZINCIDENT","kind":"incident","tone":"critical","count":1}]}}}
+        """)!
+    }
+
+    func testNoPersonCodeMarkResultCertificateIncidentTitleOrScopeInAnyRolesWire() throws {
+        for role in ["participant", "judge", "ops_manager", "comp_admin", "org_admin", "head_judge", "delegation_manager", "broadcast_operator", "exception_host", "support_agent", "guardian"] {
+            var tr = MizanWristTracker()
+            let r = try XCTUnwrap(make(poisoned(role), &tr), role)
+            let s = snap(r)
+            let json = String(decoding: try JSONEncoder().encode(s), as: UTF8.self)
+            XCTAssertFalse(s.items.isEmpty && r.role != .phone, role)
+            for p in poison { XCTAssertFalse(json.contains(p), "\(p) reached the wire for \(role)") }
+            // The decoded reading (what every screen and face draws from) is clean too.
+            let back = String(describing: MizanWristWire.reading(from: s) as Any)
+            for p in poison { XCTAssertFalse(back.contains(p), "\(p) reached the screens for \(role)") }
+            // And the wrist strings drawn from it.
+            let text = MizanWatchText(arabic: true)
+            let face = MizanWristFace.make(MizanWristModel.make(s, now: now), now: now, text: text)
+            let drawn = [face.big, face.line, face.detail].joined(separator: " ")
+            for p in poison { XCTAssertFalse(drawn.contains(p), "\(p) on a face for \(role)") }
+        }
+        // The incident ids that cross are hashes, never the id text.
+        var tr = MizanWristTracker()
+        let ops = try XCTUnwrap(make(poisoned("ops_manager"), &tr))
+        XCTAssertEqual(ops.operations?.critical.count, 1)
+        XCTAssertNotEqual(ops.operations?.critical.first, "inc-ZZINCIDENT")
+    }
+
     // MARK: Wire, handoff, relevance
 
     func testHandoffRoutesAreSafeAndMapped() {
@@ -342,7 +409,7 @@ final class MizanWatchTests: XCTestCase {
             var all: [String] = [t.appName, t.waiting, t.waitingDetail, t.signedOut, t.stale, t.staleDetail, t.openOnPhone, t.openOnPhoneDetail, t.openPhoneShort, t.openToRefresh,
                                  t.handoff, t.openSession, t.openSessionOnPhone, t.noTurn, t.noTurnShort, t.yourTurn, t.youAreNext, t.nextShort, t.nowShort, t.goInNow, t.tested,
                                  t.ahead(0), t.ahead(3), t.expected("09:30"), t.appointment("09:00"), t.appointmentShort, t.tested(7, of: 20), t.tested(7, of: 0), t.waitingLine(4),
-                                 t.sessionNow, t.between, t.noSession, t.committeePaused, t.longer, t.shortBreak, t.sessionShort, t.testedOf(140, 300), t.committees, t.allQuiet,
+                                 t.sessionNow, t.between, t.noSession, t.committeePaused, t.shortBreak, t.sessionShort, t.testedOf(140, 300), t.committees, t.allQuiet,
                                  t.openIncidents(1), t.openIncidents(3), t.emergencyPause, t.noCommittees, t.lateTag, t.day(2, of: 5), t.backlog(8), t.nothingToReview,
                                  t.faceName, t.faceDescription, t.stackName, t.stackDescription, t.actionTitle]
             all += (0...12).map(t.queueLine)

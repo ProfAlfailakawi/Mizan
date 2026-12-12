@@ -56,7 +56,6 @@ struct MizanWristReading: Codable, Equatable {
         /// When the session now running began (as the iPhone first saw it).
         var since: Date?
         /// When the running session passes the committee's usual time (the same rule as the Live Activity); nil without an average.
-        var overrunAt: Date?
         /// When the judge's present run of work began, and when a short break is worth suggesting.
         var runSince: Date?
         var breakAt: Date?
@@ -116,6 +115,8 @@ enum MizanWristWire {
     static let progress = "progress", flags = "flags", frozen = "frozen", incident = "inc.", committee = "c."
     static let manager = "manager", backlog = "backlog"
 
+    /// A 32-bit FNV hash for the haptic ledger's event ids and the account/competition tag. It is NOT secrecy: it only keeps ids short and
+    /// stable, and nothing sensitive is ever hashed to hide it.
     static func hash(_ text: String) -> String {
         var h: UInt32 = 2_166_136_261
         for b in text.utf8 { h = (h ^ UInt32(b)) &* 16_777_619 }
@@ -163,7 +164,7 @@ enum MizanWristWire {
                 items.append(fact(session, order: 0, title: s.committee, place: s.hall, state: s.phase.rawValue, count: s.done))
                 items.append(fact(total, order: 1, count: s.total))
                 items.append(fact(waiting, order: 2, count: s.waiting))
-                if let since = s.since { items.append(fact(Self.since, order: 3, state: s.overrunAt == nil ? "open" : "limit", from: since, to: s.overrunAt)) }
+                if let since = s.since { items.append(fact(Self.since, order: 3, from: since)) }
                 if let run = s.runSince { items.append(fact(Self.run, order: 4, from: run, to: s.breakAt)) }
             }
         case .operations:
@@ -215,7 +216,7 @@ enum MizanWristWire {
                 x.committee = t.title; x.hall = t.place; x.done = t.count
                 x.total = byID[total]?.count ?? 0
                 x.waiting = byID[waiting]?.count ?? 0
-                if let s0 = byID[since] { x.since = s0.start; x.overrunAt = s0.state == "limit" ? s0.end : nil }
+                if let s0 = byID[since] { x.since = s0.start; }
                 if let u = byID[run] { x.runSince = u.start; x.breakAt = u.end }
                 r.session = x
             }

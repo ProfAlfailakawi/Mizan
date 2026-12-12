@@ -13,3 +13,8 @@ a Smart Stack card, and «افتح على الآيفون». No sign-in on the wr
 
 Never on the wrist: results, ranking, «qualified», a question or its position, a contestant's name or code, a judge's mark.
 Nothing is checked in, advanced or recorded from the wrist; the judge's session only opens on the iPhone.
+
+Judge cues, deliberately minimal (fairness): the wrist shows the judge's own count and the session timer, and one calm cue «استراحة قصيرة؟»
+after 90 minutes of the judge's own work without a 30-minute gap. There is NO «session passed the usual time» cue and the committee's
+average is never sent: it comes from a committee-wide aggregate that includes other judges and could pressure scoring. The owner may revisit.
+The Action-button intent only has an effect for the judge role.
