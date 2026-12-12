@@ -228,8 +228,12 @@ struct MizanCompetitionLiveActivity: Widget {
             let link = MizanLink.url(s.destination)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.center) {
-                    Link(destination: link) { MizanLiveCard(state: s, stale: stale, surface: .expanded) }
-                        .privacySensitive()
+                    Link(destination: link) {
+                        LiveRenderStyleReader {
+                            MizanLiveCard(state: s, stale: stale, surface: .expanded)
+                        }
+                    }
+                    .privacySensitive()
                 }
                 DynamicIslandExpandedRegion(.bottom) {
                     HStack(spacing: 8) {
@@ -275,11 +279,13 @@ private struct MizanLiveLockCard: View {
     let stale: Bool
     @Environment(\.isLuminanceReduced) private var dimmed
     var body: some View {
-        MizanLiveCard(state: state, stale: stale, surface: dimmed ? .alwaysOn : .lockScreen) {
-            HStack(spacing: 8) {
-                MizanLiveClockRow(state: state, stale: stale)
-                Spacer(minLength: 0)
-                if #available(iOS 17.0, *), state.kind != .done { MizanLiveHideButton(english: state.english).opacity(dimmed ? 0.55 : 1) }
+        LiveRenderStyleReader {
+            MizanLiveCard(state: state, stale: stale, surface: dimmed ? .alwaysOn : .lockScreen) {
+                HStack(spacing: 8) {
+                    MizanLiveClockRow(state: state, stale: stale)
+                    Spacer(minLength: 0)
+                    if #available(iOS 17.0, *), state.kind != .done { MizanLiveHideButton(english: state.english).opacity(dimmed ? 0.55 : 1) }
+                }
             }
         }
         // The turn is one person's own: the system's redaction applies where it applies it.
@@ -295,7 +301,7 @@ private struct MizanLiveSmallCard: View {
     let state: MizanLiveState
     let stale: Bool
     var body: some View {
-        MizanLiveCard(state: state, stale: stale, surface: .small)
+        LiveRenderStyleReader { MizanLiveCard(state: state, stale: stale, surface: .small) }
             .privacySensitive()
             .liveTypeCap()
     }

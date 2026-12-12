@@ -111,6 +111,37 @@ enum MizanLiveFace {
     private static func nonEmpty(_ s: String) -> String? { s.isEmpty ? nil : s }
 }
 
+// MARK: - Phase 10: the Ramadan touch (and NO celebration, by design)
+
+/// What Phase 10 adds to Mizan's card.
+///
+/// NO celebration, on purpose. The `done` card («تم اختبارك») is built for a participant whose status is tested, certified OR
+/// appealed (`MizanBriefingBuild.finished`, `server/live-activity-plan.ts`), and the state has no status field, so any moment
+/// of joy on it would play for every outcome alike and could read as a favourable one before the official release. Mizan shows
+/// nothing that implies a score, ruling, draw, rank or winner (apple/LIVE_ACTIVITY.md). The kit's celebration API is deliberately
+/// not called anywhere in this app; a test scans the shipped sources and fails if it is.
+///
+/// Seasons: Ramadan only, computed on the device. Mizan's live state has no competition or exam dates, so none are injected (an
+/// empty `LiveSeasonWindows`): a competition tint never happens. The tint is the kit's moon symbol and a colour on the leading
+/// glyph; it says nothing about a result.
+///
+/// Switch: `killSeasons` is a compile-time kill flag (set it to `true` and ship to switch the touch off for everyone). `seasonsEnabled`
+/// reads the device's own defaults, default ON. Mizan has no Live Activity control page and, with no App Groups, an app setting
+/// could not reach the widget extension that draws the card, so there is no in-app toggle.
+enum MizanLiveBeauty {
+    static let killSeasons = false
+    static let seasonsKey = "mizan.live.seasonsEnabled"
+
+    static func seasonsEnabled(_ defaults: UserDefaults = .standard) -> Bool {
+        !killSeasons && (defaults.object(forKey: seasonsKey) as? Bool ?? true)
+    }
+
+    /// The face's theme, with Ramadan's touch when the switch is on and it is Ramadan.
+    static func theme(for state: MizanLiveState, now: Date, enabled: Bool = seasonsEnabled(), timeZone: TimeZone = .current) -> LiveTheme {
+        LiveSeasonedTheme(MizanLiveFace.theme(for: state), now: now, windows: LiveSeasonWindows(), timeZone: timeZone, enabled: enabled)
+    }
+}
+
 // MARK: - The card
 
 /// One card, for every surface: the kit's renderer, on the shell's own ground, with the system's text clocks as the accessory.
@@ -119,14 +150,19 @@ struct MizanLiveCard<Accessory: View>: View {
     var stale = false
     let surface: LiveSurface
     var now = Date()
+    /// The Phase 10 season switch; nil reads the device's defaults.
+    var seasonsOn: Bool? = nil
     let accessory: Accessory
 
-    init(state: MizanLiveState, stale: Bool = false, surface: LiveSurface, now: Date = Date(), @ViewBuilder accessory: () -> Accessory) {
-        self.state = state; self.stale = stale; self.surface = surface; self.now = now; self.accessory = accessory()
+    init(state: MizanLiveState, stale: Bool = false, surface: LiveSurface, now: Date = Date(), seasonsOn: Bool? = nil,
+         @ViewBuilder accessory: () -> Accessory) {
+        self.state = state; self.stale = stale; self.surface = surface; self.now = now; self.seasonsOn = seasonsOn
+        self.accessory = accessory()
     }
 
     var body: some View {
-        LivePatternView(summary: MizanLiveFace.summary(for: state, now: now, stale: stale), theme: MizanLiveFace.theme(for: state),
+        LivePatternView(summary: MizanLiveFace.summary(for: state, now: now, stale: stale),
+                        theme: MizanLiveBeauty.theme(for: state, now: now, enabled: seasonsOn ?? MizanLiveBeauty.seasonsEnabled()),
                         surface: surface, english: state.english) { accessory }
             .liveCardLanguage(english: state.english)
             .environment(\.colorScheme, .dark)
@@ -134,8 +170,8 @@ struct MizanLiveCard<Accessory: View>: View {
 }
 
 extension MizanLiveCard where Accessory == EmptyView {
-    init(state: MizanLiveState, stale: Bool = false, surface: LiveSurface, now: Date = Date()) {
-        self.init(state: state, stale: stale, surface: surface, now: now) { EmptyView() }
+    init(state: MizanLiveState, stale: Bool = false, surface: LiveSurface, now: Date = Date(), seasonsOn: Bool? = nil) {
+        self.init(state: state, stale: stale, surface: surface, now: now, seasonsOn: seasonsOn) { EmptyView() }
     }
 }
 
@@ -144,7 +180,7 @@ struct MizanLiveCompactLeading: View {
     var stale = false
     var now = Date()
     var body: some View {
-        LiveCompactLeading(summary: MizanLiveFace.summary(for: state, now: now, stale: stale), theme: MizanLiveFace.theme(for: state))
+        LiveCompactLeading(summary: MizanLiveFace.summary(for: state, now: now, stale: stale), theme: MizanLiveBeauty.theme(for: state, now: now))
     }
 }
 
@@ -163,7 +199,7 @@ struct MizanLiveMinimal: View {
     var stale = false
     var now = Date()
     var body: some View {
-        LiveMinimal(summary: MizanLiveFace.summary(for: state, now: now, stale: stale), theme: MizanLiveFace.theme(for: state))
+        LiveMinimal(summary: MizanLiveFace.summary(for: state, now: now, stale: stale), theme: MizanLiveBeauty.theme(for: state, now: now))
     }
 }
 

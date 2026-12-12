@@ -71,6 +71,12 @@
 		C0DE90000000000000000009 /* LiveKitPatterns.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE90000000000000000007 /* LiveKitPatterns.swift */; };
 		C0DE9000000000000000000B /* LiveKitPatternViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE9000000000000000000A /* LiveKitPatternViews.swift */; };
 		C0DE9000000000000000000C /* LiveKitPatternViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE9000000000000000000A /* LiveKitPatternViews.swift */; };
+		C0DE9000000000000000A002 /* LiveKitSeasons.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE9000000000000000A001 /* LiveKitSeasons.swift */; };
+		C0DE9000000000000000A003 /* LiveKitSeasons.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE9000000000000000A001 /* LiveKitSeasons.swift */; };
+		C0DE9000000000000000A005 /* LiveKitCelebration.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE9000000000000000A004 /* LiveKitCelebration.swift */; };
+		C0DE9000000000000000A006 /* LiveKitCelebration.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE9000000000000000A004 /* LiveKitCelebration.swift */; };
+		C0DE9000000000000000A008 /* LiveKitCelebrationViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE9000000000000000A007 /* LiveKitCelebrationViews.swift */; };
+		C0DE9000000000000000A009 /* LiveKitCelebrationViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE9000000000000000A007 /* LiveKitCelebrationViews.swift */; };
 		C0DE9000000000000000000E /* MizanLiveFaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE9000000000000000000D /* MizanLiveFaces.swift */; };
 		C0DE9000000000000000000F /* MizanLiveFaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE9000000000000000000D /* MizanLiveFaces.swift */; };
 		C0DE9000000000000000F002 /* MizanLiveCalm.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE9000000000000000F001 /* MizanLiveCalm.swift */; };
@@ -161,6 +167,9 @@
 		C0DE90000000000000000004 /* LiveKitCalmState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitCalmState.swift; path = ../../LiveActivityKit/Sources/LiveKitCalmState.swift; sourceTree = SOURCE_ROOT; };
 		C0DE90000000000000000007 /* LiveKitPatterns.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitPatterns.swift; path = ../../LiveActivityKit/Sources/LiveKitPatterns.swift; sourceTree = SOURCE_ROOT; };
 		C0DE9000000000000000000A /* LiveKitPatternViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitPatternViews.swift; path = ../../LiveActivityKit/Sources/LiveKitPatternViews.swift; sourceTree = SOURCE_ROOT; };
+		C0DE9000000000000000A001 /* LiveKitSeasons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitSeasons.swift; path = ../../LiveActivityKit/Sources/LiveKitSeasons.swift; sourceTree = SOURCE_ROOT; };
+		C0DE9000000000000000A004 /* LiveKitCelebration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitCelebration.swift; path = ../../LiveActivityKit/Sources/LiveKitCelebration.swift; sourceTree = SOURCE_ROOT; };
+		C0DE9000000000000000A007 /* LiveKitCelebrationViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitCelebrationViews.swift; path = ../../LiveActivityKit/Sources/LiveKitCelebrationViews.swift; sourceTree = SOURCE_ROOT; };
 		C0DE9000000000000000000D /* MizanLiveFaces.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MizanLiveFaces.swift; sourceTree = "<group>"; };
 		C0DE9000000000000000F001 /* MizanLiveCalm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MizanLiveCalm.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -268,6 +277,9 @@
 				C0DE90000000000000000004 /* LiveKitCalmState.swift */,
 				C0DE90000000000000000007 /* LiveKitPatterns.swift */,
 				C0DE9000000000000000000A /* LiveKitPatternViews.swift */,
+				C0DE9000000000000000A001 /* LiveKitSeasons.swift */,
+				C0DE9000000000000000A004 /* LiveKitCelebration.swift */,
+				C0DE9000000000000000A007 /* LiveKitCelebrationViews.swift */,
 				1B7E014A40D53F90D1A49D86 /* MizanComponents.swift */,
 				9A35F2059538DAAE51FE3B4F /* MizanNative.swift */,
 				E1AAE7FE8D942F63A5950C16 /* MizanTones.swift */,
@@ -466,6 +478,9 @@
 				C0DE90000000000000000005 /* LiveKitCalmState.swift in Sources */,
 				C0DE90000000000000000008 /* LiveKitPatterns.swift in Sources */,
 				C0DE9000000000000000000B /* LiveKitPatternViews.swift in Sources */,
+				C0DE9000000000000000A002 /* LiveKitSeasons.swift in Sources */,
+				C0DE9000000000000000A005 /* LiveKitCelebration.swift in Sources */,
+				C0DE9000000000000000A008 /* LiveKitCelebrationViews.swift in Sources */,
 				C0DE9000000000000000000E /* MizanLiveFaces.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -484,6 +499,9 @@
 				C0DE90000000000000000006 /* LiveKitCalmState.swift in Sources */,
 				C0DE90000000000000000009 /* LiveKitPatterns.swift in Sources */,
 				C0DE9000000000000000000C /* LiveKitPatternViews.swift in Sources */,
+				C0DE9000000000000000A003 /* LiveKitSeasons.swift in Sources */,
+				C0DE9000000000000000A006 /* LiveKitCelebration.swift in Sources */,
+				C0DE9000000000000000A009 /* LiveKitCelebrationViews.swift in Sources */,
 				C0DE9000000000000000000F /* MizanLiveFaces.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
