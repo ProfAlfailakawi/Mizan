@@ -57,6 +57,7 @@
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>com.dralfailakawi.mizan.browsing</string>
+		<string>com.dralfailakawi.mizan.watch.open</string>
 	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>

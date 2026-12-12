@@ -80,6 +80,49 @@
 		C0DE9000000000000000000E /* MizanLiveFaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE9000000000000000000D /* MizanLiveFaces.swift */; };
 		C0DE9000000000000000000F /* MizanLiveFaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE9000000000000000000D /* MizanLiveFaces.swift */; };
 		C0DE9000000000000000F002 /* MizanLiveCalm.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE9000000000000000F001 /* MizanLiveCalm.swift */; };
+		A7C40B000000000000000202 /* WatchLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000110 /* WatchLink.swift */; };
+		A7C40B000000000000000A21 /* MizanWatchWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000A11 /* MizanWatchWire.swift */; };
+		A7C40B000000000000000A22 /* MizanWatchText.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000A12 /* MizanWatchText.swift */; };
+		A7C40B000000000000000A23 /* MizanWatchLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000A13 /* MizanWatchLogic.swift */; };
+		A7C40B000000000000000206 /* WatchStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000104 /* WatchStyle.swift */; };
+		A7C40B000000000000000214 /* WatchSample.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000114 /* WatchSample.swift */; };
+		A7C40B000000000000000207 /* MizanWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000105 /* MizanWatchApp.swift */; };
+		A7C40B000000000000000209 /* MizanWatchViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000107 /* MizanWatchViews.swift */; };
+		A7C40B000000000000000A52 /* MizanWatchInbox.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000A51 /* MizanWatchInbox.swift */; };
+		A7C40B000000000000000A62 /* MizanWatchIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000A61 /* MizanWatchIntent.swift */; };
+		A7C40B00000000000000020A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000108 /* Assets.xcassets */; };
+		A7C40B00000000000000020B /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000120 /* InfoPlist.strings */; };
+		A7C40B000000000000000A31 /* MizanWatchWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000A11 /* MizanWatchWire.swift */; };
+		A7C40B000000000000000A32 /* MizanWatchText.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000A12 /* MizanWatchText.swift */; };
+		A7C40B000000000000000A33 /* MizanWatchLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000A13 /* MizanWatchLogic.swift */; };
+		A7C40B00000000000000020F /* WatchStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000104 /* WatchStyle.swift */; };
+		A7C40B000000000000000215 /* WatchSample.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000114 /* WatchSample.swift */; };
+		A7C40B000000000000000210 /* MizanWatchWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B00000000000000010D /* MizanWatchWidgets.swift */; };
+		A7C40B000000000000000211 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000120 /* InfoPlist.strings */; };
+		A7C40B000000000000000212 /* MizanWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000111 /* MizanWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A7C40B000000000000000213 /* MizanWatchWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000112 /* MizanWatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A7C40B00000000000000090C /* WatchKitSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000901 /* WatchKitSnapshot.swift */; };
+		A7C40B00000000000000090D /* WatchKitLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000907 /* WatchKitLink.swift */; };
+		A7C40B00000000000000090E /* WatchKitSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000901 /* WatchKitSnapshot.swift */; };
+		A7C40B00000000000000090F /* WatchKitStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000902 /* WatchKitStore.swift */; };
+		A7C40B000000000000000910 /* WatchKitWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000903 /* WatchKitWords.swift */; };
+		A7C40B000000000000000911 /* WatchKitFreshness.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000904 /* WatchKitFreshness.swift */; };
+		A7C40B000000000000000912 /* WatchKitHaptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000905 /* WatchKitHaptics.swift */; };
+		A7C40B000000000000000913 /* WatchKitHapticPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000906 /* WatchKitHapticPlayer.swift */; };
+		A7C40B000000000000000914 /* WatchKitLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000907 /* WatchKitLink.swift */; };
+		A7C40B000000000000000915 /* WatchKitPatterns.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000908 /* WatchKitPatterns.swift */; };
+		A7C40B000000000000000916 /* WatchKitTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000909 /* WatchKitTheme.swift */; };
+		A7C40B000000000000000917 /* WatchKitStateCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B00000000000000090A /* WatchKitStateCard.swift */; };
+		A7C40B000000000000000918 /* WatchKitPatternViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B00000000000000090B /* WatchKitPatternViews.swift */; };
+		A7C40B000000000000000919 /* WatchKitSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000901 /* WatchKitSnapshot.swift */; };
+		A7C40B00000000000000091A /* WatchKitStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000902 /* WatchKitStore.swift */; };
+		A7C40B00000000000000091B /* WatchKitWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000903 /* WatchKitWords.swift */; };
+		A7C40B00000000000000091C /* WatchKitFreshness.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000904 /* WatchKitFreshness.swift */; };
+		A7C40B00000000000000091D /* WatchKitPatterns.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000908 /* WatchKitPatterns.swift */; };
+		A7C40B00000000000000091E /* WatchKitTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000909 /* WatchKitTheme.swift */; };
+		A7C40B000000000000000990 /* WatchKitHaptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000905 /* WatchKitHaptics.swift */; };
+		A7C40B000000000000000A41 /* MizanWatchWire.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000A11 /* MizanWatchWire.swift */; };
+		A7C40B000000000000000A72 /* MizanWatchBuild.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7C40B000000000000000A71 /* MizanWatchBuild.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -89,6 +132,20 @@
 			proxyType = 1;
 			remoteGlobalIDString = 93D908FBB6FB5B5C216C5ABF;
 			remoteInfo = MizanWidgets;
+		};
+		A7C40B000000000000000501 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A7C40B000000000000000401;
+			remoteInfo = MizanWatch;
+		};
+		A7C40B000000000000000502 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A7C40B000000000000000402;
+			remoteInfo = MizanWatchWidgets;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -100,6 +157,28 @@
 			dstSubfolderSpec = 13;
 			files = (
 				2AFD8F234F5466302D9F730B /* MizanWidgets.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A7C40B000000000000000301 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				A7C40B000000000000000212 /* MizanWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A7C40B000000000000000305 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A7C40B000000000000000213 /* MizanWatchWidgets.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -172,6 +251,39 @@
 		C0DE9000000000000000A007 /* LiveKitCelebrationViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LiveKitCelebrationViews.swift; path = ../../LiveActivityKit/Sources/LiveKitCelebrationViews.swift; sourceTree = SOURCE_ROOT; };
 		C0DE9000000000000000000D /* MizanLiveFaces.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MizanLiveFaces.swift; sourceTree = "<group>"; };
 		C0DE9000000000000000F001 /* MizanLiveCalm.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MizanLiveCalm.swift; sourceTree = "<group>"; };
+		A7C40B000000000000000A11 /* MizanWatchWire.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MizanWatchWire.swift; sourceTree = "<group>"; };
+		A7C40B000000000000000A12 /* MizanWatchText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MizanWatchText.swift; sourceTree = "<group>"; };
+		A7C40B000000000000000A13 /* MizanWatchLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MizanWatchLogic.swift; sourceTree = "<group>"; };
+		A7C40B000000000000000104 /* WatchStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchStyle.swift; sourceTree = "<group>"; };
+		A7C40B000000000000000114 /* WatchSample.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSample.swift; sourceTree = "<group>"; };
+		A7C40B000000000000000105 /* MizanWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MizanWatchApp.swift; sourceTree = "<group>"; };
+		A7C40B000000000000000107 /* MizanWatchViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MizanWatchViews.swift; sourceTree = "<group>"; };
+		A7C40B000000000000000A51 /* MizanWatchInbox.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MizanWatchInbox.swift; sourceTree = "<group>"; };
+		A7C40B000000000000000A61 /* MizanWatchIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MizanWatchIntent.swift; sourceTree = "<group>"; };
+		A7C40B000000000000000108 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A7C40B000000000000000109 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A7C40B00000000000000010A /* MizanWatch.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MizanWatch.entitlements; sourceTree = "<group>"; };
+		A7C40B00000000000000010B /* ar */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ar; path = ar.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		A7C40B00000000000000010C /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
+		A7C40B00000000000000010D /* MizanWatchWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MizanWatchWidgets.swift; sourceTree = "<group>"; };
+		A7C40B00000000000000010E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A7C40B00000000000000010F /* MizanWatchWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MizanWatchWidgets.entitlements; sourceTree = "<group>"; };
+		A7C40B000000000000000110 /* WatchLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLink.swift; sourceTree = "<group>"; };
+		A7C40B000000000000000111 /* MizanWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MizanWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		A7C40B000000000000000112 /* MizanWatchWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = MizanWatchWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A7C40B000000000000000113 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
+		A7C40B000000000000000901 /* WatchKitSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitSnapshot.swift; sourceTree = "<group>"; };
+		A7C40B000000000000000902 /* WatchKitStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitStore.swift; sourceTree = "<group>"; };
+		A7C40B000000000000000903 /* WatchKitWords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitWords.swift; sourceTree = "<group>"; };
+		A7C40B000000000000000904 /* WatchKitFreshness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitFreshness.swift; sourceTree = "<group>"; };
+		A7C40B000000000000000905 /* WatchKitHaptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitHaptics.swift; sourceTree = "<group>"; };
+		A7C40B000000000000000906 /* WatchKitHapticPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitHapticPlayer.swift; sourceTree = "<group>"; };
+		A7C40B000000000000000907 /* WatchKitLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitLink.swift; sourceTree = "<group>"; };
+		A7C40B000000000000000908 /* WatchKitPatterns.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitPatterns.swift; sourceTree = "<group>"; };
+		A7C40B000000000000000909 /* WatchKitTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitTheme.swift; sourceTree = "<group>"; };
+		A7C40B00000000000000090A /* WatchKitStateCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitStateCard.swift; sourceTree = "<group>"; };
+		A7C40B00000000000000090B /* WatchKitPatternViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchKitPatternViews.swift; sourceTree = "<group>"; };
+		A7C40B000000000000000A71 /* MizanWatchBuild.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MizanWatchBuild.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -190,6 +302,20 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A7C40B000000000000000303 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A7C40B000000000000000307 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -201,6 +327,8 @@
 				504EC3051FED79650016851F /* Products */,
 				9DF1A2B29A4BDF80A2A6CE9D /* Shared */,
 				242432E0265605825B8F0150 /* MizanWidgets */,
+				A7C40B000000000000000130 /* Watch */,
+				A7C40B000000000000000921 /* WatchKit */,
 			);
 			sourceTree = "<group>";
 		};
@@ -209,6 +337,8 @@
 			children = (
 				504EC3041FED79650016851F /* App.app */,
 				49590A8B03C4AA00149A8909 /* MizanWidgets.appex */,
+				A7C40B000000000000000111 /* MizanWatch.app */,
+				A7C40B000000000000000112 /* MizanWatchWidgets.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -238,6 +368,7 @@
 				2FAD9762203C412B000D30F8 /* config.xml */,
 				50B271D01FEDC1A000F3C39B /* public */,
 				EC7FF95C733CEED4F1497EF1 /* NativeKit */,
+				A7C40B000000000000000110 /* WatchLink.swift */,
 				9D333768C58B2AFE8F3FACBB /* Screens */,
 				E07217ADEE763D2937961006 /* ShellContinuity.swift */,
 				8D2D5942D552F31CDA78B35C /* ShellNotifications.swift */,
@@ -292,6 +423,7 @@
 			isa = PBXGroup;
 			children = (
 				A1D4073CA094E58B6A3F0C71 /* MizanBriefingBuild.swift */,
+				A7C40B000000000000000A71 /* MizanWatchBuild.swift */,
 				B7A1C2D3E4F5061728394A04 /* IdentitySheetLogic.swift */,
 				C0DE9000000000000000F001 /* MizanLiveCalm.swift */,
 				832945EE23BCC2468B4D32FB /* MizanModels.swift */,
@@ -322,6 +454,100 @@
 			path = MizanWidgets;
 			sourceTree = "<group>";
 		};
+		A7C40B000000000000000130 /* Watch */ = {
+			isa = PBXGroup;
+			children = (
+				A7C40B000000000000000113 /* README.md */,
+				A7C40B000000000000000131 /* Shared */,
+				A7C40B000000000000000132 /* Common */,
+				A7C40B000000000000000133 /* Watch App */,
+				A7C40B000000000000000134 /* Watch Widgets */,
+			);
+			name = Watch;
+			path = ../../watch;
+			sourceTree = "<group>";
+		};
+		A7C40B000000000000000131 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				A7C40B000000000000000A11 /* MizanWatchWire.swift */,
+				A7C40B000000000000000A12 /* MizanWatchText.swift */,
+				A7C40B000000000000000A13 /* MizanWatchLogic.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		A7C40B000000000000000132 /* Common */ = {
+			isa = PBXGroup;
+			children = (
+				A7C40B000000000000000104 /* WatchStyle.swift */,
+				A7C40B000000000000000114 /* WatchSample.swift */,
+			);
+			path = Common;
+			sourceTree = "<group>";
+		};
+		A7C40B000000000000000133 /* Watch App */ = {
+			isa = PBXGroup;
+			children = (
+				A7C40B000000000000000105 /* MizanWatchApp.swift */,
+				A7C40B000000000000000107 /* MizanWatchViews.swift */,
+				A7C40B000000000000000A51 /* MizanWatchInbox.swift */,
+				A7C40B000000000000000A61 /* MizanWatchIntent.swift */,
+				A7C40B000000000000000108 /* Assets.xcassets */,
+				A7C40B000000000000000120 /* InfoPlist.strings */,
+				A7C40B000000000000000109 /* Info.plist */,
+				A7C40B00000000000000010A /* MizanWatch.entitlements */,
+			);
+			name = "Watch App";
+			path = App;
+			sourceTree = "<group>";
+		};
+		A7C40B000000000000000134 /* Watch Widgets */ = {
+			isa = PBXGroup;
+			children = (
+				A7C40B00000000000000010D /* MizanWatchWidgets.swift */,
+				A7C40B00000000000000010E /* Info.plist */,
+				A7C40B00000000000000010F /* MizanWatchWidgets.entitlements */,
+			);
+			name = "Watch Widgets";
+			path = Widgets;
+			sourceTree = "<group>";
+		};
+		A7C40B00000000000000091F /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				A7C40B000000000000000901 /* WatchKitSnapshot.swift */,
+				A7C40B000000000000000902 /* WatchKitStore.swift */,
+				A7C40B000000000000000903 /* WatchKitWords.swift */,
+				A7C40B000000000000000904 /* WatchKitFreshness.swift */,
+				A7C40B000000000000000905 /* WatchKitHaptics.swift */,
+				A7C40B000000000000000906 /* WatchKitHapticPlayer.swift */,
+				A7C40B000000000000000907 /* WatchKitLink.swift */,
+				A7C40B000000000000000908 /* WatchKitPatterns.swift */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		A7C40B000000000000000920 /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				A7C40B000000000000000909 /* WatchKitTheme.swift */,
+				A7C40B00000000000000090A /* WatchKitStateCard.swift */,
+				A7C40B00000000000000090B /* WatchKitPatternViews.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		A7C40B000000000000000921 /* WatchKit */ = {
+			isa = PBXGroup;
+			children = (
+				A7C40B00000000000000091F /* Core */,
+				A7C40B000000000000000920 /* Views */,
+			);
+			name = WatchKit;
+			path = ../../WatchKit/Sources;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -333,11 +559,13 @@
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
 				67402E286150CDEEA637141A /* Embed Foundation Extensions */,
+				A7C40B000000000000000301 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
 				83F28314A241DBEB7D5C1608 /* PBXTargetDependency */,
+				A7C40B000000000000000601 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -362,6 +590,42 @@
 			name = MizanWidgets;
 			productName = MizanWidgets;
 			productReference = 49590A8B03C4AA00149A8909 /* MizanWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		A7C40B000000000000000401 /* MizanWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A7C40B000000000000000701 /* Build configuration list for PBXNativeTarget "MizanWatch" */;
+			buildPhases = (
+				A7C40B000000000000000302 /* Sources */,
+				A7C40B000000000000000303 /* Frameworks */,
+				A7C40B000000000000000304 /* Resources */,
+				A7C40B000000000000000305 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A7C40B000000000000000602 /* PBXTargetDependency */,
+			);
+			name = MizanWatch;
+			productName = MizanWatch;
+			productReference = A7C40B000000000000000111 /* MizanWatch.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A7C40B000000000000000402 /* MizanWatchWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A7C40B000000000000000702 /* Build configuration list for PBXNativeTarget "MizanWatchWidgets" */;
+			buildPhases = (
+				A7C40B000000000000000306 /* Sources */,
+				A7C40B000000000000000307 /* Frameworks */,
+				A7C40B000000000000000308 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = MizanWatchWidgets;
+			productName = MizanWatchWidgets;
+			productReference = A7C40B000000000000000112 /* MizanWatchWidgets.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
@@ -399,6 +663,8 @@
 			targets = (
 				504EC3031FED79650016851F /* App */,
 				93D908FBB6FB5B5C216C5ABF /* MizanWidgets */,
+				A7C40B000000000000000401 /* MizanWatch */,
+				A7C40B000000000000000402 /* MizanWatchWidgets */,
 			);
 		};
 /* End PBXProject section */
@@ -426,6 +692,23 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A7C40B000000000000000304 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A7C40B00000000000000020A /* Assets.xcassets in Resources */,
+				A7C40B00000000000000020B /* InfoPlist.strings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A7C40B000000000000000308 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A7C40B000000000000000211 /* InfoPlist.strings in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -446,6 +729,11 @@
 				0C056A20D072873D88A1E9D8 /* NativeBridge.swift in Sources */,
 				6CA183D59E46AD669B8E7186 /* MainViewController.swift in Sources */,
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
+				A7C40B000000000000000202 /* WatchLink.swift in Sources */,
+				A7C40B00000000000000090C /* WatchKitSnapshot.swift in Sources */,
+				A7C40B00000000000000090D /* WatchKitLink.swift in Sources */,
+				A7C40B000000000000000A41 /* MizanWatchWire.swift in Sources */,
+				A7C40B000000000000000A72 /* MizanWatchBuild.swift in Sources */,
 				9582B6832FE993A70072D4E8 /* SceneDelegate.swift in Sources */,
 				AD72849706D5D5112929EA03 /* KitAPI.swift in Sources */,
 				81BA1EACDE89AD60F6BFE19C /* KitConfig.swift in Sources */,
@@ -506,6 +794,53 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A7C40B000000000000000302 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A7C40B00000000000000090E /* WatchKitSnapshot.swift in Sources */,
+				A7C40B00000000000000090F /* WatchKitStore.swift in Sources */,
+				A7C40B000000000000000910 /* WatchKitWords.swift in Sources */,
+				A7C40B000000000000000911 /* WatchKitFreshness.swift in Sources */,
+				A7C40B000000000000000912 /* WatchKitHaptics.swift in Sources */,
+				A7C40B000000000000000913 /* WatchKitHapticPlayer.swift in Sources */,
+				A7C40B000000000000000914 /* WatchKitLink.swift in Sources */,
+				A7C40B000000000000000915 /* WatchKitPatterns.swift in Sources */,
+				A7C40B000000000000000916 /* WatchKitTheme.swift in Sources */,
+				A7C40B000000000000000917 /* WatchKitStateCard.swift in Sources */,
+				A7C40B000000000000000918 /* WatchKitPatternViews.swift in Sources */,
+				A7C40B000000000000000A21 /* MizanWatchWire.swift in Sources */,
+				A7C40B000000000000000A22 /* MizanWatchText.swift in Sources */,
+				A7C40B000000000000000A23 /* MizanWatchLogic.swift in Sources */,
+				A7C40B000000000000000206 /* WatchStyle.swift in Sources */,
+				A7C40B000000000000000214 /* WatchSample.swift in Sources */,
+				A7C40B000000000000000207 /* MizanWatchApp.swift in Sources */,
+				A7C40B000000000000000209 /* MizanWatchViews.swift in Sources */,
+				A7C40B000000000000000A52 /* MizanWatchInbox.swift in Sources */,
+				A7C40B000000000000000A62 /* MizanWatchIntent.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A7C40B000000000000000306 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A7C40B000000000000000990 /* WatchKitHaptics.swift in Sources */,
+				A7C40B000000000000000919 /* WatchKitSnapshot.swift in Sources */,
+				A7C40B00000000000000091A /* WatchKitStore.swift in Sources */,
+				A7C40B00000000000000091B /* WatchKitWords.swift in Sources */,
+				A7C40B00000000000000091C /* WatchKitFreshness.swift in Sources */,
+				A7C40B00000000000000091D /* WatchKitPatterns.swift in Sources */,
+				A7C40B00000000000000091E /* WatchKitTheme.swift in Sources */,
+				A7C40B000000000000000A31 /* MizanWatchWire.swift in Sources */,
+				A7C40B000000000000000A32 /* MizanWatchText.swift in Sources */,
+				A7C40B000000000000000A33 /* MizanWatchLogic.swift in Sources */,
+				A7C40B00000000000000020F /* WatchStyle.swift in Sources */,
+				A7C40B000000000000000215 /* WatchSample.swift in Sources */,
+				A7C40B000000000000000210 /* MizanWatchWidgets.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -514,6 +849,18 @@
 			name = MizanWidgets;
 			target = 93D908FBB6FB5B5C216C5ABF /* MizanWidgets */;
 			targetProxy = 9AA3AE6976448A2C6C6AA952 /* PBXContainerItemProxy */;
+		};
+		A7C40B000000000000000601 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = MizanWatch;
+			target = A7C40B000000000000000401 /* MizanWatch */;
+			targetProxy = A7C40B000000000000000501 /* PBXContainerItemProxy */;
+		};
+		A7C40B000000000000000602 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = MizanWatchWidgets;
+			target = A7C40B000000000000000402 /* MizanWatchWidgets */;
+			targetProxy = A7C40B000000000000000502 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -540,6 +887,15 @@
 				504EC3111FED79650016851F /* Base */,
 			);
 			name = LaunchScreen.storyboard;
+			sourceTree = "<group>";
+		};
+		A7C40B000000000000000120 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				A7C40B00000000000000010B /* ar */,
+				A7C40B00000000000000010C /* en */,
+			);
+			name = InfoPlist.strings;
 			sourceTree = "<group>";
 		};
 /* End PBXVariantGroup section */
@@ -763,6 +1119,114 @@
 			};
 			name = Debug;
 		};
+		A7C40B000000000000000801 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = ../../watch/App/MizanWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 11;
+				DEVELOPMENT_TEAM = 55V8UB9X3H;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../../watch/App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.3;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dralfailakawi.mizan.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Debug;
+		};
+		A7C40B000000000000000802 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = ../../watch/App/MizanWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 11;
+				DEVELOPMENT_TEAM = 55V8UB9X3H;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../../watch/App/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.3;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dralfailakawi.mizan.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				VALIDATE_PRODUCT = YES;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Release;
+		};
+		A7C40B000000000000000803 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = ../../watch/Widgets/MizanWatchWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 11;
+				DEVELOPMENT_TEAM = 55V8UB9X3H;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../../watch/Widgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.3;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dralfailakawi.mizan.watchkitapp.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Debug;
+		};
+		A7C40B000000000000000804 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				CODE_SIGN_ENTITLEMENTS = ../../watch/Widgets/MizanWatchWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 11;
+				DEVELOPMENT_TEAM = 55V8UB9X3H;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ../../watch/Widgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.3;
+				PRODUCT_BUNDLE_IDENTIFIER = com.dralfailakawi.mizan.watchkitapp.widgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				VALIDATE_PRODUCT = YES;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -789,6 +1253,24 @@
 			buildConfigurations = (
 				62B80593397FD7E92F5EBD63 /* Release */,
 				7F0D3856B123864ABE2C6E6C /* Debug */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A7C40B000000000000000701 /* Build configuration list for PBXNativeTarget "MizanWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A7C40B000000000000000801 /* Debug */,
+				A7C40B000000000000000802 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A7C40B000000000000000702 /* Build configuration list for PBXNativeTarget "MizanWatchWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A7C40B000000000000000803 /* Debug */,
+				A7C40B000000000000000804 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

@@ -20,6 +20,8 @@ final class MizanCompanion {
                                                  competitionID: data.snapshot?.competition?.id ?? "", english: !(data.snapshot?.ar ?? true))
             MizanLive.shared.sync(MizanLiveState.make(from: data, now: readAt), finished: MizanLiveState.finished(from: data, now: readAt), owner: owner, event: event)
         }
+        // The Apple Watch gets its own reading of the same data (WatchLink.swift); it follows every new reading.
+        MizanWatchLink.shared.reading(data, readAt: readAt)
         guard let b = MizanBriefing.make(from: data) else { return }
         // A different person than the one the widget shows must never see it: replace it whole.
         var previous = lastBriefing
@@ -35,6 +37,7 @@ final class MizanCompanion {
     func forget() {
         lastBriefing = nil
         MizanLive.shared.signedOut()
+        MizanWatchLink.shared.signedOut()
         MizanLiveDismissal.clear()
         MizanShared.clear()
         WidgetCenter.shared.reloadAllTimelines()

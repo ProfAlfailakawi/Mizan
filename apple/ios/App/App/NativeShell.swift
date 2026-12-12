@@ -258,6 +258,13 @@ final class ShellModel: ObservableObject {
     /// A Spotlight result (a destination or the reading's own entries), or a page continued from another device (Handoff).
     static func handle(activity: NSUserActivity) -> Bool {
         if let id = KitSpotlight.routeID(from: activity) { shared.open(id); return true }
+        // «افتح على الآيفون» on the watch: a short route name, mapped to a destination the app knows (never anything else).
+        if activity.activityType == MizanWristWire.handoffType(bundleID: Bundle.main.bundleIdentifier ?? "com.dralfailakawi.mizan") {
+            if let route = activity.userInfo?[MizanWristWire.routeKey] as? String, let id = MizanWristWire.destination(forRoute: route) {
+                _ = MizanCompanion.shared.handle(url: MizanLink.url(id))
+            }
+            return true
+        }
         return ShellContinuity.shared.continueActivity(activity)
     }
 

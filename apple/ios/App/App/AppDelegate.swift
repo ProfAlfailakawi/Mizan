@@ -15,6 +15,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         MizanIntentRouter.handler = { id in _ = MizanCompanion.shared.handle(url: MizanLink.url(id)) }
         // Live Activity tokens and swipes, also in a background launch.
         MizanLive.shared.start()
+        // The Apple Watch: answers its requests and sends the reading (also in a background launch).
+        MizanWatchLink.shared.activate()
         return true
     }
 
