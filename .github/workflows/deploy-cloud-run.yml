@@ -162,48 +162,52 @@ jobs:
               --format=json
           }
 
-          # نجاحُ Cloud Build لا يعني أن Cloud Run أعلن جاهزيّة آخر مراجعة: خطوة `bind-engines`
-          # تُنشئ مراجعةً ثانية (`services update`) بعد نشر الصورة، وحقلُ `latestReadyRevisionName`
-          # يلحق بها بعد لحظات. وقراءةٌ واحدة فور انتهاء البناء كانت تحكم بالفشل على نشرٍ سليم
-          # (created=…01130 ready=…01129). فيُنتظر استقرارُ الخدمة حتى ١٠ دقائق، ولا يُحكم من قراءةٍ واحدة.
+          # نجاحُ Cloud Build لا يعني أن Cloud Run أعلن جاهزيّة المراجعة التي تحمل ١٠٠٪ من الحركة.
+          # قد يبقى `latestCreatedRevisionName` أقدم من `latestReadyRevisionName` (مراجعة قديمة
+          # متوقفة بعد أن جهزت مراجعة أحدث)، لذلك لا نطلب تطابق الحقلين؛ ننتظر أن تكون المراجعة
+          # الجاهزة هي الأحدث أو أحدث من created، وأن تكون جاهزة وتستقبل كل الحركة.
           service_json=""
           ready_revision=""
           created_revision=""
           service_url=""
           deployed_sha=""
+          ready_traffic=0
+          revision_order_ok=false
+          service_ready=false
           for attempt in $(seq 1 60); do
             service_json="$(describe_service)"
             ready_revision="$(jq -r '.status.latestReadyRevisionName // empty' <<<"$service_json")"
             created_revision="$(jq -r '.status.latestCreatedRevisionName // empty' <<<"$service_json")"
             service_url="$(jq -r '.status.url // empty' <<<"$service_json")"
             deployed_sha="$(jq -r '.metadata.labels["mizan-git-sha"] // empty' <<<"$service_json")"
-            if [[ -n "$ready_revision" && -n "$service_url" && "$created_revision" == "$ready_revision" ]]; then
+            ready_traffic="$(jq -r --arg revision "$ready_revision" '[.status.traffic[]? | select(.revisionName == $revision) | (.percent // 0)] | add // 0' <<<"$service_json")"
+            service_ready="$(jq -r 'any(.status.conditions[]?; .type == "Ready" and .status == "True")' <<<"$service_json")"
+            revision_order_ok=false
+            if [[ "$created_revision" == "$ready_revision" ]]; then
+              revision_order_ok=true
+            else
+              created_sequence="${created_revision#"$CLOUD_RUN_SERVICE"-}"
+              created_sequence="${created_sequence%%-*}"
+              ready_sequence="${ready_revision#"$CLOUD_RUN_SERVICE"-}"
+              ready_sequence="${ready_sequence%%-*}"
+              if [[ "$created_sequence" =~ ^[0-9]+$ && "$ready_sequence" =~ ^[0-9]+$ ]] \
+                && (( 10#$ready_sequence >= 10#$created_sequence )); then
+                revision_order_ok=true
+              fi
+            fi
+            if [[ -n "$ready_revision" && -n "$service_url" && "$service_ready" == true \
+              && "$revision_order_ok" == true ]] && (( ready_traffic >= 100 )); then
               break
             fi
-            echo "Revision not settled yet (attempt $attempt/60): created=${created_revision:-none} ready=${ready_revision:-none}; retrying in 10s..."
+            echo "Revision not settled yet (attempt $attempt/60): created=${created_revision:-none} ready=${ready_revision:-none} readyTraffic=$ready_traffic ready=$service_ready; retrying in 10s..."
             sleep 10
           done
 
-          if [[ -z "$ready_revision" || -z "$service_url" ]]; then
-            echo 'Cloud Run has no ready revision or service URL after deployment.' >&2
-            exit 1
-          fi
-          if [[ "$created_revision" != "$ready_revision" ]]; then
-            echo "Newest Cloud Run revision is not ready: created=$created_revision ready=$ready_revision" >&2
-            # مراجعةٌ لم تجهز بعد عشر دقائق عطبٌ حقيقيّ (غالبًا إقلاعٌ يسقط): يُطبع سببُه هنا
-            # بدل أن يُترك لمن يفتح كونسول GCP.
-            echo "::group::Revision $created_revision conditions"
-            gcloud run revisions describe "$created_revision" \
-              --project="$GCP_PROJECT_ID" --region="$GCP_REGION" --platform=managed \
-              --format='yaml(status.conditions,status.logUrl)' 2>&1 || true
-            echo "::endgroup::"
+          if [[ -z "$ready_revision" || -z "$service_url" || "$service_ready" != true \
+            || "$revision_order_ok" != true ]] || (( ready_traffic < 100 )); then
+            echo "Cloud Run did not settle on a ready revision with 100% traffic: created=${created_revision:-none} ready=${ready_revision:-none} readyTraffic=$ready_traffic ready=$service_ready" >&2
             echo "::group::Service conditions and traffic"
             jq '{conditions: .status.conditions, traffic: .status.traffic}' <<<"$service_json" || true
-            echo "::endgroup::"
-            echo "::group::Failed revision logs (last 40 lines)"
-            gcloud logging read "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"$CLOUD_RUN_SERVICE\" AND resource.labels.revision_name=\"$created_revision\" AND severity>=WARNING" \
-              --project "$GCP_PROJECT_ID" --freshness 1h --limit 40 --order desc \
-              --format='value(timestamp,textPayload,jsonPayload.message)' 2>&1 || echo "(no permission to read service logs)"
             echo "::endgroup::"
             exit 1
           fi
