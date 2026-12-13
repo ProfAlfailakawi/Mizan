@@ -8,6 +8,7 @@ import { EventEmitter } from 'node:events';
 import { generateKeyPairSync } from 'node:crypto';
 import express from 'express';
 import { createApnsSender, liveActivityPayload, type ApnsClientLike, type ApnsSender } from '../server/apns-push';
+import { createAndroidLiveFcmSender, mizanAndroidLiveData, type AndroidLiveFcmMessage } from '../server/live-activity-fcm';
 import {
   LIVE_COLLECTION, LIVE_PAGE_SIZE, LIVE_REGISTRATION_TTL_MS, MAX_LIVE_ACTIVITIES_PER_USER, registerLiveActivityRoutes, LiveActivityError, appleReferenceSeconds,
   createLiveActivityService, planQueueLivePush, type LiveRepo,
@@ -73,6 +74,38 @@ test('ActivityKit payload is silent: no alert, no sound; stale and dismissal dat
   const end = JSON.parse(liveActivityPayload({ event: 'end', contentState: { kind: 'session' } }, 1000));
   assert.equal(end.aps['dismissal-date'], 1000);
   for (const body of [update, end]) { assert.equal(body.aps.alert, undefined); assert.equal(body.aps.sound, undefined); }
+});
+
+test('Android FCM payload is data-only, privacy allowlisted, bounded and expires', () => {
+  const plan = planQueueLivePush({
+    participant: p('me', 3, { email: 'private@example.com', fullName: 'Secret Name' }), committee,
+    committeeQueue: [p('a', 1), p('b', 2), p('me', 3)], competition: { status: 'live' }, english: false, now: NOW,
+  })!;
+  const data = mizanAndroidLiveData({ plan, uid: 'u-me', competitionId: 'comp1', participantId: 'me', now: NOW });
+  assert.deepEqual(Object.keys(data).sort(), [
+    'liveAction', 'liveCount', 'liveDone', 'liveEnglish', 'liveExpectedAt', 'liveExpiresAt', 'liveKey', 'liveKind',
+    'liveOverrun', 'liveRest', 'liveStartedAt', 'liveTotal', 'liveVersion',
+  ].sort());
+  assert.equal(data.liveKind, 'queue');
+  assert.equal(data.liveCount, '2');
+  assert.equal(data.liveExpiresAt, String(NOW + plan.staleSeconds * 1000));
+  assert.doesNotMatch(JSON.stringify(data), /private@example\.com|Secret Name|comp1|u-me/);
+
+  const end = mizanAndroidLiveData({ plan: { ...plan, event: 'end', dismissAfterSeconds: 0 }, uid: 'u', competitionId: 'c', participantId: 'me', now: NOW });
+  assert.equal(Number(end.liveExpiresAt), NOW + 60_000, 'end message remains actionable briefly');
+});
+
+test('Android FCM sender stays off until explicitly enabled and sends data-only messages', async () => {
+  const sent: AndroidLiveFcmMessage[] = [];
+  const env: Record<string, string | undefined> = { FIREBASE_PROJECT_ID: 'mizan-test' };
+  const sender = createAndroidLiveFcmSender({ env: () => env, send: async message => { sent.push(message); return 'message-id'; } });
+  assert.equal(sender.configured(), false);
+  assert.deepEqual(await sender.send({ token: 't'.repeat(80), data: { liveVersion: '1' }, android: { priority: 'high', ttl: 30_000, collapseKey: 'mizan-live' } }), { ok: false });
+  env.MIZAN_ANDROID_LIVE_FCM = '1';
+  assert.equal(sender.configured(), true);
+  assert.deepEqual(await sender.send({ token: 't'.repeat(80), data: { liveVersion: '1' }, android: { priority: 'high', ttl: 30_000, collapseKey: 'mizan-live' } }), { ok: true });
+  assert.equal(sent.length, 1);
+  assert.deepEqual(sent[0].data, { liveVersion: '1' });
 });
 
 test('sender: liveactivity push type and topic', async () => {
@@ -172,6 +205,24 @@ test('register: only the session owner\'s own participant document; one answer f
   await assert.rejects(svc.register(intruder, { ...body, participantId: 'other' }), (e: any) => e.code === 'LIVE_ACTIVITY_NOT_YOURS');
   assert.deepEqual(await svc.unregister(intruder, { activityId: ACT }), { ok: true, removed: 0 });
   assert.deepEqual(await svc.unregister(me, { activityId: ACT }), { ok: true, removed: 1 });
+});
+
+test('Android register: requires enabled FCM and an authenticated owner in an active queue state', async () => {
+  const repo = memoryRepo(seed());
+  const identity = { ...me, role: 'participant' };
+  const androidSender = { configured: () => false, send: async () => ({ ok: true }) };
+  const svc = createLiveActivityService({ repo, sender: fakeSender().sender, androidSender, now: () => NOW });
+  const registration = { token: 'f'.repeat(120), deviceId: 'device-12345678901234567890', competitionId: 'comp1', participantId: 'me' };
+  await assert.rejects(svc.registerAndroid(identity, registration), (e: any) => e.status === 503);
+  androidSender.configured = () => true;
+  await assert.rejects(svc.registerAndroid(identity, { ...registration, participantId: 'other' }), (e: any) => e.status === 403);
+  await svc.registerAndroid(identity, registration);
+  const rows = await repo.queryEquals(LIVE_COLLECTION, { uid: 'u-me' });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].data.platform, 'android');
+  assert.equal(rows[0].data.v, '2');
+  assert.ok(!JSON.stringify(rows[0].data).includes('me@x.kw'));
+  assert.deepEqual(await svc.unregisterAndroid(identity, { deviceId: registration.deviceId }), { ok: true, removed: 1 });
 });
 
 test('register: a few devices per person, the oldest gives way', async () => {
@@ -370,9 +421,12 @@ test('look: a registration past 12 hours ends its card (immediate dismissal) bef
   assert.equal((await repo2.queryEquals(LIVE_COLLECTION, {}, 100)).length, 0);
 });
 
-test('routes: 503 and nothing stored while APNs is not configured', async () => {
+test('routes: disabled Android delivery stays off, but signed-in cleanup remains available', async () => {
   const repo = memoryRepo(seed());
-  const svc = createLiveActivityService({ repo, sender: createApnsSender({ env: () => ({}) }), now: () => NOW });
+  const svc = createLiveActivityService({
+    repo, sender: createApnsSender({ env: () => ({}) }),
+    androidSender: { configured: () => false, send: async () => ({ ok: true }) }, now: () => NOW,
+  });
   const app = express(); app.use(express.json());
   const requireFollower = (req: any, _res: any, next: any) => { req.mizanIdentity = me; next(); };
   const pass = (_q: any, _s: any, n: any) => n();
@@ -383,6 +437,13 @@ test('routes: 503 and nothing stored while APNs is not configured', async () => 
     const r = await fetch(`http://127.0.0.1:${port}/api/live-activity/register`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     assert.equal(r.status, 503);
     assert.equal((await r.json()).code, 'LIVE_ACTIVITY_NOT_CONFIGURED');
+    const status = await fetch(`http://127.0.0.1:${port}/api/live-activity/android/status`);
+    assert.deepEqual(await status.json(), { enabled: false });
+    const unregister = await fetch(`http://127.0.0.1:${port}/api/live-activity/android/unregister`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ deviceId: 'device-12345678901234567890' }),
+    });
+    assert.deepEqual(await unregister.json(), { ok: true, removed: 0 });
     assert.equal((await repo.queryEquals(LIVE_COLLECTION, {})).length, 0);
   } finally { server.close(); }
 });
