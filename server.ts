@@ -15,6 +15,7 @@ import { FileIdentityStore, registerIdentityLinkRoutes, revokeIdentityLinks, typ
 import { ALL_GOVERNANCE_ROLES, IdentityGovernanceRepository, operatorIdentityOrganizationId, type GovernanceRole, type ServerIdentity } from './server/identity-governance';
 import { NotificationCenterRepository, type NotificationTarget } from './server/notification-center';
 import { createApnsSender } from './server/apns-push';
+import { createAndroidLiveFcmSender } from './server/live-activity-fcm';
 import { NativePushTokenStore, createNativePush, registerNativePushRoutes } from './server/native-push';
 import { LIVE_POLL_MS, createLiveActivityService, registerLiveActivityRoutes, type LiveActivityService, type LiveChange } from './server/live-activity-push';
 import { changedCompetition, handleLiveWake, heartbeatBooker, liveTriggerAuth, spacedRunner } from './server/live-activity-wake';
@@ -467,10 +468,10 @@ async function startServer() {
   const notificationDir=process.env.MIZAN_NOTIFICATION_CENTER_DIR||(identityDir?path.join(identityDir,'notifications'):(saasDir?path.join(saasDir,'notifications'):''));let notificationCenter:NotificationCenterRepository|null=null;try{if(notificationDir)notificationCenter=new NotificationCenterRepository(notificationDir)}catch(err){console.error('Notification center disabled:',err)}
   // تنبيهات iOS (APNs) للإشعارات الشخصية. بلا متغيرات APNS_* لا يُرسل شيء.
   let nativePushStore:NativePushTokenStore|null=null;try{if(notificationCenter){nativePushStore=new NativePushTokenStore(notificationDir);const nativePush=createNativePush(nativePushStore,createApnsSender());notificationCenter.onPublished(n=>{void nativePush.deliver(n).catch(err=>console.warn('[apns] deliver failed',err instanceof Error?err.message:err))})}}catch(err){console.error('Native push disabled:',err)}
-  // بطاقة ميزان على شاشة القفل تتحدّث من الخادم (APNs liveactivity). بلا APNS_* أو Firestore لا يعمل شيء.
+  // بطاقة ميزان على شاشة القفل تتحدّث من الخادم (APNs أو FCM عند تفعيل MIZAN_ANDROID_LIVE_FCM). بلا Firestore لا يعمل شيء.
   // Cloud Run لا يعطي المعالج إلا أثناء طلب، فيوقظ الإرسالَ حدثُ Firestore أو مهمّةُ النبض (/events و/heartbeat أدناه).
   const bookLiveHeartbeat=heartbeatBooker({accessToken:googleAccessToken});
-  let liveActivity:LiveActivityService|null=null;try{if(firestoreRepository){liveActivity=createLiveActivityService({repo:firestoreRepository,sender:createApnsSender(),onRegistered:()=>{void bookLiveHeartbeat().catch(()=>undefined)},judgeKeys:uid=>{if(!identityGovernance)return [uid];const managed=identityGovernance.identityForUid(uid);if(!managed||!managed.grants.some(g=>g.role==='judge'||g.role==='head_judge'))return [];return [uid,managed.account.id,...managed.grants.map(g=>`judge-${g.id}`)]}})}}catch(err){console.error('Live Activity push disabled:',err)}
+  let liveActivity:LiveActivityService|null=null;try{if(firestoreRepository){liveActivity=createLiveActivityService({repo:firestoreRepository,sender:createApnsSender(),androidSender:createAndroidLiveFcmSender(),onRegistered:()=>{void bookLiveHeartbeat().catch(()=>undefined)},onAndroidRegistered:()=>{void liveActivity?.tick().catch(()=>undefined)},judgeKeys:uid=>{if(!identityGovernance)return [uid];const managed=identityGovernance.identityForUid(uid);if(!managed||!managed.grants.some(g=>g.role==='judge'||g.role==='head_judge'))return [];return [uid,managed.account.id,...managed.grants.map(g=>`judge-${g.id}`)]}})}}catch(err){console.error('Live Activity push disabled:',err)}
   // التغيّرات تتجمّع حتى الدورة التالية، فلا تضيع دورةٌ ولا تتكرّر.
   const liveChanges=new Map<string,LiveChange>();
   /* Un مسح كامل (النبض أو المؤقّت) يلغي الاكتفاء بالمسابقة المتغيّرة. */

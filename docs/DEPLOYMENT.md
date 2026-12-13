@@ -39,6 +39,7 @@ node scripts/provision-deployment.mjs --out .env.production --data-root /var/lib
 | `MIZAN_BASE_DOMAIN` | النطاق الأساسي الذي تتفرّع منه نطاقات الجهات |
 | `MIZAN_REDIRECT_RUN_APP_TO` | الموقع الرسمي؛ زيارة رابط run.app مباشرةً تُحوَّل إليه (فارغ = لا تحويل) |
 | `MIZAN_TENANTS` أو `MIZAN_TENANTS_FILE` | سجل الجهات ونطاقاتها |
+| `MIZAN_ANDROID_LIVE_FCM` | أرسل بطاقات أندرويد عبر FCM فقط بعد توزيع تطبيق متوافق؛ الافتراضي `0`، ويتطلب Firebase Admin ADC و`FIREBASE_PROJECT_ID` |
 | `MIZAN_GEMINI_API_KEY` | لتوليد مقاطع عبارة الإيقاف **مرة واحدة** |
 
 اختياري: `MIZAN_QURAN_ALIGNMENT_URL` (محرك المحاذاة الصامت — ميزة ظل لا تلزم لتشغيل مسابقة).

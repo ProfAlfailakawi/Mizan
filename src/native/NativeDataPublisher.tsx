@@ -11,6 +11,7 @@ import { describeStanding, normalizeAwardPolicy, resolveAwards } from '../lib/aw
 import { incidentTitle } from '../lib/incident-language';
 import { reviewReasonLabel } from '../lib/ui-language';
 import { isAppleNativeShell } from '../lib/appleNativeShell';
+import { androidLiveFcmPlugin } from './androidLiveActivity';
 
 /*
  * ينشر للغلاف الأصلي لقطة القراءة (nativeSnapshot.ts) للدور الداخل. بلا واجهة. داخل تطبيق Apple فقط،
@@ -128,6 +129,38 @@ export function NativeDataPublisher({ ar }: { ar: boolean }) {
       return r.json().catch(() => ({}));
     });
   }, [followerSignedIn, currentUser.id]);
+
+  // Android asks for notification permission only after the server has explicitly enabled FCM.
+  // The bearer token is the signed-in user's Firebase session; token values never enter logs.
+  const androidLiveEligible = !!androidLiveFcmPlugin() && !IS_DEMO_SESSION
+    && ['participant', 'judge', 'head_judge'].includes(currentUser.role)
+    && !!currentUser.id && currentUser.id !== 'unauthenticated' && !!competition?.id
+    && (['judge', 'head_judge'].includes(currentUser.role) || (!!mine && ['in_queue', 'in_session'].includes(mine.status)));
+  useEffect(() => {
+    if (!androidLiveEligible) return;
+    let cancelled = false;
+    const register = async () => {
+      const user = auth.currentUser;
+      if (!user || user.uid !== currentUser.id) return;
+      const idToken = await user.getIdToken();
+      const headers = { authorization: `Bearer ${idToken}` };
+      const status = await fetch('/api/live-activity/android/status', { headers, cache: 'no-store' });
+      if (!status.ok || !(await status.json().catch(() => ({}))).enabled || cancelled) return;
+      const native = await androidLiveFcmPlugin()?.getToken();
+      if (!native || !native.canPost || !native.token || !native.deviceId || cancelled) return;
+      const body = {
+        token: native.token, deviceId: native.deviceId, competitionId: competition.id,
+        ...(currentUser.role === 'participant' && mine ? { participantId: mine.id } : {}),
+        language: ar ? 'ar' : 'en', v: '2',
+      };
+      await fetch('/api/live-activity/android/register', {
+        method: 'POST', headers: { ...headers, 'content-type': 'application/json' },
+        body: JSON.stringify(body), cache: 'no-store',
+      });
+    };
+    void register().catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [androidLiveEligible, ar, competition?.id, currentUser.id, currentUser.role, mine?.id, mine?.status]);
 
   useEffect(() => () => { if (native) clearNativeData(); }, [native]);
   return null;

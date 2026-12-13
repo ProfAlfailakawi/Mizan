@@ -16,6 +16,7 @@
 import crypto from 'crypto';
 import type { RequestHandler } from 'express';
 import { APNS_TOKEN_PATTERN, type ApnsSender } from './apns-push';
+import { mizanAndroidLiveData, type AndroidLiveFcmSender } from './live-activity-fcm';
 import {
   START_WHEN_AHEAD, judgeSitsOn, liveAlert, liveRelevance, liveUrgent, planJudgeLivePush, planQueueLivePush, startAlert,
   appleReferenceSeconds, type LiveCardState, type LivePlan,
@@ -23,7 +24,7 @@ import {
 
 export * from './live-activity-plan';
 
-type AppLike = { post: (path: string, ...handlers: RequestHandler[]) => unknown };
+type AppLike = { get: (path: string, ...handlers: RequestHandler[]) => unknown; post: (path: string, ...handlers: RequestHandler[]) => unknown };
 
 export const LIVE_COLLECTION = 'native_live_activities';
 /** Push-to-start tokens, one per device. */
@@ -47,6 +48,8 @@ const START_TOKEN_CACHE_MS = 60_000;
 
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
 const ACTIVITY_ID = /^[A-Za-z0-9-]{8,160}$/;
+const FCM_TOKEN = /^[A-Za-z0-9_:-]{80,4096}$/;
+const DEVICE_ID = /^[A-Za-z0-9-]{16,80}$/;
 const CLAIM = /^[A-Za-z0-9_-]{20,64}$/;
 const JUDGE_ROLES = ['judge', 'head_judge'];
 
@@ -86,6 +89,9 @@ export type LiveRegistration = {
   v?: string;
   lastKind?: string;
   lastState?: string;
+  /** Android uses a Firebase token; iOS remains the default for older registrations. */
+  platform?: 'ios' | 'android';
+  deviceIdHash?: string;
 };
 
 export type LiveChange = { organizationId: string; competitionId: string };
@@ -104,15 +110,18 @@ const invalid = () => new LiveActivityError(400, 'LIVE_ACTIVITY_INVALID');
 const notYours = () => new LiveActivityError(403, 'LIVE_ACTIVITY_NOT_YOURS');
 
 export function createLiveActivityService(deps: {
-  repo: LiveRepo; sender: ApnsSender; now?: () => number; log?: (msg: string) => void;
+  repo: LiveRepo; sender: ApnsSender; androidSender?: AndroidLiveFcmSender; now?: () => number; log?: (msg: string) => void;
   /** The ids this signed-in account may appear under in a committee's `judgeIds` (empty: not a judge any more). */
   judgeKeys?: (uid: string) => string[];
   /** Called after a card registers, so a heartbeat is booked even if nothing else changes (best effort). */
   onRegistered?: () => void;
+  /** Android needs its first server-authored state immediately after the session-bound token is saved. */
+  onAndroidRegistered?: () => void;
 }) {
   const clock = deps.now || Date.now;
   const log = deps.log || (m => console.warn(m));
   const { repo, sender } = deps;
+  const androidSender = deps.androidSender;
   const judgeKeys = deps.judgeKeys || ((uid: string) => [uid]);
   let running = false;
   const startTokenCache = new Map<string, { at: number; rows: { path: string; data: Record<string, unknown> }[] }>();
@@ -145,7 +154,11 @@ export function createLiveActivityService(deps: {
     const mine = (await repo.queryEquals(LIVE_COLLECTION, { uid }, 50)).filter(r => r.path !== path)
       .sort((a, b) => str(a.data.updatedAt).localeCompare(str(b.data.updatedAt)));
     const drop = mine.slice(0, Math.max(0, mine.length - (MAX_LIVE_ACTIVITIES_PER_USER - 1))).map(r => r.path);
-    const same = existing && str(existing.token) === row.token;
+    const same = existing && str(existing.token) === row.token
+      && str(existing.competitionId) === row.competitionId
+      && str(existing.participantId) === row.participantId
+      && str(existing.committeeId) === str(row.committeeId)
+      && str(existing.platform || 'ios') === str(row.platform || 'ios');
     await repo.commitAtomically({
       upserts: [{ path, data: {
         ...row,
@@ -202,6 +215,62 @@ export function createLiveActivityService(deps: {
     }
     deps.onRegistered?.();
     return { ok: true };
+  }
+
+  /** Android installs register their native token through the already authenticated follower session. */
+  async function registerAndroid(identity: LiveIdentity, body: Rec) {
+    if (!androidSender?.configured()) throw new LiveActivityError(503, 'LIVE_ACTIVITY_NOT_CONFIGURED');
+    const token = str(body?.token).trim();
+    const deviceId = str(body?.deviceId).trim();
+    const judge = JUDGE_ROLES.includes(str(identity.role));
+    const participantId = judge ? '' : str(body?.participantId).trim();
+    const competitionId = str(identity.competitionId || body?.competitionId).trim();
+    const organizationId = str(identity.organizationId).trim();
+    if (!FCM_TOKEN.test(token) || !DEVICE_ID.test(deviceId) || !(judge || ID.test(participantId))
+        || !ID.test(competitionId) || !ID.test(organizationId)) throw invalid();
+    let email = '';
+    let committeeId: string | undefined;
+    let shown = '';
+    if (judge) {
+      const keys = judgeKeys(identity.uid);
+      const committees = withIds(await repo.queryEquals(`${competitionRoot(organizationId, competitionId)}/committees`, {}, 200));
+      const committee = committees.find(c => str(c.status) === 'testing' && judgeSitsOn(c, keys))
+        || committees.find(c => judgeSitsOn(c, keys));
+      if (!committee) throw notYours();
+      committeeId = str(committee.id);
+      shown = 'panel';
+    } else {
+      const own = await ownParticipant(identity, organizationId, competitionId, participantId);
+      email = own.email;
+      shown = own.status === 'in_queue' ? 'queue' : own.status === 'in_session' ? 'session' : '';
+      if (!shown) throw notYours();
+    }
+    const activityId = `android-${sha(`${identity.uid}|${deviceId}`).slice(0, 48)}`;
+    const path = docPath(activityId);
+    const existing = await repo.get(path);
+    if (existing && str(existing.uid) !== identity.uid) throw notYours();
+    const at = new Date(clock()).toISOString();
+    await store({
+      uid: identity.uid, activityId, token, organizationId, competitionId, participantId,
+      language: body?.language === 'en' ? 'en' : 'ar', createdAt: at, updatedAt: at,
+      lastFingerprint: '', lastPushAt: '', lastKind: shown, emailHash: emailHash(email),
+      platform: 'android', deviceIdHash: sha(deviceId), ...(committeeId ? { committeeId } : {}), v: '2',
+    }, existing, identity.uid);
+    deps.onAndroidRegistered?.();
+    deps.onRegistered?.();
+    return { ok: true };
+  }
+
+  async function unregisterAndroid(identity: LiveIdentity, body: Rec) {
+    const deviceId = str(body?.deviceId).trim();
+    if (!DEVICE_ID.test(deviceId)) throw invalid();
+    const activityId = `android-${sha(`${identity.uid}|${deviceId}`).slice(0, 48)}`;
+    const path = docPath(activityId);
+    const existing = await repo.get(path);
+    if (!existing || str(existing.uid) !== identity.uid || str(existing.platform) !== 'android'
+        || str(existing.deviceIdHash) !== sha(deviceId)) return { ok: true, removed: 0 };
+    await repo.delete(path);
+    return { ok: true, removed: 1 };
   }
 
   /** A card the server started registers with the random claim carried in its own attributes. No session needed. */
@@ -343,14 +412,21 @@ export function createLiveActivityService(deps: {
   /** One registered card: send what changed, or the same state again before it goes stale. */
   async function look(once: Once, path: string, data: Record<string, unknown>, now: number, report: LiveReport, version?: string) {
     const reg = data as Partial<LiveRegistration>;
+    const android = str(reg.platform) === 'android';
+    if (android && !androidSender?.configured()) { report.alive++; return; }
+    const tokenValid = android ? FCM_TOKEN.test(str(reg.token)) : APNS_TOKEN_PATTERN.test(str(reg.token));
     const created = Date.parse(str(reg.createdAt));
-    if (!Number.isFinite(created) || now - created > LIVE_REGISTRATION_TTL_MS || !APNS_TOKEN_PATTERN.test(str(reg.token))) {
+    if (!Number.isFinite(created) || now - created > LIVE_REGISTRATION_TTL_MS || !tokenValid) {
       // A registration forgotten for its age still has a card on the person's Lock Screen: end it first, so it is not
       // left to go stale. A token that is not a token cannot be reached, so that row is only removed. One try.
-      if (APNS_TOKEN_PATTERN.test(str(reg.token))) {
+      if (!android && APNS_TOKEN_PATTERN.test(str(reg.token))) {
         const state: LiveCardState = { kind: 'session', english: reg.language === 'en', place: '', count: 0, done: 0, asOf: appleReferenceSeconds(now) };
         const result = await sender.sendLiveActivity(str(reg.token), { event: 'end', contentState: state as unknown as Record<string, unknown>, staleSeconds: 0, dismissAfterSeconds: 0 }).catch(() => null);
         if (result?.ok) report.ended++;
+      } else if (android && FCM_TOKEN.test(str(reg.token)) && androidSender?.configured()) {
+        const state: LiveCardState = { kind: 'session', english: reg.language === 'en', place: '', count: 0, done: 0, asOf: appleReferenceSeconds(now) };
+        const plan: LivePlan = { event: 'end', state, staleSeconds: 0, fingerprint: 'end' };
+        await androidSender.send({ token: str(reg.token), data: mizanAndroidLiveData({ plan, uid: str(reg.uid), competitionId: str(reg.competitionId), participantId: str(reg.participantId), committeeId: str(reg.committeeId), now }), android: { priority: 'high', ttl: 30_000, collapseKey: 'mizan-live' } }).catch(() => undefined);
       }
       await repo.delete(path).catch(() => undefined);
       return;
@@ -389,11 +465,16 @@ export function createLiveActivityService(deps: {
       log(`[live-activity] claim failed: ${code.slice(0, 80)}`);
       return;
     }
-    const result = await sender.sendLiveActivity(str(reg.token), {
-      event: plan.event, contentState: plan.state as unknown as Record<string, unknown>,
-      staleSeconds: plan.staleSeconds, dismissAfterSeconds: plan.dismissAfterSeconds || 0,
-      urgent, ...(plan.event === 'update' ? { relevance: liveRelevance(plan.state) } : {}), ...(alert ? { alert } : {}),
-    });
+    const result: { skipped?: boolean; ok?: boolean; gone?: boolean; status?: number; error?: string } = android
+      ? (!androidSender?.configured() ? { skipped: true } : await androidSender.send({
+          token: str(reg.token), data: mizanAndroidLiveData({ plan, uid: str(reg.uid), competitionId: str(reg.competitionId), participantId: str(reg.participantId), committeeId: str(reg.committeeId), now }),
+          android: { priority: 'high', ttl: Math.max(1_000, Math.min(30 * 60_000, (plan.staleSeconds || plan.dismissAfterSeconds || 1) * 1000)), collapseKey: 'mizan-live' },
+        }).then(value => ({ ...value, status: value.ok ? 200 : 500 })))
+      : await sender.sendLiveActivity(str(reg.token), {
+          event: plan.event, contentState: plan.state as unknown as Record<string, unknown>,
+          staleSeconds: plan.staleSeconds, dismissAfterSeconds: plan.dismissAfterSeconds || 0,
+          urgent, ...(plan.event === 'update' ? { relevance: liveRelevance(plan.state) } : {}), ...(alert ? { alert } : {}),
+        });
     if (result.skipped) return;
     if (result.ok && plan.event === 'end') { report.ended++; await repo.delete(path).catch(() => undefined); return; }
     if (result.ok) { report.pushed++; report.alive++; return; }
@@ -468,7 +549,7 @@ export function createLiveActivityService(deps: {
    */
   async function tick(options: { changes?: LiveChange[]; only?: boolean } = {}): Promise<LiveReport> {
     const report: LiveReport = { pushed: 0, ended: 0, started: 0, alive: 0, skipped: false, conflicts: 0, claimFailed: 0 };
-    if (running || !sender.configured()) return { ...report, skipped: true };
+    if (running || !(sender.configured() || androidSender?.configured())) return { ...report, skipped: true };
     running = true;
     try {
       const now = clock();
@@ -507,7 +588,7 @@ export function createLiveActivityService(deps: {
     if (deletes.length) await repo.commitAtomically({ deletes });
   }
 
-  return { register, registerStarted, unregister, release, registerStartToken, removeStartToken, purgeUser, sweepClaims, tick, configured: () => sender.configured() };
+  return { register, registerAndroid, unregisterAndroid, registerStarted, unregister, release, registerStartToken, removeStartToken, purgeUser, sweepClaims, tick, androidConfigured: () => !!androidSender?.configured(), configured: () => sender.configured() || !!androidSender?.configured() };
 }
 /** `conflicts`: cards another instance had already claimed. `claimFailed`: claims that failed for any other reason (a persistent count means no pushes are going out). */
 export type LiveReport = { pushed: number; ended: number; started: number; alive: number; skipped: boolean; failed?: boolean; conflicts: number; claimFailed: number };
@@ -524,23 +605,31 @@ export function registerLiveActivityRoutes(app: AppLike, deps: {
     const id = req.mizanIdentity || {};
     return { uid: str(id.uid), email: id.email ? str(id.email) : undefined, role: str(id.role), organizationId: str(id.organizationId), competitionId: id.competitionId ? str(id.competitionId) : undefined };
   };
-  const handle = (fn: (s: LiveActivityService, req: any) => Promise<unknown>): RequestHandler => async (req, res) => {
+  const handle = (fn: (s: LiveActivityService, req: any) => Promise<unknown>, requiresConfigured = true): RequestHandler => async (req, res) => {
     const service = deps.service();
     res.setHeader('Cache-Control', 'no-store');
-    // No APNs key bound: nothing could ever be pushed, so nothing is stored either.
-    if (!service || !service.configured()) return res.status(503).json({ code: 'LIVE_ACTIVITY_NOT_CONFIGURED' });
+    // A disabled provider stores no new activity; Android unregister remains available for cleanup.
+    if (!service || (requiresConfigured && !service.configured())) return res.status(503).json({ code: 'LIVE_ACTIVITY_NOT_CONFIGURED' });
     try { return res.json(await fn(service, req)); } catch (error) {
       if (error instanceof LiveActivityError) return res.status(error.status).json({ code: error.code });
       return res.status(503).json({ code: 'LIVE_ACTIVITY_UNAVAILABLE' });
     }
   };
-  const session = (fn: (s: LiveActivityService, identity: LiveIdentity, body: Rec) => Promise<unknown>) => handle((s, req) => {
+  const session = (fn: (s: LiveActivityService, identity: LiveIdentity, body: Rec) => Promise<unknown>, requiresConfigured = true) => handle((s, req) => {
     const identity = identityOf(req);
     if (!identity.uid) throw new LiveActivityError(401, 'IDENTITY_REQUIRED');
     return fn(s, identity, req.body || {});
+  }, requiresConfigured);
+  app.get('/api/live-activity/android/status', deps.requireFollower, (req: any, res: any) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const id = req.mizanIdentity || {};
+    if (!str(id.uid)) return res.status(401).json({ code: 'IDENTITY_REQUIRED' });
+    return res.json({ enabled: !!deps.service()?.androidConfigured() });
   });
   // The limit comes after the session check, so it counts per person (uid), not per shared hall Wi-Fi address.
   app.post('/api/live-activity/register', deps.requireFollower, deps.rateLimit, session((s, i, b) => s.register(i, b)));
+  app.post('/api/live-activity/android/register', deps.requireFollower, deps.rateLimit, session((s, i, b) => s.registerAndroid(i, b), false));
+  app.post('/api/live-activity/android/unregister', deps.requireFollower, deps.rateLimit, session((s, i, b) => s.unregisterAndroid(i, b), false));
   app.post('/api/live-activity/unregister', deps.requireFollower, deps.rateLimit, session((s, i, b) => s.unregister(i, b)));
   app.post('/api/live-activity/start-token', deps.requireFollower, deps.rateLimit, session((s, i, b) => s.registerStartToken(i, b)));
   app.post('/api/live-activity/register-started', deps.openRateLimit, handle((s, req) => s.registerStarted(req.body || {})));

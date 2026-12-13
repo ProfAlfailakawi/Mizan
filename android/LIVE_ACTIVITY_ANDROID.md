@@ -1,11 +1,45 @@
-# Android live notification — Mizan
+# بطاقة ميزان الحية على Android
 
-The Android shell currently has no role card. The iPhone contract includes participant queue/turn/completion and judge queue; neither result, ranking, draw nor score belongs on the lock screen. `LiveKit` is linked, but no native notification, FCM token registration or server delivery is yet implemented. The shared module by itself displays nothing.
+آخر مراجعة: 2026-12-13. هذه ميزة جديدة في تطبيق Android؛ اجتياز TypeScript أو بناء AAB لا يثبت عرضها على جهاز حقيقي.
 
-## A4 decision after policy review
+## ما تنفذه الشيفرة
 
-Reviewed `FAIRDRAW.md` and `apple/LIVE_ACTIVITY.md` on 2026-12-13. FairDraw proves configured draw constraints; it does not claim absolute fairness. Its live-draw seed is deliberately unpredictable before the draw, and the iPhone contract prohibits names, access codes, queue numbers, questions, scores, results, ranking, and anything implying an outcome. No draw or competition-result content will appear in an Android card.
+- إشعار محلي واحد بمعرّف ثابت. يظهر للمتسابق المسجل دخوله حين يكون `in_queue` أو `in_session`، وللمحكّم الذي يثبت الخادم عضويته في لجنة. يقرر الخادم المحتوى من `live-activity-plan.ts` نفسه المستخدم لـiOS.
+- الإرسال من الخادم عبر FCM برسالة `data-only` عالية الأولوية؛ يتعامل `MizanLiveFcmService` معها مباشرة دون طلب شبكة. لا يعمل الإرسال إلا مع `MIZAN_ANDROID_LIVE_FCM=1` ومعرّف مشروع Firebase. فحص `/api/live-activity/android/status` يمنع التطبيق من طلب إذن الإشعارات أو استخراج رمز FCM قبل تفعيل الخادم.
+- التسجيل والإلغاء خلف جلسة Firebase، ومربوطان بـUID والجهاز. المتسابق لا يسجل إلا وثيقته ذات البريد المطابق؛ والمحكّم لا يسجل إلا إذا أثبت الخادم عضويته. يحاول الخروج إلغاء تسجيل الجهاز قبل إنهاء جلسة Firebase ضمن مهلة قصيرة؛ إذا انقطع الاتصال يظل انتهاء التسجيل الآلي 12 ساعة. تسجيل Android لا يخزن البريد الصريح.
+- الحمولة تسمح فقط بنوع البطاقة، عدد محدود، أوقات الخادم، اللغة، مفتاح حدث مبهم، وانتهاء الصلاحية. لا أسماء أو بريد أو عنوان لجنة أو مكان أو سؤال أو درجة أو نتيجة أو ترتيب أو نص حر. انتهاء التسجيل يرسل إنهاءً ثم يحذف السجل.
+- زر «إخفاء» يخفي الحدث الحالي محلياً؛ لا يعيده نفس المفتاح. الإشعار العام على شاشة القفل يقول فقط «لديك تحديث» / “You have an update”. القناة الأساسية منخفضة الأهمية، ويستخدم انتقال الجلسة قناة تنبيه مرة واحدة. لا ألوان مخصصة ولا حركة ولا صوت مخصص.
+- Android 16+ يطلب ترقية الإشعار المؤهل إلى Promoted Ongoing فقط إذا أبلغ النظام أن الترقية متاحة؛ وإلا يبقى إشعاراً مستمراً عادياً. عند وجود إجمالي حقيقي للمحكّم، يستخدم `ProgressStyle` تقدّم `done/total`؛ لا نصنع نسبة للمتسابق من عدد المنتظرين. Android الأقدم يعرض الإشعار العادي. لا خدمة أمامية أو منبه دقيق أو مهمة جديدة مدفوعة.
 
-The only Android card candidates are a participant's own waiting/turn/completed state and an authenticated judge queue. They can be useful and calm only after the server can send a privacy-safe, account-bound, expiring data message to that device, with a fake sender in tests. That A2 delivery contract is not present yet. **Decision: defer building or enabling Mizan cards until that server contract and device ownership validation are implemented and reviewed.** No broadcast queue, ranking, draw seed, result, or score will be sent to Android.
+## النصوص الظاهرة
 
-If implemented later, use one fixed notification ID, event-bound hide, a generic lock-screen public version (“Mizan · لديك تحديث” / “Mizan · You have an update”), and no success colors or celebration. No real device or FCM delivery has been tested in this foundation PR. Rolling back this PR removes the unused shared module; it does not change contest records or the draw.
+| الحالة | العربية | English |
+|---|---|---|
+| ينتظر | «دورك يقترب» / «أنت التالي» أو «قبلك N»؛ وقد يظهر وقت متوقع محسوب من حالة الطابور | “Your turn is close” / “You are next” or “N ahead”; an estimated time may appear |
+| داخل اللجنة | «تفضّل الآن» / «حان دورك» | “Please go in now” / “Your turn has come” |
+| المحكّم | «اختبرت N من M · في الانتظار K» أو «استراحة قصيرة؟» | “Tested N of M · K waiting” or “A short break?” |
+| مكتمل | «تم اختبارك» | “Your session is complete” |
+| شاشة القفل العامة | «لديك تحديث» | “You have an update” |
+| الإجراء | «إخفاء» | “Hide” |
+
+لا تعرض هذه البطاقة نتيجة الاختبار أو الفوز أو القرعة. القرار بعد قراءة `FAIRDRAW.md`: لا محتوى قرعة أو ترتيب أو نتيجة على شاشة القفل.
+
+## إعداد وتشغيل آمن
+
+- يتطلب `google-services.json` المحلي خارج Git، مشروع Firebase مطابقاً للحزمة `kw.edu.mizan.app`، واعتماد خادم Firebase Admin الموجود. الملف محلي ومهمل من Git؛ لا يُنسخ إلى المستودع.
+- اترك `MIZAN_ANDROID_LIVE_FCM` مطفأ حتى تتوفر نسخة Android متوافقة للمستخدمين. انشر الخادم أولاً عند فتح التفعيل، ثم وزّع التطبيق. إيقاف المتغير يوقف الإرسال فوراً.
+- لا ترسل اختبارات FCM حقيقية. اختبارات الخادم تستخدم مرسلاً وهمياً وتتحقق من ملكية الجلسة، وحصر الحمولة، والانتهاء.
+- تراجع التطبيق: أزل تسجيل Android من `NativeDataPublisher` وأعد ملفات Android إلى الإصدار السابق. تراجع الخادم: `MIZAN_ANDROID_LIVE_FCM=0`؛ سجلات Android لا تؤثر في APNs.
+
+## التحقق والحدود
+
+- اختبارات الخادم وTypeScript وGradle CI لازمة قبل الدمج. لم تُجرَ بعد تجربة FCM حقيقية أو تحقق على جهاز Android؛ لذلك لا أصف البطاقة بأنها مثبتة على جهاز.
+- يلزم فحص إذن الإشعارات عند أول حالة مؤهلة، الشريط والقفل وAOD وRTL/الإنجليزية، Android 16 Promoted Ongoing، Doze، إخفاء الحدث، تسجيل الخروج، وتحديثات حالتي الطابور والجلسة على جهاز.
+- رسالة FCM عالية الأولوية ليست ضماناً فورياً في وضع Doze؛ وAndroid قبل 16 لا يملك شريحة Live Update.
+
+## مراجع Android التي راجعتها بتاريخ 2026-12-13
+
+- [Live Updates وPromoted Ongoing](https://developer.android.com/develop/ui/views/notifications/live-update?hl=en)
+- [ProgressStyle في Android](https://developer.android.com/reference/androidx/core/app/NotificationCompat.ProgressStyle)
+- [أولوية رسائل FCM على Android](https://firebase.google.com/docs/cloud-messaging/android-message-priority)
+- [استقبال رسائل FCM](https://firebase.google.com/docs/cloud-messaging/android/receive-messages)

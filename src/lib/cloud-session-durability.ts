@@ -3,6 +3,7 @@ import type { Role } from '../types';
 import { configWriteAllowed } from './cloud-authority';
 import { auth, getFirestoreClient } from './firebase';
 import { STORAGE_KEY, type AppStoreState } from './store-state';
+import { androidLiveFcmPlugin } from '../native/androidLiveActivity';
 
 import { CONFIG_WRITER_ROLES } from './cloud-sync';
 const CONFIG_WRITERS: Role[] = CONFIG_WRITER_ROLES;
@@ -105,6 +106,21 @@ export async function durableSignOut(): Promise<void> {
     // snapshot stays intact, and the next authenticated bootstrap will reconcile it if needed.
     console.error('MIZAN final cloud flush before sign-out failed', error);
   }
+  try {
+    const plugin = androidLiveFcmPlugin();
+    const user = auth.currentUser;
+    if (plugin && user) {
+      const device = await withinBudget(plugin.getDeviceId(), 700);
+      const deviceId = device?.deviceId;
+      if (deviceId) {
+        const idToken = await withinBudget(user.getIdToken(), 700);
+        if (idToken) await withinBudget(fetch('/api/live-activity/android/unregister', {
+          method: 'POST', headers: { authorization: `Bearer ${idToken}`, 'content-type': 'application/json' },
+          body: JSON.stringify({ deviceId }), cache: 'no-store',
+        }), 1000);
+      }
+    }
+  } catch { /* sign-out must remain available if native push cleanup cannot reach the server */ }
   const done = await withinBudget(signOut(auth).then(() => true), SIGN_OUT_BUDGET_MS);
   /* خروجٌ تعلّق لا يُحسب خروجًا: يُمحى الاعتماد المحفوظ بيدنا، وإلا أعاد التحميلُ الجلسةَ نفسها. */
   if (!done || auth.currentUser) await clearPersistedAuth();
