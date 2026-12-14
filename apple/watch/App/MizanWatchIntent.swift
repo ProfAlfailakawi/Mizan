@@ -21,7 +21,7 @@ final class MizanWatchRouter: ObservableObject {
 
 struct OpenMizanSessionIntent: AppIntent {
     static let title: LocalizedStringResource = "افتح الجلسة"
-    static let description = IntentDescription("Opens Mizan on the watch and offers the judge's session to the iPhone.")
+    static let description = IntentDescription("Opens Mizan on the watch and offers the judge's session on the paired device.")
     static let openAppWhenRun = true
 
     @MainActor
