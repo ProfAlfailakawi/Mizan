@@ -62,6 +62,7 @@ struct MizanWristScreen: View {
                                            activityType: handoffType, offerNow: r.role == .judge && offerSession)
                     }
                 }
+                WatchKitQuietHoursLink(arabic: text.kit.arabic)
             }
             .padding(.horizontal, 2)
         }
