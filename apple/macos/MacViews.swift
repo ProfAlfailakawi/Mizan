@@ -443,7 +443,7 @@ struct MacPopupSheet: View {
 struct MacSettingsView: View {
     @ObservedObject var model: ShellModel
     @ObservedObject var web: MacWeb
-    @AppStorage(MacMenuStatus.key) private var showsMenuBarStatus = true
+    @Binding var showsMenuBarStatus: Bool
 
     var body: some View {
         Form {
@@ -492,5 +492,8 @@ struct MacSettingsView: View {
         .fixedSize(horizontal: false, vertical: true)
         .environment(\.layoutDirection, model.english ? .leftToRight : .rightToLeft)
         .environment(\.locale, Locale(identifier: model.english ? "en" : "ar-u-nu-latn"))
+        .onChange(of: showsMenuBarStatus) { value in
+            UserDefaults.standard.set(value, forKey: MacMenuStatus.key)
+        }
     }
 }
