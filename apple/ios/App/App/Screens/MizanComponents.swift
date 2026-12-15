@@ -163,7 +163,7 @@ struct MizanNav<Content: View>: View {
     }
 }
 
-/// «افتح في الويب» and refresh in every native screen's navigation bar.
+/// Refresh in every native screen's navigation bar.
 ///
 /// On iPhone one group, in الجدول's order: «المزيد من الخيارات» first, then search, then the bell. On iPhone Duo closed the system
 /// stacks that group as one glass capsule at the top of the side bar, above the tabs, exactly as الجدول does. ميزان has no
@@ -176,14 +176,12 @@ struct MizanToolbar: ToolbarContent {
             #if os(iOS)
             Menu {
                 if let refresh { Button { refresh() } label: { Label("تحديث", systemImage: "arrow.clockwise") } }
-                if let openWeb { Button { openWeb() } label: { Label("افتح هذه الشاشة في الويب", systemImage: "safari") } }
             } label: { Image(systemName: "ellipsis.circle") }
                 .accessibilityLabel("المزيد من الخيارات")
             ShellRailButtons()
             #else
             // Mac density: the two actions sit in the window toolbar themselves (refresh is also ⌘R in the menu bar).
             if let refresh { Button { refresh() } label: { Label("تحديث", systemImage: "arrow.clockwise") }.help("تحديث") }
-            if let openWeb { Button { openWeb() } label: { Label("افتح في الويب", systemImage: "globe") }.help("افتح هذه الشاشة في الويب") }
             #endif
         }
     }

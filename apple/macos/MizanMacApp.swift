@@ -77,11 +77,6 @@ struct MacCommands: Commands {
         CommandGroup(after: .sidebar) {
             Divider()
             Button(say("تحديث", "Refresh")) { model.refresh() }.keyboardShortcut("r", modifiers: .command)
-            Button(model.screen != nil ? say("افتح هذه الشاشة في الويب", "Open This Screen in the Web") : say("العودة إلى الشاشة الأصلية", "Back to the Native Screen")) {
-                if model.screen != nil { model.liftWeb() } else { model.lowerWeb() }
-            }
-            .keyboardShortcut("e", modifiers: [.command, .shift])
-            .disabled(!model.hasNativeScreen)
             Divider()
             Button(say("تكبير الصفحة", "Zoom In")) { web.setZoom(web.zoom + 0.1) }.keyboardShortcut("=", modifiers: .command)
             Button(say("تصغير الصفحة", "Zoom Out")) { web.setZoom(web.zoom - 0.1) }.keyboardShortcut("-", modifiers: .command)
