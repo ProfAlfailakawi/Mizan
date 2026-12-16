@@ -4,6 +4,11 @@ name: نشر ميزان إلى Cloud Run
 # والحارسُ باقٍ كما هو: لا نشر إلا لـmain، ولا لـcommit لم يجتز CI بنجاح.
 on:
   workflow_dispatch:
+    inputs:
+      inspect_only:
+        description: Inspect the latest production revision without deploying
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,9 +27,33 @@ env:
   GCP_BUILD_SERVICE_ACCOUNT: mizan-cloud-build@mizan-f2ce3.iam.gserviceaccount.com
 
 jobs:
+  inspect:
+    if: github.ref == 'refs/heads/main' && inputs.inspect_only
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v3
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+      - name: Inspect latest revision readiness and startup errors
+        shell: bash
+        run: |
+          set -euo pipefail
+          service="$(gcloud run services describe "$CLOUD_RUN_SERVICE" --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format=json)"
+          jq '{ready:.status.latestReadyRevisionName,created:.status.latestCreatedRevisionName,traffic:.status.traffic,conditions:.status.conditions}' <<<"$service"
+          revision="$(jq -r '.status.latestCreatedRevisionName' <<<"$service")"
+          gcloud run revisions describe "$revision" --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format='yaml(metadata.name,metadata.labels,spec.containers[0].image,status.imageDigest,status.conditions)'
+          gcloud logging read "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"$CLOUD_RUN_SERVICE\" AND resource.labels.revision_name=\"$revision\" AND severity>=WARNING" --project "$GCP_PROJECT_ID" --freshness=6h --limit 60 --format='value(timestamp,severity,textPayload,jsonPayload.message)' || true
   deploy:
     # main وحده؛ الفروع الجانبية لا تدخل هذا المسار.
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !inputs.inspect_only
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     env:
