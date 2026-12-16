@@ -73,14 +73,19 @@ test('the public frontend build stamp identifies the deployed commit',()=>{
   assert.match(deploy,/EXPECTED_SHA: \$\{\{ steps\.source\.outputs\.sha \}\}/);
 });
 
-test('production inspection is read-only and cannot trigger deployment',()=>{
+test('engine binding preserves the built image and verifies the active revision',()=>{
+  const cloudbuild=read('cloudbuild.yaml');
   const deploy=read('.github/workflows/deploy-cloud-run.yml');
-  assert.match(deploy,/if: github\.ref == 'refs\/heads\/main' && inputs\.inspect_only/);
-  assert.match(deploy,/if: github\.ref == 'refs\/heads\/main' && !inputs\.inspect_only/);
-  const inspection=deploy.split('\n  inspect:')[1].split('\n  deploy:')[0];
-  assert.match(inspection,/gcloud run revisions describe/);
-  assert.doesNotMatch(inspection,/gcloud (?:builds submit|run deploy|run services update)/);
+  const binding=cloudbuild.split("id: bind-engines")[1].split('# تنظيفُ الصور')[0];
+  assert.match(binding,/--image "me-central1-docker\.pkg\.dev\/\$PROJECT_ID\/cloud-run-source-deploy\/mizan:\$COMMIT_SHA"/);
+  assert.match(binding,/--update-labels "mizan-git-sha=\$COMMIT_SHA"/);
+  assert.match(deploy,/gcloud run revisions describe "\$ready_revision"/);
+  assert.match(deploy,/\.status\.imageDigest/);
+  assert.match(deploy,/\.results\.images/);
+  assert.match(deploy,/revision_digest" != "\$build_digest/);
 });
+
+
 
 test('bootstrap uses keyless GitHub OIDC, immutable identity claims, and a dedicated Cloud Build identity',()=>{
   const bootstrap=read('scripts/setup-github-cloudrun-wif.sh');
