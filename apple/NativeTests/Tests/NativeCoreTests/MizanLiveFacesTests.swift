@@ -55,6 +55,19 @@ final class MizanLiveFacesTests: XCTestCase {
         XCTAssertEqual(MizanLiveFace.summary(for: MizanLiveState(kind: .session, english: false, place: "", count: 0, done: 0, asOf: now), now: now, stale: false).hero, "تفضّل الآن")
     }
 
+    func testManagerProgressNamesTheTestedAttendancePool() {
+        var state = MizanLiveState(kind: .manager, english: false, place: "", count: 3, done: 17,
+                                   asOf: now, total: 28, activePanels: 4, pausedPanels: 1)
+        let arabic = MizanLiveFace.summary(for: state, now: now, stale: false)
+        XCTAssertEqual(arabic.hero, "17")
+        XCTAssertEqual(arabic.title, "اختُبر من أصل 28 حاضرًا")
+        XCTAssertEqual(arabic.footnote, "4 لجان تعمل · 1 متوقفة · 3 في الانتظار")
+        state.english = true
+        let english = MizanLiveFace.summary(for: state, now: now, stale: false)
+        XCTAssertEqual(english.title, "tested of 28 checked in")
+        XCTAssertEqual(english.footnote, "4 active panels · 1 paused · 3 waiting")
+    }
+
     func testQueueDoesNotClaimACompletionPercentage() {
         // "You are next" is a confirmed stage; positive counts have no known total.
         for count in [1, 3, 10, 100] {

@@ -102,7 +102,7 @@ enum MizanLiveFace {
                                       progress: LiveProgressData(fraction: total > 0 ? Double(s.done) / Double(total) : nil))
         case .manager:
             let total = max(s.total ?? 0, s.done)
-            return LivePatternSummary(pattern: .queue, hero: "\(s.done)", title: LiveWords.pick(en, "من أصل \(total) حاضرًا", "of \(total) checked in"),
+            return LivePatternSummary(pattern: .queue, hero: "\(s.done)", title: LiveWords.pick(en, "اختُبر من أصل \(total) حاضرًا", "tested of \(total) checked in"),
                                       footnote: nonEmpty(s.detail), compactValue: total > 0 ? ratio(s.done, total) : String(s.done),
                                       compactGlyph: "chart.bar.xaxis", tone: .calm,
                                       progress: LiveProgressData(fraction: total > 0 ? Double(s.done) / Double(total) : nil))

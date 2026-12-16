@@ -223,7 +223,7 @@ struct MizanLiveState: Codable, Hashable {
         switch kind {
         case .queue, .session: parts = [committee ?? "", place]
         case .panel: parts = [place, english ? "\(count) waiting" : "\(count) في الانتظار"]
-        case .manager: parts = [english ? "\(activePanels ?? 0) active · \(pausedPanels ?? 0) paused" : "\(activePanels ?? 0) تعمل · \(pausedPanels ?? 0) متوقفة",
+        case .manager: parts = [english ? "\(activePanels ?? 0) active panels · \(pausedPanels ?? 0) paused" : "\(activePanels ?? 0) لجان تعمل · \(pausedPanels ?? 0) متوقفة",
                                 english ? "\(count) waiting" : "\(count) في الانتظار"]
         case .done: parts = []
         }
