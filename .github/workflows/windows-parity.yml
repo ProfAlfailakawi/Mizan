@@ -23,6 +23,7 @@ jobs:
         run: |
           python3 - <<'PYCODE'
           import os
+          import re
           import subprocess
           import sys
           from pathlib import PurePosixPath
@@ -61,6 +62,24 @@ jobs:
               'google/android/app/src/main/java/kw/edu/mizan/app/MizanLiveFcmState.java',
               'google/android/app/src/main/java/kw/edu/mizan/app/MizanLiveNotifier.java',
           }
+          # Android release metadata can change independently of Windows.
+          # Require the entire Gradle diff to consist of these two values.
+          gradle = "google/android/app/build.gradle"
+          def release_metadata_only(path):
+              if path != gradle:
+                  return False
+              def normalize(revision):
+                  try:
+                      content = subprocess.check_output(
+                          ["git", "show", f"{revision}:{path}"], text=True, stderr=subprocess.DEVNULL
+                      )
+                  except subprocess.CalledProcessError:
+                      return None
+                  return re.sub(r'(?m)^(\s*version(?:Code\s+\d+|Name\s+"[^"]+"))\s*$', 
+                                lambda m: re.sub(r'\d+|(?<=")[^"]+(?=")', "VALUE", m[1]), content)
+              before, after = normalize(base), normalize(head)
+              return before is not None and before == after
+          native = [path for path in native if not release_metadata_only(path)]
           def requires_windows(native_paths, windows_paths):
               return bool(native_paths and not windows_paths and not set(native_paths).issubset(activitykit_only))
 
