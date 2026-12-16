@@ -5,10 +5,14 @@ name: نشر ميزان إلى Cloud Run
 on:
   workflow_dispatch:
     inputs:
-      inspect_only:
-        description: Inspect the latest production revision without deploying
-        type: boolean
-        default: false
+      promote_revision:
+        description: Promote an already built revision after verifying its provenance
+        type: string
+        default: ''
+      promote_sha:
+        description: Commit SHA for the revision to promote
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -27,13 +31,28 @@ env:
   GCP_BUILD_SERVICE_ACCOUNT: mizan-cloud-build@mizan-f2ce3.iam.gserviceaccount.com
 
 jobs:
-  inspect:
-    if: github.ref == 'refs/heads/main' && inputs.inspect_only
+  promote:
+    if: github.ref == 'refs/heads/main' && inputs.promote_revision != ''
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       id-token: write
+      actions: read
     steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: refs/heads/main
+          fetch-depth: 0
+      - name: Verify promoted commit passed main CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROMOTE_SHA: ${{ inputs.promote_sha }}
+        run: |
+          set -euo pipefail
+          [[ "$PROMOTE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          git merge-base --is-ancestor "$PROMOTE_SHA" HEAD
+          green="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=$PROMOTE_SHA&event=push&status=success&per_page=1" --jq '.total_count')"
+          [[ "$green" -gt 0 ]]
       - uses: google-github-actions/auth@v3
         with:
           project_id: ${{ env.GCP_PROJECT_ID }}
@@ -42,18 +61,14 @@ jobs:
       - uses: google-github-actions/setup-gcloud@v3
         with:
           project_id: ${{ env.GCP_PROJECT_ID }}
-      - name: Inspect latest revision readiness and startup errors
-        shell: bash
-        run: |
-          set -euo pipefail
-          service="$(gcloud run services describe "$CLOUD_RUN_SERVICE" --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format=json)"
-          jq '{ready:.status.latestReadyRevisionName,created:.status.latestCreatedRevisionName,traffic:.status.traffic,conditions:.status.conditions}' <<<"$service"
-          revision="$(jq -r '.status.latestCreatedRevisionName' <<<"$service")"
-          gcloud run revisions describe "$revision" --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format='yaml(metadata.name,metadata.labels,spec.containers[0].image,status.imageDigest,status.conditions)'
-          gcloud logging read "resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"$CLOUD_RUN_SERVICE\" AND resource.labels.revision_name=\"$revision\" AND severity>=WARNING" --project "$GCP_PROJECT_ID" --freshness=6h --limit 60 --format='value(timestamp,severity,textPayload,jsonPayload.message)' || true
+      - name: Promote verified existing revision
+        env:
+          PROMOTE_SHA: ${{ inputs.promote_sha }}
+          PROMOTE_REVISION: ${{ inputs.promote_revision }}
+        run: bash scripts/promote-cloud-run-revision.sh "$PROMOTE_SHA" "$PROMOTE_REVISION"
   deploy:
     # main وحده؛ الفروع الجانبية لا تدخل هذا المسار.
-    if: github.ref == 'refs/heads/main' && !inputs.inspect_only
+    if: github.ref == 'refs/heads/main' && inputs.promote_revision == ''
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     env:
@@ -175,6 +190,11 @@ jobs:
             echo "::endgroup::"
           fi
 
+      - name: Promote the verified production revision
+        env:
+          EXPECTED_SHA: ${{ steps.source.outputs.sha }}
+        run: bash scripts/promote-cloud-run-revision.sh "$EXPECTED_SHA"
+
       - name: التحقق من أن Cloud Run يخدم الـcommit نفسه
         id: verify
         shell: bash
@@ -191,55 +211,12 @@ jobs:
               --format=json
           }
 
-          # نجاحُ Cloud Build لا يعني أن Cloud Run أعلن جاهزيّة المراجعة التي تحمل ١٠٠٪ من الحركة.
-          # قد يبقى `latestCreatedRevisionName` أقدم من `latestReadyRevisionName` (مراجعة قديمة
-          # متوقفة بعد أن جهزت مراجعة أحدث)، لذلك لا نطلب تطابق الحقلين؛ ننتظر أن تكون المراجعة
-          # الجاهزة هي الأحدث أو أحدث من created، وأن تكون جاهزة وتستقبل كل الحركة.
-          service_json=""
-          ready_revision=""
-          created_revision=""
-          service_url=""
-          deployed_sha=""
-          ready_traffic=0
-          revision_order_ok=false
-          service_ready=false
-          for attempt in $(seq 1 60); do
-            service_json="$(describe_service)"
-            ready_revision="$(jq -r '.status.latestReadyRevisionName // empty' <<<"$service_json")"
-            created_revision="$(jq -r '.status.latestCreatedRevisionName // empty' <<<"$service_json")"
-            service_url="$(jq -r '.status.url // empty' <<<"$service_json")"
-            deployed_sha="$(jq -r '.metadata.labels["mizan-git-sha"] // empty' <<<"$service_json")"
-            ready_traffic="$(jq -r --arg revision "$ready_revision" '[.status.traffic[]? | select(.revisionName == $revision) | (.percent // 0)] | add // 0' <<<"$service_json")"
-            service_ready="$(jq -r 'any(.status.conditions[]?; .type == "Ready" and .status == "True")' <<<"$service_json")"
-            revision_order_ok=false
-            if [[ "$created_revision" == "$ready_revision" ]]; then
-              revision_order_ok=true
-            else
-              created_sequence="${created_revision#"$CLOUD_RUN_SERVICE"-}"
-              created_sequence="${created_sequence%%-*}"
-              ready_sequence="${ready_revision#"$CLOUD_RUN_SERVICE"-}"
-              ready_sequence="${ready_sequence%%-*}"
-              if [[ "$created_sequence" =~ ^[0-9]+$ && "$ready_sequence" =~ ^[0-9]+$ ]] \
-                && (( 10#$ready_sequence >= 10#$created_sequence )); then
-                revision_order_ok=true
-              fi
-            fi
-            if [[ -n "$ready_revision" && -n "$service_url" && "$service_ready" == true \
-              && "$revision_order_ok" == true ]] && (( ready_traffic >= 100 )); then
-              break
-            fi
-            echo "Revision not settled yet (attempt $attempt/60): created=${created_revision:-none} ready=${ready_revision:-none} readyTraffic=$ready_traffic ready=$service_ready; retrying in 10s..."
-            sleep 10
-          done
+          service_json="$(describe_service)"
+          ready_revision="$(jq -r '[.status.traffic[]? | select(.percent == 100) | .revisionName][0] // empty' <<<"$service_json")"
+          service_url="$(jq -r '.status.url // empty' <<<"$service_json")"
+          deployed_sha="$(jq -r '.metadata.labels["mizan-git-sha"] // empty' <<<"$service_json")"
+          [[ -n "$ready_revision" && -n "$service_url" ]] || { echo "No single active revision" >&2; exit 1; }
 
-          if [[ -z "$ready_revision" || -z "$service_url" || "$service_ready" != true \
-            || "$revision_order_ok" != true ]] || (( ready_traffic < 100 )); then
-            echo "Cloud Run did not settle on a ready revision with 100% traffic: created=${created_revision:-none} ready=${ready_revision:-none} readyTraffic=$ready_traffic ready=$service_ready" >&2
-            echo "::group::Service conditions and traffic"
-            jq '{conditions: .status.conditions, traffic: .status.traffic}' <<<"$service_json" || true
-            echo "::endgroup::"
-            exit 1
-          fi
           if [[ "$deployed_sha" != "$EXPECTED_SHA" ]]; then
             echo "Cloud Run SHA mismatch: expected=$EXPECTED_SHA deployed=$deployed_sha" >&2
             exit 1
