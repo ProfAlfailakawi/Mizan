@@ -18,7 +18,7 @@ import type { RequestHandler } from 'express';
 import { APNS_TOKEN_PATTERN, type ApnsSender } from './apns-push';
 import { mizanAndroidLiveData, type AndroidLiveFcmSender } from './live-activity-fcm';
 import {
-  START_WHEN_AHEAD, judgeSitsOn, liveAlert, liveRelevance, liveUrgent, planJudgeLivePush, planQueueLivePush, startAlert,
+  START_WHEN_AHEAD, judgeSitsOn, liveAlert, liveRelevance, liveUrgent, planJudgeLivePush, planManagerLivePush, planQueueLivePush, startAlert,
   appleReferenceSeconds, type LiveCardState, type LivePlan,
 } from './live-activity-plan';
 
@@ -85,6 +85,7 @@ export type LiveRegistration = {
   emailHash: string;
   /** Judge cards: the committee they sat on at registration (membership is checked again at every look). */
   committeeId?: string;
+  manager?: boolean;
   /** The app's version of the content state ("2" knows committee, total, session time and «تم اختبارك»). */
   v?: string;
   lastKind?: string;
@@ -113,6 +114,8 @@ export function createLiveActivityService(deps: {
   repo: LiveRepo; sender: ApnsSender; androidSender?: AndroidLiveFcmSender; now?: () => number; log?: (msg: string) => void;
   /** The ids this signed-in account may appear under in a committee's `judgeIds` (empty: not a judge any more). */
   judgeKeys?: (uid: string) => string[];
+  /** Revalidate the active competition-scoped manager grant on every push. */
+  managerAllowed?: (uid: string, organizationId: string, competitionId: string) => boolean;
   /** Called after a card registers, so a heartbeat is booked even if nothing else changes (best effort). */
   onRegistered?: () => void;
   /** Android needs its first server-authored state immediately after the session-bound token is saved. */
@@ -178,15 +181,22 @@ export function createLiveActivityService(deps: {
     const token = str(body?.token).trim().toLowerCase();
     const activityId = str(body?.activityId).trim();
     const judge = JUDGE_ROLES.includes(str(identity.role));
-    const participantId = judge ? '' : str(body?.participantId).trim();
+    const manager = identity.role === 'comp_admin';
+    const participantId = judge || manager ? '' : str(body?.participantId).trim();
     const competitionId = str(identity.competitionId || body?.competitionId).trim();
     const organizationId = str(identity.organizationId).trim();
-    if (!APNS_TOKEN_PATTERN.test(token) || !ACTIVITY_ID.test(activityId) || !(judge || ID.test(participantId)) || !ID.test(competitionId) || !ID.test(organizationId)) throw invalid();
+    if (!APNS_TOKEN_PATTERN.test(token) || !ACTIVITY_ID.test(activityId) || !(judge || manager || ID.test(participantId)) || !ID.test(competitionId) || !ID.test(organizationId)) throw invalid();
     let email = '';
     let committeeId: string | undefined;
     // What the app's card shows as it registers, so a turn that comes before the first push still alerts.
     let shown = '';
-    if (judge) {
+    if (manager) {
+      if (str(body?.v) !== '3' || !identity.competitionId || identity.competitionId !== competitionId ||
+          (body?.competitionId && str(body.competitionId) !== competitionId) || !deps.managerAllowed?.(identity.uid, organizationId, competitionId)) throw notYours();
+      const competition = await competitionOf(async (_key, read) => read(), competitionRoot(organizationId, competitionId));
+      if (str(competition?.status) !== 'live') throw notYours();
+      shown = 'manager';
+    } else if (judge) {
       const keys = judgeKeys(identity.uid);
       const committees = withIds(await repo.queryEquals(`${competitionRoot(organizationId, competitionId)}/committees`, {}, 200));
       const mine = committees.filter(c => judgeSitsOn(c, keys));
@@ -206,7 +216,7 @@ export function createLiveActivityService(deps: {
       uid: identity.uid, activityId, token, organizationId, competitionId, participantId,
       language: body?.language === 'en' ? 'en' : 'ar', createdAt: at, updatedAt: at,
       lastFingerprint: '', lastPushAt: '', lastKind: shown, emailHash: emailHash(email),
-      ...(committeeId ? { committeeId } : {}), ...(str(body?.v) === '2' ? { v: '2' } : {}),
+      ...(committeeId ? { committeeId } : {}), ...(manager ? { manager: true, v: '3' } : str(body?.v) === '2' ? { v: '2' } : {}),
     }, existing, identity.uid);
     // This device has its card: the server does not start a second one today (also after «إخفاء»).
     const deviceId = str(body?.deviceId).trim();
@@ -223,15 +233,22 @@ export function createLiveActivityService(deps: {
     const token = str(body?.token).trim();
     const deviceId = str(body?.deviceId).trim();
     const judge = JUDGE_ROLES.includes(str(identity.role));
-    const participantId = judge ? '' : str(body?.participantId).trim();
+    const manager = identity.role === 'comp_admin';
+    const participantId = judge || manager ? '' : str(body?.participantId).trim();
     const competitionId = str(identity.competitionId || body?.competitionId).trim();
     const organizationId = str(identity.organizationId).trim();
-    if (!FCM_TOKEN.test(token) || !DEVICE_ID.test(deviceId) || !(judge || ID.test(participantId))
+    if (!FCM_TOKEN.test(token) || !DEVICE_ID.test(deviceId) || !(judge || manager || ID.test(participantId))
         || !ID.test(competitionId) || !ID.test(organizationId)) throw invalid();
     let email = '';
     let committeeId: string | undefined;
     let shown = '';
-    if (judge) {
+    if (manager) {
+      if (str(body?.v) !== '3' || !identity.competitionId || identity.competitionId !== competitionId ||
+          (body?.competitionId && str(body.competitionId) !== competitionId) || !deps.managerAllowed?.(identity.uid, organizationId, competitionId)) throw notYours();
+      const competition = await competitionOf(async (_key, read) => read(), competitionRoot(organizationId, competitionId));
+      if (str(competition?.status) !== 'live') throw notYours();
+      shown = 'manager';
+    } else if (judge) {
       const keys = judgeKeys(identity.uid);
       const committees = withIds(await repo.queryEquals(`${competitionRoot(organizationId, competitionId)}/committees`, {}, 200));
       const committee = committees.find(c => str(c.status) === 'testing' && judgeSitsOn(c, keys))
@@ -254,7 +271,7 @@ export function createLiveActivityService(deps: {
       uid: identity.uid, activityId, token, organizationId, competitionId, participantId,
       language: body?.language === 'en' ? 'en' : 'ar', createdAt: at, updatedAt: at,
       lastFingerprint: '', lastPushAt: '', lastKind: shown, emailHash: emailHash(email),
-      platform: 'android', deviceIdHash: sha(deviceId), ...(committeeId ? { committeeId } : {}), v: '2',
+      platform: 'android', deviceIdHash: sha(deviceId), ...(committeeId ? { committeeId } : {}), ...(manager ? { manager: true, v: '3' } : { v: '2' }),
     }, existing, identity.uid);
     deps.onAndroidRegistered?.();
     deps.onRegistered?.();
@@ -319,6 +336,7 @@ export function createLiveActivityService(deps: {
   }
 
   async function registerStartToken(identity: LiveIdentity, body: Rec) {
+    if (identity.role && identity.role !== 'participant') throw notYours();
     const token = str(body?.token).trim().toLowerCase();
     const deviceId = str(body?.deviceId).trim();
     const participantId = str(body?.participantId).trim();
@@ -374,6 +392,18 @@ export function createLiveActivityService(deps: {
   async function planFor(once: Once, reg: Partial<LiveRegistration>, now: number): Promise<LivePlan | null> {
     const root = competitionRoot(str(reg.organizationId), str(reg.competitionId));
     const english = reg.language === 'en';
+    if (reg.manager) {
+      if (!deps.managerAllowed?.(str(reg.uid), str(reg.organizationId), str(reg.competitionId))) {
+        const state: LiveCardState = { kind: 'session', english, place: '', count: 0, done: 0, asOf: appleReferenceSeconds(now) };
+        return { event: 'end', state, staleSeconds: 0, fingerprint: 'end' };
+      }
+      const [competition, participants, committees] = await Promise.all([
+        competitionOf(once, root),
+        once(`manager-p:${root}`, () => queryAll(`${root}/participants`, {}).then(withIds)),
+        once(`manager-c:${root}`, () => queryAll(`${root}/committees`, {}).then(withIds)),
+      ]);
+      return planManagerLivePush({ competition, participants, committees, english, now });
+    }
     if (reg.committeeId) {
       const id = str(reg.committeeId);
       const doc = await once(`m:${root}/${id}`, () => repo.get(`${root}/committees/${id}`));

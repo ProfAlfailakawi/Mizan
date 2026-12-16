@@ -38,6 +38,7 @@ enum MizanLiveFace {
         case .queue: return "person.3.sequence.fill"
         case .session: return "checkmark.seal.fill"
         case .panel: return "scalemass.fill"
+        case .manager: return "chart.bar.xaxis"
         case .done: return "checkmark.circle.fill"
         }
     }
@@ -98,6 +99,12 @@ enum MizanLiveFace {
             let title = total > 0 ? LiveWords.pick(en, "اختبرت من \(total)", "tested of \(total)") : LiveWords.pick(en, "اختبرت", "tested")
                         return LivePatternSummary(pattern: .queue, hero: hero, title: title, footnote: s.note ?? nonEmpty(s.detail),
                                       compactValue: total > 0 ? ratio(s.done, total) : hero, tone: .calm,
+                                      progress: LiveProgressData(fraction: total > 0 ? Double(s.done) / Double(total) : nil))
+        case .manager:
+            let total = max(s.total ?? 0, s.done)
+            return LivePatternSummary(pattern: .queue, hero: "\(s.done)", title: LiveWords.pick(en, "انتهى من \(total)", "Completed of \(total)"),
+                                      footnote: nonEmpty(s.detail), compactValue: total > 0 ? ratio(s.done, total) : String(s.done),
+                                      compactGlyph: "chart.bar.xaxis", tone: .calm,
                                       progress: LiveProgressData(fraction: total > 0 ? Double(s.done) / Double(total) : nil))
         case .done:
             return LivePatternSummary(pattern: .approvalPath, hero: LiveWords.pick(en, "تم اختبارك", "You have been tested"), title: nil, footnote: nil,
@@ -232,7 +239,7 @@ struct MizanLiveClockRow: View {
         case .queue:
             guard let end = state.timerEnd(at: now) else { return nil }
             return (MizanLiveFace.expectedCaption(state.english), AnyView(Text(end, style: .time)))
-        case .session, .done: return nil
+        case .session, .done, .manager: return nil
         }
     }
 }

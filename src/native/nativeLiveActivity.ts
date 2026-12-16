@@ -7,7 +7,7 @@
  * الخادم يتحقق من أن الوثيقة وثيقةُ صاحب الجلسة، أو أن المحكّم على اللجنة. في المتصفح وفي بيئة العرض لا يُركَّب شيء.
  */
 
-export type LiveRegistrationInput = { activityId: string; token: string; participantId?: string; role?: 'judge'; language: 'ar' | 'en'; deviceId?: string; competitionId?: string; v?: '2' };
+export type LiveRegistrationInput = { activityId: string; token: string; participantId?: string; role?: 'judge' | 'manager'; language: 'ar' | 'en'; deviceId?: string; competitionId?: string; v?: '2' | '3' };
 export type LiveStartTokenInput = { token: string; participantId: string; deviceId: string; language: 'ar' | 'en'; os: string; competitionId?: string };
 export type LivePost = (path: string, body: Record<string, unknown>) => Promise<unknown>;
 
@@ -30,8 +30,9 @@ export function liveRegistrationFrom(input: unknown): LiveRegistrationInput | nu
   const token = text(x.token);
   const participantId = text(x.participantId);
   const judge = x.role === 'judge';
-  if (!ACTIVITY.test(activityId) || !TOKEN.test(token) || !(judge || ID.test(participantId))) return null;
-  return { activityId, token: token.toLowerCase(), ...(judge ? { role: 'judge' as const } : { participantId }), language: x.language === 'en' ? 'en' : 'ar', ...optional(x), ...(x.v === '2' ? { v: '2' as const } : {}) };
+  const manager = x.role === 'manager';
+  if (!ACTIVITY.test(activityId) || !TOKEN.test(token) || !(judge || manager || ID.test(participantId))) return null;
+  return { activityId, token: token.toLowerCase(), ...(manager ? { role: 'manager' as const } : judge ? { role: 'judge' as const } : { participantId }), language: x.language === 'en' ? 'en' : 'ar', ...optional(x), ...(x.v === '3' && manager ? { v: '3' as const } : x.v === '2' ? { v: '2' as const } : {}) };
 }
 
 /** The push-to-start token of this device, for a participant only. */

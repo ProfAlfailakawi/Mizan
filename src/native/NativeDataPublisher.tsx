@@ -117,7 +117,7 @@ export function NativeDataPublisher({ ar }: { ar: boolean }) {
   }, [native, admin]);
 
   // Lock Screen card: the app hands its ActivityKit token here and the page registers it with the person's own session.
-  const followerSignedIn = native && !IS_DEMO_SESSION && ['participant', 'judge', 'head_judge'].includes(currentUser.role) && !!currentUser.id && currentUser.id !== 'unauthenticated';
+  const followerSignedIn = native && !IS_DEMO_SESSION && ['participant', 'judge', 'head_judge', 'comp_admin'].includes(currentUser.role) && !!currentUser.id && currentUser.id !== 'unauthenticated';
   useEffect(() => {
     if (!followerSignedIn) return;
     return installNativeLiveActivityBridge(async (path, body) => {
@@ -133,9 +133,9 @@ export function NativeDataPublisher({ ar }: { ar: boolean }) {
   // Android asks for notification permission only after the server has explicitly enabled FCM.
   // The bearer token is the signed-in user's Firebase session; token values never enter logs.
   const androidLiveEligible = !!androidLiveFcmPlugin() && !IS_DEMO_SESSION
-    && ['participant', 'judge', 'head_judge'].includes(currentUser.role)
+    && ['participant', 'judge', 'head_judge', 'comp_admin'].includes(currentUser.role)
     && !!currentUser.id && currentUser.id !== 'unauthenticated' && !!competition?.id
-    && (['judge', 'head_judge'].includes(currentUser.role) || (!!mine && ['in_queue', 'in_session'].includes(mine.status)));
+    && ((currentUser.role === 'comp_admin' && competition.status === 'live') || ['judge', 'head_judge'].includes(currentUser.role) || (!!mine && ['in_queue', 'in_session'].includes(mine.status)));
   useEffect(() => {
     if (!androidLiveEligible) return;
     let cancelled = false;
@@ -151,7 +151,7 @@ export function NativeDataPublisher({ ar }: { ar: boolean }) {
       const body = {
         token: native.token, deviceId: native.deviceId, competitionId: competition.id,
         ...(currentUser.role === 'participant' && mine ? { participantId: mine.id } : {}),
-        language: ar ? 'ar' : 'en', v: '2',
+        language: ar ? 'ar' : 'en', v: currentUser.role === 'comp_admin' ? '3' : '2',
       };
       await fetch('/api/live-activity/android/register', {
         method: 'POST', headers: { ...headers, 'content-type': 'application/json' },

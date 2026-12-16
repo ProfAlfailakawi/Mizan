@@ -42,6 +42,13 @@ extension MizanLiveState {
         // A paused or finished competition has no turn running, whatever a stale row still says.
         if let c = s.competition, !c.status.isEmpty, c.status != "live" { return nil }
         let english = !s.ar
+        if s.role == "comp_admin", s.competition?.status == "live", let a = s.admin {
+            let done = ["tested", "certified", "appealed"].reduce(0) { $0 + max(0, a.counts[$1] ?? 0) }
+            return MizanLiveState(kind: .manager, english: english, place: "", count: max(0, a.counts["in_queue"] ?? 0),
+                                  done: done, expected: nil, asOf: now, total: max(0, a.total),
+                                  activePanels: a.committees.filter { $0.status == "testing" }.count,
+                                  pausedPanels: a.committees.filter { $0.status == "paused" }.count)
+        }
         if let me = s.participant {
             switch me.status {
             case "in_queue":

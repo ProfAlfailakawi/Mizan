@@ -35,10 +35,12 @@ export const appleReferenceSeconds = (ms: number) => Math.round(ms / 1000) - APP
 
 /** The card's state, field for field the Swift `MizanLiveState`. `committee`, `total`, `startedAt`, `done` kind: app v2. */
 export type LiveCardState = {
-  kind: 'queue' | 'session' | 'panel' | 'done'; english: boolean; place: string; count: number; done: number;
+  kind: 'queue' | 'session' | 'panel' | 'done' | 'manager'; english: boolean; place: string; count: number; done: number;
   expected?: number; asOf: number; committee?: string; total?: number; startedAt?: number;
   /** Judge only (app v3, optional): the running session is past the usual time. Only ever `true`; absent otherwise. */
   overrun?: boolean;
+  /** Manager only: counts of testing and paused committees. */
+  activePanels?: number; pausedPanels?: number;
   /** Judge only (app v3, optional): between two participants after a run of finished sessions. Only ever `true`. */
   rest?: boolean;
 };
@@ -160,6 +162,24 @@ export function planJudgeLivePush(input: {
     ...(overrun ? { overrun: true } : {}), ...(rest ? { rest: true } : {}),
   };
   return { event: 'update', state, staleSeconds: QUEUE_STALE_SECONDS, fingerprint: JSON.stringify(['panel', place, english, waiting, done, state.total, state.startedAt || 0, overrun, rest]) };
+}
+
+/** Competition-wide operational counts only. A failed read must never be presented as zero. */
+export function planManagerLivePush(input: {
+  competition: Rec | null | undefined; participants: Rec[] | undefined; committees: Rec[] | undefined;
+  english: boolean; now: number;
+}): LivePlan | null {
+  const { competition, participants, committees, english, now } = input;
+  if (competition === undefined || participants === undefined || committees === undefined) return null;
+  if (!competition || str(competition.status) !== 'live') return ended(english, now);
+  const done = participants.filter(p => FINISHED.includes(str(p.status))).length;
+  const waiting = participants.filter(p => str(p.status) === 'in_queue').length;
+  const active = committees.filter(c => str(c.status) === 'testing').length;
+  const paused = committees.filter(c => str(c.status) === 'paused').length;
+  const state: LiveCardState = { kind: 'manager', english, place: '', count: waiting, done,
+    total: participants.length, activePanels: active, pausedPanels: paused, asOf: appleReferenceSeconds(now) };
+  return { event: 'update', state, staleSeconds: QUEUE_STALE_SECONDS,
+    fingerprint: JSON.stringify(['manager', english, waiting, done, participants.length, active, paused]) };
 }
 
 // MARK: - Delivery decisions
