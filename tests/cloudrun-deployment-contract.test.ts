@@ -87,12 +87,16 @@ test('engine binding preserves the built image and verifies the active revision'
 
 test('traffic promotion requires the latest ready revision and matching build provenance',()=>{
   const promote=read('scripts/promote-cloud-run-revision.sh');
+  const build=read('cloudbuild-promote.yaml');
   const deploy=read('.github/workflows/deploy-cloud-run.yml');
   assert.match(promote,/latestCreatedRevisionName/);
   assert.match(promote,/mizan-git-sha/);
   assert.match(promote,/revision_digest" == "\$build_digest/);
-  assert.match(promote,/update-traffic[\s\S]*--to-revisions="\$candidate=100"/);
-  assert.match(promote,/--to-revisions="\$previous=100"/);
+  assert.match(promote,/gcloud builds submit --no-source --config=cloudbuild-promote\.yaml/);
+  assert.match(promote,/GCP_BUILD_SERVICE_ACCOUNT/);
+  assert.match(build,/update-traffic[\s\S]*--to-revisions/);
+  assert.match(build,/route\(previous\)/);
+  assert.match(build,/Service revision or traffic changed/);
   assert.match(deploy,/git merge-base --is-ancestor "\$PROMOTE_SHA" HEAD/);
   assert.match(deploy,/bash scripts\/promote-cloud-run-revision\.sh/);
 });

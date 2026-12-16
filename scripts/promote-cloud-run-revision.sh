@@ -37,7 +37,11 @@ if [[ "$previous" != "$candidate" ]]; then
   candidate_number="${candidate#mizan-}"; candidate_number="${candidate_number%%-*}"
   (( 10#$candidate_number > 10#$previous_number )) || { echo "A newer revision already serves traffic" >&2; exit 1; }
   echo "Promoting $candidate ($expected_sha, $revision_digest) from $previous"
-  gcloud run services update-traffic "$service" --project "$project" --region "$region" --to-revisions="$candidate=100" --quiet
+  build_account="${GCP_BUILD_SERVICE_ACCOUNT:?}"
+  gcloud builds submit --no-source --config=cloudbuild-promote.yaml --project="$project" \
+    --service-account="projects/$project/serviceAccounts/$build_account" \
+    --substitutions="_REVISION=$candidate,_SHA=$expected_sha,_DIGEST=$revision_digest,_PREVIOUS=$previous" \
+    --suppress-logs --quiet
 fi
 
 verified=false
@@ -48,9 +52,6 @@ for attempt in $(seq 1 18); do
 done
 if [[ "$verified" != true ]]; then
   echo "Public build did not match $expected_sha" >&2
-  if [[ "$previous" != "$candidate" ]]; then
-    gcloud run services update-traffic "$service" --project "$project" --region "$region" --to-revisions="$previous=100" --quiet
-  fi
   exit 1
 fi
 traffic="$(gcloud run services describe "$service" --project "$project" --region "$region" --format=json | jq -r --arg revision "$candidate" '[.status.traffic[]? | select(.revisionName == $revision) | (.percent // 0)] | add // 0')"
