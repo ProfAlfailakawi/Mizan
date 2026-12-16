@@ -2,7 +2,7 @@
 # This job does not build an image or change service configuration.
 steps:
   - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
-    entrypoint: python3
+    entrypoint: bash
     env:
       - 'PROJECT=$PROJECT_ID'
       - 'TARGET_REVISION=${_REVISION}'
@@ -12,6 +12,10 @@ steps:
     args:
       - '-c'
       - |
+        set -euo pipefail
+        python_path="$$(gcloud info --format='value(basic.python_location)')"
+        test -x "$$python_path"
+        "$$python_path" - <<'PY'
         import json, os, re, subprocess, time, urllib.request
 
         project = os.environ["PROJECT"]
@@ -65,6 +69,7 @@ steps:
         if active != [target]:
             raise SystemExit("Target no longer serves 100% traffic")
         print("Verified public build", build, "on", target, digest, flush=True)
+        PY
 options:
   logging: CLOUD_LOGGING_ONLY
 timeout: '600s'
