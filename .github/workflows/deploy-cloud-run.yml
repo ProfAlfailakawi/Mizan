@@ -236,6 +236,24 @@ jobs:
           echo "revision=$ready_revision" >> "$GITHUB_OUTPUT"
           echo "url=$service_url" >> "$GITHUB_OUTPUT"
 
+      - name: التحقق من بصمة الواجهة المنشورة
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ steps.source.outputs.sha }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 30); do
+            build="$(curl -fsS --max-time 20 "https://mizan-quran.web.app/api/version?verify=$EXPECTED_SHA" | jq -r '.build // empty' || true)"
+            if [[ "$build" == *"-${EXPECTED_SHA:0:8}" ]]; then
+              echo "Public production build: $build"
+              exit 0
+            fi
+            echo "Waiting for public build $EXPECTED_SHA (observed ${build:-none})"
+            sleep 10
+          done
+          echo "Public production build does not match the deployed commit." >&2
+          exit 1
+
       # ── حالُ مستمع التدريب — يُقرأ ولا يُسقط النشر ─────────────────────────
       #
       # خطواتُ المستمع في `cloudbuild.yaml` مسموحٌ لها بالتعثّر كي لا تُسقط ميزان. فيُسأل

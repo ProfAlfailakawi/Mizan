@@ -62,6 +62,17 @@ test('cloudbuild deploys a traceable single-writer production revision',()=>{
   assert.match(cloudbuild,/R2_SECRET_ACCESS_KEY=R2_SECRET_ACCESS_KEY:latest/);
 });
 
+test('the public frontend build stamp identifies the deployed commit',()=>{
+  const dockerfile=read('Dockerfile');
+  const cloudbuild=read('cloudbuild.yaml');
+  const deploy=read('.github/workflows/deploy-cloud-run.yml');
+  assert.match(dockerfile,/ARG BUILD_SHA/);
+  assert.match(dockerfile,/BUILD_SHA=\$BUILD_SHA/);
+  assert.match(cloudbuild,/'BUILD_SHA=\$COMMIT_SHA'/);
+  assert.match(deploy,/https:\/\/mizan-quran\.web\.app\/api\/version/);
+  assert.match(deploy,/EXPECTED_SHA: \$\{\{ steps\.source\.outputs\.sha \}\}/);
+});
+
 test('bootstrap uses keyless GitHub OIDC, immutable identity claims, and a dedicated Cloud Build identity',()=>{
   const bootstrap=read('scripts/setup-github-cloudrun-wif.sh');
 

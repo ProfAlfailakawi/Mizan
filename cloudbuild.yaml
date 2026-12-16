@@ -4,6 +4,8 @@ steps:
       - 'build'
       - '-t'
       - 'me-central1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/mizan:$COMMIT_SHA'
+      - '--build-arg'
+      - 'BUILD_SHA=$COMMIT_SHA'
       # Vite inlines VITE_* at build time, so the Firebase web config must be supplied here.
       # These are public client identifiers; server secrets stay in Secret Manager (below).
       - '--build-arg'
