@@ -53,6 +53,13 @@ jobs:
               'apple/LiveActivityKit/MANIFEST.sha256',
               'apple/LiveActivityKit/Sources/LiveKitPatterns.swift',
               'apple/LiveActivityKit/Tests/LiveActivityKitTests/LiveKitPatternsTests.swift',
+              'apple/NativeTests/Tests/NativeCoreTests/MizanLiveStateTests.swift',
+              'apple/ios/App/App/Screens/Logic/MizanBriefingBuild.swift',
+              'apple/ios/App/App/Screens/Logic/MizanLiveCalm.swift',
+              'apple/ios/App/App/Screens/MizanLiveController.swift',
+              'apple/ios/App/Shared/MizanBriefing.swift',
+              'google/android/app/src/main/java/kw/edu/mizan/app/MizanLiveFcmState.java',
+              'google/android/app/src/main/java/kw/edu/mizan/app/MizanLiveNotifier.java',
           }
           def requires_windows(native_paths, windows_paths):
               return bool(native_paths and not windows_paths and not set(native_paths).issubset(activitykit_only))
