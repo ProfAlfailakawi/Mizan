@@ -14,6 +14,7 @@ import { Button } from '../design-system/Button';
 import { AccountButton, AccountPanel } from '../auth/AccountDeletion';
 import { NativeAccountSheet } from './NativeAccountSheet';
 import { registerNativeBase } from '../../native/nativeNav';
+import { LiveQueueStatus } from './LiveQueueStatus';
 import { AccessibilityButton, MihrabToggle } from './AccessibilityButton';
 
 export const Header: React.FC = () => {
@@ -48,6 +49,7 @@ export const Header: React.FC = () => {
       </div>
     </div>
     <div className="flex items-center gap-1 max-[340px]:gap-0 shrink-0">
+      <LiveQueueStatus/>
       {!superAdmin&&<span className="mz-hd-wide hidden sm:contents"><EmergencyControl iconOnly showLabel/></span>}<button onClick={()=>setSearchOpen(true)} className="mz-hd-search mz-hd-wide hidden sm:inline-flex min-w-11 h-11 items-center justify-center gap-1.5 xl:px-3 rounded-xl hover:bg-[#efede7] text-[color:var(--muted)]" title={language==='ar'?'بحث سريع':'Quick search'} aria-label={language==='ar'?'بحث سريع':'Quick search'}><Search className="w-4 h-4"/><span className="hidden xl:inline text-xs font-bold">{language==='ar'?'بحث':'Search'}</span></button>{!superAdmin&&<button onClick={()=>setHelpOpen(true)} className="mz-hd-wide hidden sm:inline-flex min-w-11 h-11 items-center justify-center gap-1.5 xl:px-3 rounded-xl hover:bg-[#efede7] text-[color:var(--muted)]" title={language==='ar'?'اشرح لي هذه الواجهة':'Explain this screen'} aria-label={language==='ar'?'مساعدة — شرح مبسط':'Help — plain-language guide'}><CircleHelp className="w-4 h-4"/><span className="hidden xl:inline text-xs font-bold">{language==='ar'?'مساعدة':'Help'}</span></button>}
       {/* على الجوال كانت نصف الوظائف تختفي بصمت؛ قائمة «المزيد» تُبقيها في متناول إبهام واحد. */}
       <details className="mizan-more relative sm:hidden">
