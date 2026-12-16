@@ -50,6 +50,19 @@ jobs:
           jq '{labels:.metadata.labels,ready:.status.latestReadyRevisionName,created:.status.latestCreatedRevisionName,traffic:.status.traffic,url:.status.url,image:.spec.template.spec.containers[0].image}' <<<"$service"
           revision="$(jq -r '.status.latestReadyRevisionName' <<<"$service")"
           gcloud run revisions describe "$revision" --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format='yaml(metadata.name,metadata.labels,spec.containers[0].image,status.imageDigest,status.conditions)'
+          echo "Recent revisions"
+          gcloud run revisions list --service "$CLOUD_RUN_SERVICE" --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --limit 8 --format=json |
+            jq '[.[]|{name:.metadata.name,created:.metadata.creationTimestamp,image:.spec.containers[0].image,digest:.status.imageDigest,conditions:[.status.conditions[]?|select(.type=="Ready")|{status,reason,message}]}]'
+          created="$(jq -r '.status.latestCreatedRevisionName' <<<"$service")"
+          if [[ "$created" != "$revision" ]]; then
+            gcloud run revisions describe "$created" --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format='yaml(metadata.name,metadata.labels,spec.containers[0].image,status.imageDigest,status.conditions)' || true
+          fi
+          sha="$(jq -r '.metadata.labels["mizan-git-sha"]' <<<"$service")"
+          build="$(gcloud builds list --project "$GCP_PROJECT_ID" --filter="substitutions.COMMIT_SHA=$sha" --limit 1 --format='value(id)')"
+          if [[ -n "$build" ]]; then
+            gcloud builds describe "$build" --project "$GCP_PROJECT_ID" --format='yaml(id,status,results.images)'
+            gcloud logging read "resource.type=\"build\" AND resource.labels.build_id=\"$build\" AND (textPayload:\"Service [mizan]\" OR textPayload:\"Revision 'mizan-\" OR textPayload:\"Deploying container to Cloud Run service [mizan]\")" --project "$GCP_PROJECT_ID" --limit 30 --format='value(textPayload)' || true
+          fi
           echo "Public version"
           curl -fsS https://mizan-quran.web.app/api/version
           echo
