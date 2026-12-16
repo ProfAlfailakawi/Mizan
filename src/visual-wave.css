@@ -149,16 +149,7 @@ html[data-mizan-motion="reduced"] .mz-vw-moment .mz-cer-item{ animation-delay:0m
   --shadow-3:0 10px 30px rgba(0,0,0,.40);
   --shadow-4:0 30px 80px rgba(0,0,0,.50);
 }
-html[data-mizan-theme="mihrab"] body{
-  background-color:var(--canvas);
-  background-image:
-    var(--page-light),
-    var(--mizan-grain),
-    linear-gradient(to bottom, var(--ruled) 1px, transparent 1px);
-  background-size:100% 420px, 180px 180px, 100% 34px;
-  background-repeat:no-repeat, repeat, repeat;
-  color:var(--ink);
-}
+html[data-mizan-theme="mihrab"] body{ background:var(--canvas); color:var(--ink) }
 /* لون الجهة نصا (مثل عنوان دليل المسابقات): يُفتَّح في المحراب كي لا يكون أخضر داكنا على أخضر داكن. */
 html[data-mizan-theme="mihrab"] .mz-accent-text{ color:color-mix(in srgb, var(--mz-accent, #1f6f4a) 45%, #f3efe4) !important }
 /* شريط البيئة التجريبية في المحراب: نص ذهبي فاتح وقائمة الدور داكنة، لا جزيرة بيضاء. */
@@ -179,18 +170,8 @@ html[data-mizan-theme="mihrab"] .mizan-tab.is-active{ background:rgba(232,203,14
 html[data-mizan-theme="mihrab"] .mz-el-nav{ color:var(--muted) }
 html[data-mizan-theme="mihrab"] .mz-el-nav:hover{ background:rgba(255,255,255,.06); color:var(--ink) }
 html[data-mizan-theme="mihrab"] .mz-el-nav.is-active{ background:rgba(232,203,147,.14); color:var(--ink) }
-html[data-mizan-theme="mihrab"] .mz-el-aside > div[data-dm-ready] .mz-el-nav:hover,
-html[data-mizan-theme="mihrab"] .mz-el-aside > div[data-dm-ready] .mz-el-nav.is-active{ background:transparent; color:var(--ink); box-shadow:none }
-html[data-mizan-theme="mihrab"] .mz-el-aside > div[data-dm-ready]{ --dm-ind-bg:color-mix(in srgb, var(--gold-light) 14%, transparent) }
-html[data-mizan-theme="mihrab"] :is(nav.mz-el-mnav[data-dm-ready], .mz-leaf-b > .mizan-tabs[data-dm-ready]){
-  --dm-ind-bg:color-mix(in srgb, var(--gold-light) 16%, transparent);
-  --dm-ind-shadow:inset 0 0 0 1px color-mix(in srgb, var(--gold-light) 30%, transparent);
-}
 html[data-mizan-theme="mihrab"] .mz-el-mnav button{ color:var(--ink) }
 html[data-mizan-theme="mihrab"] .mz-el-mnav button[aria-current="page"]{ background:rgba(232,203,147,.16); border-color:rgba(232,203,147,.35) }
-html[data-mizan-theme="mihrab"] .mizan-shell-main nav.mz-el-mnav[data-dm-ready] button[aria-current="page"]{ background:transparent!important; border-color:transparent!important; box-shadow:none!important }
-html[data-mizan-theme="mihrab"] .mz-leaf-b > .mizan-tabs[data-dm-ready] > .mizan-tab.is-active{ background:transparent!important; border-color:transparent!important; color:var(--ink); box-shadow:none!important }
-html[data-mizan-theme="mihrab"] :is(nav.mz-el-mnav[data-dm-ready], .mz-leaf-b > .mizan-tabs[data-dm-ready]) :focus-visible{ outline-color:var(--gold-light) }
 html[data-mizan-theme="mihrab"] :is(.mizan-btn-secondary, .mizan-tabs-sub .mizan-tab.is-active){ background:rgba(134,198,168,.14); color:var(--ink) }
 html[data-mizan-theme="mihrab"] .mizan-btn-outline{ background:transparent; border-color:rgba(255,255,255,.18); color:var(--ink) }
 
