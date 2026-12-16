@@ -72,7 +72,7 @@ final class MizanLive {
         let decision = MizanLiveDismissal.decide(state, event: event, hidden: hidden)
         if decision.hidden != hidden { UserDefaults.standard.set(decision.hidden, forKey: MizanLiveDismissal.key) }
 
-        let desired = next.isJudge ? "judge" : "participant:" + next.participantID
+        let desired = next.role == "comp_admin" ? "manager" : next.isJudge ? "judge" : "participant:" + next.participantID
         let plan = LiveReconcile.plan(kit.cards(), desired: decision.show && kit.enabled ? desired : nil)
         // The turn is over: the card that followed it says so and stays a quarter of an hour.
         if state == nil, let finished {
@@ -86,7 +86,7 @@ final class MizanLive {
             state = state.keeping(same.content.state)
             kit.update(same, content: content(state))
         } else {
-            kit.request(MizanLiveAttributes(role: next.isJudge ? "judge" : "participant", key: desired), content: content(state))
+            kit.request(MizanLiveAttributes(role: next.role == "comp_admin" ? "manager" : next.isJudge ? "judge" : "participant", key: desired), content: content(state))
             // One counter on the device: a card was shown (kinds are four static labels; nothing leaves the phone).
             MizanLiveCalm.record(.shown, state)
         }
@@ -154,7 +154,11 @@ extension MizanLive: LiveHost {
     func registration(_ activity: Activity<MizanLiveAttributes>, token: String) -> [String: String]? {
         let mine = owner
         // A card of the other kind (another account's) is never registered as this person's.
-        if activity.attributes.claim == nil, (mine?.isJudge ?? false) != (activity.attributes.role == "judge") { return nil }
+        if activity.attributes.claim == nil {
+            guard let mine else { return nil }
+            let expectedRole = mine.role == "comp_admin" ? "manager" : mine.isJudge ? "judge" : "participant"
+            if activity.attributes.role != expectedRole { return nil }
+        }
         return MizanLivePushToken.registration(activityID: activity.id, token: token, claim: activity.attributes.claim,
                                                owner: mine, english: activity.content.state.english)
     }
@@ -164,7 +168,7 @@ extension MizanLive: LiveHost {
     }
 
     func dismissedByPerson(key: String) {
-        let kind = key == "judge" ? MizanLiveState.Kind.panel : MizanLiveState.Kind(rawValue: owner?.kind ?? "")
+        let kind = key == "manager" ? MizanLiveState.Kind.manager : key == "judge" ? MizanLiveState.Kind.panel : MizanLiveState.Kind(rawValue: owner?.kind ?? "")
         guard let kind else { return }
         let event = UserDefaults.standard.string(forKey: MizanLiveDismissal.eventKey) ?? ""
         UserDefaults.standard.set(MizanLiveDismissal.token(kind, event: event), forKey: MizanLiveDismissal.key)

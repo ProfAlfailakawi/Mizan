@@ -11,8 +11,9 @@ import { createApnsSender, liveActivityPayload, type ApnsClientLike, type ApnsSe
 import { createAndroidLiveFcmSender, mizanAndroidLiveData, type AndroidLiveFcmMessage } from '../server/live-activity-fcm';
 import {
   LIVE_COLLECTION, LIVE_PAGE_SIZE, LIVE_REGISTRATION_TTL_MS, MAX_LIVE_ACTIVITIES_PER_USER, registerLiveActivityRoutes, LiveActivityError, appleReferenceSeconds,
-  createLiveActivityService, planQueueLivePush, type LiveRepo,
+  createLiveActivityService, planQueueLivePush, MANAGER_REFRESH_MS, type LiveRepo,
 } from '../server/live-activity-push';
+import { planManagerLivePush } from '../server/live-activity-plan';
 import { installNativeLiveActivityBridge, liveRegistrationFrom } from '../src/native/nativeLiveActivity';
 
 const NOW = Date.parse('2026-12-10T09:00:00Z');
@@ -446,4 +447,70 @@ test('routes: disabled Android delivery stays off, but signed-in cleanup remains
     assert.deepEqual(await unregister.json(), { ok: true, removed: 0 });
     assert.equal((await repo.queryEquals(LIVE_COLLECTION, {})).length, 0);
   } finally { server.close(); }
+});
+
+test('manager: only aggregate operational counts, no personal fields or invented progress', () => {
+  const input = { competition: { status: 'live' }, english: false, now: NOW,
+    participants: [{ status: 'tested', name: 'Private' }, { status: 'certified', email: 'secret@x.kw' },
+      { status: 'in_queue' }, { status: 'in_session' }, { status: 'draft' }, { status: 'rejected' }, { status: 'approved' }],
+    committees: [{ status: 'testing', name: 'Private committee' }, { status: 'paused' }, { status: 'ready' }] };
+  const plan = planManagerLivePush(input)!;
+  assert.deepEqual(plan.state, { kind: 'manager', english: false, place: '', count: 1, done: 2,
+    total: 4, activePanels: 1, pausedPanels: 1, asOf: appleReferenceSeconds(NOW) });
+  assert.doesNotMatch(JSON.stringify(plan), /Private|secret@/);
+  assert.equal(planManagerLivePush({ ...input, participants: undefined }), null);
+  assert.equal(planManagerLivePush({ ...input, committees: undefined }), null);
+  assert.equal(planManagerLivePush({ ...input, competition: { status: 'paused' } })?.event, 'end');
+  assert.equal(planManagerLivePush({ ...input, now: NOW + 60_000 })?.fingerprint, plan.fingerprint);
+  const fcm = mizanAndroidLiveData({ plan, uid: 'secret-user', competitionId: 'secret-comp', now: NOW });
+  assert.equal(fcm.liveActivePanels, '1'); assert.equal(fcm.livePausedPanels, '1');
+  assert.doesNotMatch(JSON.stringify(fcm), /Private|secret/);
+});
+
+test('manager: scoped grant required at registration and rechecked before every push', async () => {
+  const repo = memoryRepo(seed());
+  const { sender, sent } = fakeSender();
+  let allowed = true;
+  const svc = createLiveActivityService({ repo, sender, now: () => NOW,
+    managerAllowed: (uid, org, comp) => allowed && uid === 'manager' && org === 'org1' && comp === 'comp1' });
+  const manager = { uid: 'manager', role: 'comp_admin', organizationId: 'org1', competitionId: 'comp1' };
+  await assert.rejects(svc.register({ ...manager, competitionId: undefined }, { ...body, competitionId: 'comp1' }), (e: any) => e.status === 403);
+  await assert.rejects(svc.register({ ...manager, organizationId: 'org2' }, body), (e: any) => e.status === 403);
+  await assert.rejects(svc.register(manager, { ...body, competitionId: 'comp2' }), (e: any) => e.status === 403);
+  await assert.rejects(svc.register(manager, { activityId: ACT, token: TOKEN }), (e: any) => e.status === 403);
+  await svc.register(manager, { activityId: ACT, token: TOKEN, v: '3' });
+  await svc.tick();
+  assert.equal(sent[0].state.kind, 'manager');
+  assert.equal(sent[0].state.count, 3);
+  allowed = false;
+  await svc.tick();
+  assert.equal(sent[1].event, 'end');
+  assert.equal((await repo.queryEquals(LIVE_COLLECTION, {})).length, 0);
+});
+
+test('manager: coalesces full scans and checks revocation even inside the refresh interval', async () => {
+  const repo = memoryRepo(seed());
+  const query = repo.queryEquals.bind(repo);
+  let scans = 0, now = NOW, allowed = true;
+  repo.queryEquals = async (...args) => {
+    if (args[0] === `${ROOT}/participants` || args[0] === `${ROOT}/committees`) scans++;
+    return query(...args);
+  };
+  const { sender, sent } = fakeSender();
+  const svc = createLiveActivityService({ repo, sender, now: () => now, managerAllowed: () => allowed });
+  const manager = { uid: 'manager', role: 'comp_admin', organizationId: 'org1', competitionId: 'comp1' };
+  await svc.register(manager, { activityId: ACT, token: TOKEN, v: '3' });
+  await svc.tick();
+  assert.equal(scans, 2);
+  now += 30_000;
+  await svc.tick();
+  assert.equal(scans, 2);
+  now = NOW + MANAGER_REFRESH_MS;
+  await svc.tick();
+  assert.equal(scans, 4);
+  allowed = false;
+  now += 1_000;
+  await svc.tick();
+  assert.equal(scans, 4);
+  assert.equal(sent.at(-1)?.event, 'end');
 });

@@ -66,12 +66,12 @@ final class MizanLiveNotifier {
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(publicVersion)
                 .setContentIntent(content).addAction(0, english ? "Hide" : "إخفاء", hideAction)
                 .setTimeoutAfter(Math.max(1L, state.expiresAt - now));
-        if ("panel".equals(state.kind) && state.total > 0) {
+        if (("panel".equals(state.kind) || "manager".equals(state.kind)) && state.total > 0) {
             int progress = Math.max(0, Math.min(100, (int) Math.floor((double) state.done * 100 / state.total)));
             builder.setStyle(new NotificationCompat.ProgressStyle().setProgress(progress));
         }
         if (Build.VERSION.SDK_INT >= 36 && manager.canPostPromotedNotifications()
-                && !"panel".equals(state.kind) && !"done".equals(state.kind)) {
+                && !"panel".equals(state.kind) && !"manager".equals(state.kind) && !"done".equals(state.kind)) {
             builder.setRequestPromotedOngoing(true);
         }
         manager.notify(NOTIFICATION_ID, builder.build());
@@ -81,6 +81,7 @@ final class MizanLiveNotifier {
     static String title(MizanLiveFcmState state, boolean english) {
         if ("queue".equals(state.kind)) return english ? "Your turn is close" : "دورك يقترب";
         if ("session".equals(state.kind)) return english ? "Please go in now" : "تفضّل الآن";
+        if ("manager".equals(state.kind)) return english ? "Competition progress" : "سير المسابقة";
         if ("done".equals(state.kind)) return english ? "You have been tested" : "تم اختبارك";
         return english ? "Committee session" : "جلسة اللجنة";
     }
@@ -91,6 +92,10 @@ final class MizanLiveNotifier {
                     : (english ? state.count + " ahead" : "قبلك " + state.count);
             if (state.expectedAt > now) return ahead + " · " + (english ? "Expected " : "المتوقع ") + time(state.expectedAt, english);
             return ahead;
+        }
+        if ("manager".equals(state.kind)) {
+            return english ? state.done + "/" + state.total + " completed · " + state.activePanels + " active · " + state.pausedPanels + " paused"
+                    : "انتهى " + state.done + "/" + state.total + " · " + state.activePanels + " تعمل · " + state.pausedPanels + " متوقفة";
         }
         if ("panel".equals(state.kind)) {
             if (state.rest) return english ? "A short break?" : "استراحة قصيرة؟";

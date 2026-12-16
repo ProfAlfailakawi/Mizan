@@ -49,6 +49,10 @@ export function mizanAndroidLiveData(input: {
     liveCount: boundedInt(state.count, 0, 400),
     liveDone: boundedInt(state.done, 0, 10_000),
     liveTotal: boundedInt(state.total, 0, 10_000),
+    ...(state.kind === 'manager' ? {
+      liveActivePanels: boundedInt(state.activePanels, 0, 10_000),
+      livePausedPanels: boundedInt(state.pausedPanels, 0, 10_000),
+    } : {}),
     liveExpectedAt: timestamp(state.expected),
     liveStartedAt: timestamp(state.startedAt),
     liveOverrun: state.overrun === true ? '1' : '0',

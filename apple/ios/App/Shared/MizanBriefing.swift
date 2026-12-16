@@ -113,6 +113,7 @@ enum MizanLivePushToken {
         body["v"] = "2"
         body["competitionId"] = o.competitionID
         if o.isJudge { body["role"] = "judge"; return body }
+        if o.role == "comp_admin" { body["role"] = "manager"; body["v"] = "3"; return body }
         let id = o.participantID.trimmingCharacters(in: .whitespaces)
         guard o.role == "participant", !id.isEmpty else { return nil }
         body["participantId"] = id
@@ -156,6 +157,8 @@ struct MizanLiveState: Codable, Hashable {
         case session
         /// A judge whose committee is testing now.
         case panel
+        /// Competition-wide counts for a scoped competition manager.
+        case manager
         /// The participant's turn is over: «تم اختبارك», shown briefly as the card ends. No result.
         case done
     }
@@ -181,12 +184,14 @@ struct MizanLiveState: Codable, Hashable {
     var overrun: Bool? = nil
     /// Judge only (server, app v3): between two participants after a run of finished sessions: «a short break?».
     var rest: Bool? = nil
+    var activePanels: Int? = nil
+    var pausedPanels: Int? = nil
 
     /// The system dims the card after this; the card then says it needs the app to refresh (no fresh reading reached it, from the app or the server).
     var staleDate: Date {
         switch kind {
         case .session: return asOf.addingTimeInterval(30 * 60)
-        case .queue, .panel: return asOf.addingTimeInterval(20 * 60)
+        case .queue, .panel, .manager: return asOf.addingTimeInterval(20 * 60)
         case .done: return asOf.addingTimeInterval(15 * 60)
         }
     }
@@ -207,6 +212,7 @@ struct MizanLiveState: Codable, Hashable {
         case .panel:
             guard let total, total > 0 else { return english ? "\(done) tested" : "اختبرت \(done)" }
             return english ? "\(done) of \(total) tested" : "اختبرت \(done) من \(total)"
+        case .manager: return english ? "Competition progress" : "سير المسابقة"
         case .done: return english ? "You have been tested" : "تم اختبارك"
         }
     }
@@ -217,6 +223,8 @@ struct MizanLiveState: Codable, Hashable {
         switch kind {
         case .queue, .session: parts = [committee ?? "", place]
         case .panel: parts = [place, english ? "\(count) waiting" : "\(count) في الانتظار"]
+        case .manager: parts = [english ? "\(activePanels ?? 0) active · \(pausedPanels ?? 0) paused" : "\(activePanels ?? 0) تعمل · \(pausedPanels ?? 0) متوقفة",
+                                english ? "\(count) waiting" : "\(count) في الانتظار"]
         case .done: parts = []
         }
         return parts.filter { !$0.isEmpty }.joined(separator: " · ")
@@ -235,7 +243,7 @@ struct MizanLiveState: Codable, Hashable {
         switch kind {
         case .session: return 100
         case .queue: return Double(max(50, 90 - count * 10))
-        case .panel, .done: return 40
+        case .panel, .manager, .done: return 40
         }
     }
 
@@ -260,7 +268,7 @@ struct MizanLiveState: Codable, Hashable {
 
 /// The widget's own link for the card.
 extension MizanLiveState {
-    var destination: String { kind == .panel ? "n.panel" : "journey" }
+    var destination: String { kind == .manager ? "overview" : kind == .panel ? "n.panel" : "journey" }
 }
 
 // MARK: - «افتح الآن»: the one place that matters for this account (interactive widget, Control Center, Siri, Mac menu bar)

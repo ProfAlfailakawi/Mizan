@@ -9,7 +9,7 @@ import Foundation
 
 enum MizanLiveCalm {
     /// The four kinds, as static labels (never an id or a name): what the counters and the hide memory are keyed by.
-    static let kinds: Set<String> = ["participant.queue", "participant.session", "participant.done", "judge.panel"]
+    static let kinds: Set<String> = ["participant.queue", "participant.session", "participant.done", "judge.panel", "manager.competition"]
 
     static func kind(of state: MizanLiveState) -> String {
         switch state.kind {
@@ -17,6 +17,7 @@ enum MizanLiveCalm {
         case .session: return "participant.session"
         case .done: return "participant.done"
         case .panel: return "judge.panel"
+        case .manager: return "manager.competition"
         }
     }
 
@@ -24,8 +25,8 @@ enum MizanLiveCalm {
     /// and «تم اختبارك» last (it only follows).
     static func candidate(for state: MizanLiveState, event: String) -> LiveCandidate {
         let priority: LivePriorityClass = state.kind == .session ? .needsYou : .followOnly
-        let rank: Int = [.session: 0, .queue: 1, .panel: 2, .done: 3][state.kind] ?? 9
-        return LiveCandidate(key: state.kind == .panel ? "judge" : "participant", kind: kind(of: state), priority: priority,
+        let rank: Int = [.session: 0, .queue: 1, .panel: 2, .manager: 2, .done: 3][state.kind] ?? 9
+        return LiveCandidate(key: state.kind == .manager ? "manager" : state.kind == .panel ? "judge" : "participant", kind: kind(of: state), priority: priority,
                              endsAt: state.kind == .queue ? state.expected : nil, rank: rank, tiebreak: event,
                              eventKey: MizanLiveDismissal.token(state.kind, event: event))
     }

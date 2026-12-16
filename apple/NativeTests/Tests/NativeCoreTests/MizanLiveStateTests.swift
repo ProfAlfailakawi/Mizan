@@ -74,6 +74,22 @@ final class MizanLiveStateTests: XCTestCase {
         XCTAssertNil(try XCTUnwrap(MizanLiveState.make(from: judge(inSession: true, waiting: 0), now: now)).expected)
     }
 
+    func testManagersOnlySeeLiveCompetitionAggregates() throws {
+        let data = try XCTUnwrap(MizanData.decode("""
+        {"snapshot":{"role":"comp_admin","account":"a","competition":{"id":"c1","status":"live"},
+          "admin":{"total":20,"counts":{"checked_in":2,"in_queue":3,"tested":2,"certified":1,"appealed":1,"draft":11},
+          "committees":[{"status":"testing"},{"status":"paused"}]}}}
+        """))
+        let card = try XCTUnwrap(MizanLiveState.make(from: data, now: now))
+        XCTAssertEqual(card.kind, .manager)
+        XCTAssertEqual(card.done, 4)
+        XCTAssertEqual(card.total, 9)
+        XCTAssertEqual(card.count, 3)
+        XCTAssertEqual(card.activePanels, 1)
+        XCTAssertEqual(card.pausedPanels, 1)
+        XCTAssertEqual(card.destination, "overview")
+    }
+
     func testManagersAndEmptyReadingsHaveNoCard() throws {
         let a = try XCTUnwrap(MizanData.decode(#"{"snapshot":{"role":"comp_admin","account":"a","admin":{"total":9,"counts":{"in_queue":3}}}}"#))
         XCTAssertNil(MizanLiveState.make(from: a, now: now))
