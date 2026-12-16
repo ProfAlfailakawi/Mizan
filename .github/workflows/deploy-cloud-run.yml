@@ -4,6 +4,11 @@ name: نشر ميزان إلى Cloud Run
 # والحارسُ باقٍ كما هو: لا نشر إلا لـmain، ولا لـcommit لم يجتز CI بنجاح.
 on:
   workflow_dispatch:
+    inputs:
+      inspect_only:
+        description: Inspect production routing and image without deploying
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,9 +27,44 @@ env:
   GCP_BUILD_SERVICE_ACCOUNT: mizan-cloud-build@mizan-f2ce3.iam.gserviceaccount.com
 
 jobs:
+  inspect:
+    if: github.ref == 'refs/heads/main' && inputs.inspect_only
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v3
+        with:
+          project_id: ${{ env.GCP_PROJECT_ID }}
+      - name: Inspect active production revision and image
+        shell: bash
+        run: |
+          set -euo pipefail
+          service="$(gcloud run services describe "$CLOUD_RUN_SERVICE" --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format=json)"
+          jq '{labels:.metadata.labels,ready:.status.latestReadyRevisionName,created:.status.latestCreatedRevisionName,traffic:.status.traffic,url:.status.url,image:.spec.template.spec.containers[0].image}' <<<"$service"
+          revision="$(jq -r '.status.latestReadyRevisionName' <<<"$service")"
+          gcloud run revisions describe "$revision" --project "$GCP_PROJECT_ID" --region "$GCP_REGION" --format='yaml(metadata.name,metadata.labels,spec.containers[0].image,status.imageDigest,status.conditions)'
+          echo "Public version"
+          curl -fsS https://mizan-quran.web.app/api/version
+          echo
+          echo "Direct service version"
+          url="$(jq -r '.status.url' <<<"$service")"
+          curl -fsS -H 'X-Forwarded-Host: mizan-quran.web.app' "$url/api/version"
+          echo
+          echo "Published Hosting rewrite"
+          token="$(gcloud auth print-access-token)"
+          curl -sS -H "Authorization: Bearer $token" -H "x-goog-user-project: $GCP_PROJECT_ID" \
+            "https://firebasehosting.googleapis.com/v1beta1/sites/mizan-quran/releases?pageSize=1" |
+            jq 'if .error then {error:{code:.error.code,message:.error.message}} else [.releases[]|{name,version:.version.name,releaseTime}] end'
   deploy:
     # main وحده؛ الفروع الجانبية لا تدخل هذا المسار.
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !inputs.inspect_only
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     env:

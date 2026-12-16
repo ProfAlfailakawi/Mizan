@@ -73,6 +73,15 @@ test('the public frontend build stamp identifies the deployed commit',()=>{
   assert.match(deploy,/EXPECTED_SHA: \$\{\{ steps\.source\.outputs\.sha \}\}/);
 });
 
+test('production inspection is read-only and cannot trigger deployment',()=>{
+  const deploy=read('.github/workflows/deploy-cloud-run.yml');
+  assert.match(deploy,/if: github\.ref == 'refs\/heads\/main' && inputs\.inspect_only/);
+  assert.match(deploy,/if: github\.ref == 'refs\/heads\/main' && !inputs\.inspect_only/);
+  const inspection=deploy.split('\n  inspect:')[1].split('\n  deploy:')[0];
+  assert.match(inspection,/gcloud run revisions describe/);
+  assert.doesNotMatch(inspection,/gcloud (?:builds submit|run deploy|run services update)/);
+});
+
 test('bootstrap uses keyless GitHub OIDC, immutable identity claims, and a dedicated Cloud Build identity',()=>{
   const bootstrap=read('scripts/setup-github-cloudrun-wif.sh');
 
