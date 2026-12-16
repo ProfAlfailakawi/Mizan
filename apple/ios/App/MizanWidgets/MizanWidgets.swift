@@ -8,6 +8,7 @@ import ActivityKit
 @main
 struct MizanWidgetsBundle: WidgetBundle {
     var body: some Widget {
+        if #available(iOS 17.0, *) { MizanQuickAccessWidget() }
         MizanNowWidget()
         if #available(iOS 16.2, *) { MizanCompetitionLiveActivity() }
         if #available(iOS 18.0, *) {
@@ -307,3 +308,69 @@ private struct MizanLiveSmallCard: View {
     }
 }
 #endif
+
+
+// Home Screen shortcuts to existing, authenticated app destinations.
+@available(iOS 17.0, *)
+struct MizanQuickAccessWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "MizanQuickAccess", provider: MizanQuickAccessProvider()) { _ in
+            MizanQuickAccessPanel(title: "ميزان", tint: Color(red: 0.0902, green: 0.3020, blue: 0.2627),
+                first: ("التنبيهات", "bell", MizanLink.url("n.alerts")),
+                second: ("رحلتي", "person", MizanLink.url("journey")))
+        }
+        .configurationDisplayName("ميزان · وصول سريع")
+        .description("اختصارات للوجهات الموجودة في التطبيق.")
+        .supportedFamilies([.systemMedium])
+    }
+}
+
+@available(iOS 17.0, *)
+private struct MizanQuickAccessProvider: TimelineProvider {
+    func placeholder(in context: Context) -> DateEntry { DateEntry(date: .now) }
+    func getSnapshot(in context: Context, completion: @escaping (DateEntry) -> Void) { completion(DateEntry(date: .now)) }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<DateEntry>) -> Void) {
+        completion(Timeline(entries: [DateEntry(date: .now)], policy: .never))
+    }
+    struct DateEntry: TimelineEntry { let date: Date }
+}
+
+@available(iOS 17.0, *)
+private struct MizanQuickAccessPanel: View {
+    let title: String
+    let tint: Color
+    let first: (String, String, URL)
+    let second: (String, String, URL)
+    @Environment(\.colorScheme) private var scheme
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text(title).font(.headline)
+                Spacer()
+                Image(systemName: "square.grid.2x2").font(.caption.weight(.semibold))
+            }
+            HStack(spacing: 10) {
+                shortcut(first)
+                shortcut(second)
+            }
+        }
+        .foregroundStyle(.white)
+        .environment(\.layoutDirection, .rightToLeft)
+        .containerBackground(for: .widget) {
+            LinearGradient(colors: [tint, tint.opacity(0.78), .black], startPoint: .topLeading, endPoint: .bottomTrailing)
+        }
+    }
+    private func shortcut(_ item: (String, String, URL)) -> some View {
+        Link(destination: item.2) {
+            HStack(spacing: 8) {
+                Image(systemName: item.1).font(.title3.weight(.semibold))
+                Text(item.0).font(.subheadline.weight(.semibold)).lineLimit(2)
+                Spacer(minLength: 0)
+            }
+            .padding(10)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 15))
+        }
+    }
+}
+
