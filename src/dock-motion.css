@@ -1,6 +1,7 @@
 /* ==========================================================================
    حركة شريط التنقّل (src/lib/dock-motion.ts) — بصرية فقط، على الهاتف والدوو.
-   ثلاثة مواضع تستخدم المؤشّر نفسه: شريط الهاتف، تبويبات ورقة السياق، وقائمة المسابقة على الحاسوب.
+   شريطان رئيسان: أقسام المسابقة (`nav.mz-el-mnav`) وتبويبات الصفحة الرئيسة على ورقة السياق
+   (`.mz-leaf-b > .mizan-tabs`: المتسابق، رئيس التحكيم، غرفة القيادة).
    المؤشّر عنصرٌ واحد (.dm-ind) ينزلق تحت الوجهة النشطة بدل خلفيةٍ تقفز من زرّ إلى زرّ،
    ولونه لون الزرّ النشط السابق نفسه (الحبر الأخضر الداكن ولسانه النحاسي). الموضع والحجم والترتيب كما هي.
    ========================================================================== */
@@ -76,22 +77,22 @@ html[data-mizan-motion="reduced"] body .mz-leaf-b > .mizan-tabs[data-dm-ready] >
 }
 
 /* ==========================================================================
-   كبسولة تنقّل زجاجية عائمة على الهاتف (خارج الدوو، فللدوو قسمه في duo-pattern.css).
-   الشريطين هما أقسام المسابقة وتبويبات الصفحة الرئيسة. لا زرّ يُحذف ولا يُقصّ: أقسام
-   المسابقة خمسة و«المزيد»، وتظهر تسمية الوجهة النشطة وحدها بينما تبقى بقية التسميات متاحة قارئًا.
+   شريط تنقّل سفلي زجاجي على الهاتف (خارج الدوو، فللدوو قسمه في duo-pattern.css).
+   نفس الشريطين: أقسام المسابقة وتبويبات الصفحة الرئيسة — صفٌّ واحد تحت الإبهام بدل
+   شبكة بلاطات تأكل أول الشاشة. لا زرّ يُحذف ولا يُقصّ: أقسام المسابقة خمسة و«المزيد»،
+   وتبويبات الصفحة تتقاسم العرض (أيقونة فوق تسمية).
    ========================================================================== */
 @media (max-width:639.98px){
   html:not([data-device="duo"]) body:has(.mizan-shell-main nav.mz-el-mnav),
-  html:not([data-device="duo"]) body:has(.mizan-shell-main .mz-leaf-b > .mizan-tabs){ padding-bottom:calc(76px + env(safe-area-inset-bottom, 0px)) }
+  html:not([data-device="duo"]) body:has(.mizan-shell-main .mz-leaf-b > .mizan-tabs){ padding-bottom:calc(64px + env(safe-area-inset-bottom, 0px)) }
   html:not([data-device="duo"]) .mizan-shell-main nav.mz-el-mnav,
   html:not([data-device="duo"]) .mizan-shell-main .mz-leaf-b > .mizan-tabs{
-    position:fixed; z-index:45; inset-inline:12px; bottom:calc(8px + env(safe-area-inset-bottom, 0px)); margin:0; width:auto; max-width:none; border-radius:999px;
+    position:fixed; z-index:45; inset-inline:0; bottom:0; margin:0; width:auto; max-width:none; border-radius:0;
     display:flex; flex-wrap:nowrap; gap:.15rem; overflow-x:auto; overscroll-behavior-x:contain; scrollbar-width:none;
-    padding:4px;
-    background:color-mix(in srgb, var(--surface) 84%, transparent);
+    padding:.3rem .5rem calc(.3rem + env(safe-area-inset-bottom, 0px));
+    background:color-mix(in srgb, var(--canvas, #f6f4ee) 97%, transparent);
     -webkit-backdrop-filter:saturate(180%) blur(20px); backdrop-filter:saturate(180%) blur(20px);
-    border:1px solid color-mix(in srgb, var(--line) 88%, transparent);
-    box-shadow:var(--shadow-3);
+    border:0; border-top:.5px solid color-mix(in srgb, var(--line, #dfded7) 90%, transparent);
   }
   html:not([data-device="duo"]) .mizan-shell-main nav.mz-el-mnav::-webkit-scrollbar,
   html:not([data-device="duo"]) .mizan-shell-main .mz-leaf-b > .mizan-tabs::-webkit-scrollbar{ display:none }
@@ -101,9 +102,6 @@ html[data-mizan-motion="reduced"] body .mz-leaf-b > .mizan-tabs[data-dm-ready] >
     flex:1 1 0; min-width:0; min-height:50px; padding:4px 2px; gap:2px;
     background:transparent !important; border-color:transparent !important; box-shadow:none !important;
   }
-  html:not([data-device="duo"]) .mizan-shell-main nav.mz-el-mnav button:not([aria-current="page"]):not([aria-expanded="true"]) > span:not(.rounded-full){
-    position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0;
-  }
   html:not([data-device="duo"]) .mizan-shell-main nav.mz-el-mnav button:not([aria-current="page"]){ color:var(--muted, #6b706c) !important }
   html:not([data-device="duo"]) .mizan-shell-main nav.mz-el-mnav button span{ font-size:11px; line-height:1.15 }
   html:not([data-device="duo"]) .mizan-shell-main nav.mz-el-mnav button svg{ width:20px; height:20px }
@@ -111,19 +109,17 @@ html[data-mizan-motion="reduced"] body .mz-leaf-b > .mizan-tabs[data-dm-ready] >
     position:relative; flex:1 1 0; min-width:0; min-height:52px; flex-direction:column; justify-content:center; gap:2px;
     text-align:center; white-space:normal; overflow-wrap:normal; font-size:11px; line-height:1.2; padding:4px 2px;
   }
-  html:not([data-device="duo"]) .mizan-shell-main .mz-leaf-b > .mizan-tabs > .mizan-tab:not(.is-active){ font-size:0 !important; line-height:0 }
   /* عدّاد التبويب يركن فوق الأيقونة فلا يزيد سطرًا. */
   html:not([data-device="duo"]) .mizan-shell-main .mz-leaf-b > .mizan-tabs > .mizan-tab > span.rounded-full{
-    position:absolute; top:2px; inset-inline-start:calc(50% + 8px); margin:0; padding:0 .35rem; font-size:12px; line-height:1.35;
+    position:absolute; top:2px; inset-inline-start:calc(50% + 8px); margin:0; padding:0 .35rem; line-height:1.35;
   }
-  html:not([data-device="duo"]) .mz-glassbar .lg-tab[aria-selected="false"] .lg-tab-label{ opacity:0 }
   /* أقسام المسابقة: ما زاد عن الخمسة تحت «المزيد». */
   html:not([data-device="duo"]) .mizan-shell-main nav.mz-el-mnav button.mz-mnav-over{ display:none }
   html:not([data-device="duo"]) .mizan-shell-main nav.mz-el-mnav button.mz-mnav-more{ display:flex }
   html:not([data-device="duo"]) .mizan-shell-main .mz-mnav-sheet{ display:block }
   /* بيئة العرض تحت 640 جزءٌ من الصفحة؛ الشريط يبقى على الحافة السفلى. */
   html[data-mizan-theme="mihrab"]:not([data-device="duo"]) .mizan-shell-main :is(nav.mz-el-mnav, .mz-leaf-b > .mizan-tabs){
-    background:color-mix(in srgb, var(--surface) 84%, transparent); border-color:color-mix(in srgb, var(--line) 88%, transparent);
+    background:rgba(16,26,22,.97); border-top-color:rgba(255,255,255,.08);
   }
 }
 
@@ -139,11 +135,9 @@ html[data-mizan-motion="reduced"] body .mz-leaf-b > .mizan-tabs[data-dm-ready] >
 button.mz-mnav-more, .mz-mnav-sheet{ display:none }
 .mz-mnav-scrim{ position:fixed; inset:0; z-index:43; border:0; padding:0; background:rgba(18,32,27,.42) }
 .mz-mnav-panel{
-  position:fixed; z-index:46; inset-inline-end:8px; bottom:calc(76px + env(safe-area-inset-bottom, 0px));
+  position:fixed; z-index:46; inset-inline-end:8px; bottom:calc(66px + env(safe-area-inset-bottom, 0px));
   min-width:min(15rem, calc(100vw - 16px)); display:grid; gap:2px; padding:6px;
-  background:color-mix(in srgb, var(--surface) 90%, transparent); border:1px solid color-mix(in srgb, var(--line) 90%, transparent);
-  -webkit-backdrop-filter:saturate(180%) blur(20px); backdrop-filter:saturate(180%) blur(20px);
-  border-radius:var(--radius-lg, 20px); box-shadow:var(--shadow-3);
+  background:var(--surface); border:1px solid var(--line); border-radius:var(--radius-lg, 20px); box-shadow:var(--shadow-3);
 }
 .mz-mnav-panel > button{ display:flex; align-items:center; gap:.75rem; min-height:52px; padding:0 14px; border-radius:var(--radius-md, 14px); font-size:14px; font-weight:800; text-align:start; color:var(--ink) }
 .mz-mnav-panel > button[aria-current="page"]{ background:var(--emerald); color:#fff }

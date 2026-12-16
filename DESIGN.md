@@ -12,15 +12,14 @@ colors-dark:   # «المحراب» — html[data-mizan-theme="mihrab"] في src
     amber: "#e8cb93", amber-soft: "rgba(232,203,147,.12)", danger: "#e08b7d", danger-soft: "rgba(224,139,125,.14)",
     blue: "#9ab8cc", blue-soft: "rgba(154,184,204,.13)" }
 typography:
-  display: { family: '"IBM Plex Sans Arabic", "Noto Sans Arabic", system-ui, sans-serif', weight: "400–700", size: "14px–36px" }
-  hero:    { family: '"El Messiri", "Alexandria", "IBM Plex Sans Arabic", system-ui, sans-serif', weight: 700, usage: "login welcome line only" }
+  display: { family: '"El Messiri", "Alexandria", "IBM Plex Sans Arabic", system-ui, sans-serif', weight: 700, size: "clamp(2rem, 5vw, 2.6rem)" }
   body:    { family: '"IBM Plex Sans Arabic", "Noto Sans Arabic", system-ui, sans-serif', weight: "400–700", size: "14px" }
   label:   { family: '"IBM Plex Sans Arabic", "Noto Sans Arabic", system-ui, sans-serif', weight: 800, size: "12px" }
   figure:  { family: '"IBM Plex Sans Arabic", "Noto Sans Arabic", system-ui, sans-serif', weight: 700 }
   quran:   { family: '"Amiri Quran", "Amiri", serif', weight: 400 }
   latin:   { family: '"Inter", ui-sans-serif, system-ui, sans-serif', weight: "400–800" }
 rounded: { sm: "10px", md: "14px", lg: "20px", btn: "12px", input: "13px", pill: "999px" }
-spacing: { control-h: "46px", touch-min: "44px", touch-xl: "52px", header-h: "64px", shell-max: "1500px", page-x: "16px / 24px", dock-pad: "76px" }
+spacing: { control-h: "46px", touch-min: "44px", touch-xl: "52px", header-h: "64px", shell-max: "1500px", page-x: "16px / 24px", dock-pad: "64px" }
 motion: { ease: "cubic-bezier(0.2, 0.7, 0.2, 1)", d1: "120ms", d2: "180ms", d3: "260ms", step: "40ms", ease-brand: "cubic-bezier(.22,.75,.22,1)", ease-weigh: "cubic-bezier(.34,1.42,.5,1)" }
 ---
 
@@ -31,12 +30,12 @@ motion: { ease: "cubic-bezier(0.2, 0.7, 0.2, 1)", d1: "120ms", d2: "180ms", d3: 
 
 ## ١) الجوّ البصري والفلسفة
 
-«قاعة الميزان»: **سجلٌّ رسميّ يُوزَن فيه كل شيء** (`src/elevation.css:1-14`). ورقٌ عاجيّ، حبرٌ أزرق-أخضر عميق (`--teal-ink`) للبنية، ونحاسٌ (`--brass`) لعارضة الترويسة، وحدّ الزرّ الأساسي، وتدريج مسطرة الأرقام. البطاقات أسطح صلبة بلا شرائط نحاسية زخرفية؛ اللون النحاسي يحدد العلامة أو الفعل أو القياس.
+«قاعة الميزان»: **سجلٌّ رسميّ يُوزَن فيه كل شيء** (`src/elevation.css:1-14`). ورقٌ عاجيّ، حبرٌ أزرق-أخضر عميق (`--teal-ink`) للبنية، ونحاسٌ (`--brass`) لا يظهر إلا حيث توجد «عارضة ميزان»: خطٌّ نحاسيّ تحت الترويسة، لسانُ فهرس 38×3px على كل بطاقة، حدٌّ سفليّ 3px للزرّ الأساسي، وتدريجُ مسطرةٍ على بطاقات الأرقام.
 
 المبادئ الحاكمة:
 
 - **النحاس علامةٌ لا زينة.** يدلّ على «جاهز للضغط» أو «نشط»؛ الزرّ المعطَّل بلا حدّ نحاسي.
-- **واجهة Plex واضحة.** يبقى المسيري لسطر الترحيب وحده في شاشة الدخول؛ الأرقام `tabular-nums` دائماً.
+- **عناوين المسيري، متن وأرقام Plex.** الأرقام `tabular-nums` دائماً.
 - **نصّ القرآن لا يتحرّك ولا يُلوَّن.** `.font-quran` خارج كل حركة (`motion.css:106`) وخارج ترجمة ألوان المحراب.
 - **سطحان منفصلان:** الواجهة الورقية، و«القاعة» الداكنة (`--venue*`: الكشك، قاعة الانتظار، الحفل) وهي داكنة في المظهرين.
 - **RTL أصلٌ لا ترجمة.** والإتاحة مفاتيح على الجذر: `data-mizan-text` و`data-mizan-touch` و`data-mizan-contrast` و`data-mizan-motion`.
@@ -68,8 +67,6 @@ Tailwind v4 بلا `@theme`: الرموز متغيّرات CSS في `:root` (`sr
 | `--gold` / `--gold-light` | `#b98b4e` / `#e8cb93` | الشعار، شاشة الإطلاق، خطّ الرحلة، ذهب القاعة |
 | `--ink-deep` / `--ink-night` / `--canvas-warm` | `#123f35` / `#0f332b` / `#faf8f2` | قلب DNA / غلاف الصفحة العامة / قماشها |
 | `--ruled` | `rgba(14, 44, 47, 0.04)` | سطر الدفتر |
-| `--page-light` | تدرّج من `--surface` بنسبة 38% إلى الشفاف على 420px | مصدر ضوء علوي ناعم، ويُعاد استعماله في المحراب |
-| `--mizan-grain` | تحبيب SVG بـ`opacity:.04`، بلا اتصال خارجي | خامة خافتة في خلفية الصفحة أسفل الزجاج |
 | `--venue` / `-2` / `-deep` | `#102a2c` / `#0d2224` / `#081a1c` | أسطح القاعة الداكنة |
 | `--venue-ink` / `-muted` / `-faint` | `#f4f1e8` / `#aebdb8` / `#8fa29c` | نصوص القاعة |
 
@@ -98,14 +95,13 @@ Tailwind v4 بلا `@theme`: الرموز متغيّرات CSS في `:root` (`sr
 
 | الاستعمال | العائلة (الرمز) | الأوزان المحمَّلة | المقاس |
 |---|---|---|---|
-| عناوين `h1`/`h2` العربية، `.mizan-title` | `--font-display`: `"IBM Plex Sans Arabic", "Noto Sans Arabic"` | 400، 500، 600، 700 | 14–36px حسب السطح |
-| سطر ترحيب الدخول فقط | `--font-hero`: `"El Messiri", "Alexandria", "IBM Plex Sans Arabic"` | 600، 700 | `clamp(2rem, 5vw, 2.6rem)` |
+| عناوين `h1`/`h2` العربية، `.mizan-title` | `--font-display`: `"El Messiri", "Alexandria", "IBM Plex Sans Arabic"` | 600، 700 (يُعرض 700) | h1 الدخول `clamp(2rem, 5vw, 2.6rem)`؛ عنوان الحوار 17px |
 | المتن والواجهة | `--font-arabic`: `"IBM Plex Sans Arabic", "Noto Sans Arabic"` | 400، 500، 600، 700 | `text-sm` 14px · `text-[13px]` · `text-xs` 12px |
 | الأرقام | `--font-figure` (Plex نفسه) | 700 | `lining-nums tabular-nums`، تباعد `-0.01em` |
 | نصّ القرآن | `--font-quran`: `"Amiri Quran", "Amiri", serif` | 400 | — |
 | الواجهة الإنجليزية (`dir="ltr"`) | `--font-sans`: `"Inter"` | 400–800 | — |
 
-- الخطوط مستضافة محلياً (`public/fonts/fonts.css`، والمسيري في `elevation.css:17-28`). لا Google Fonts وقت التشغيل. خلفية الدفتر تضيف تحبيباً خفيفاً أسفل طبقات الزجاج.
+- الخطوط مستضافة محلياً (`public/fonts/fonts.css`، والمسيري في `elevation.css:17-28`). لا Google Fonts وقت التشغيل.
 - **الحدّ الأدنى 12px مفروض بالشيفرة:** `text-[8px]`…`text-[11px]` تُعرض `calc(12px * var(--mizan-text-scale))` (`index.css:324-327`)، و13px داخل القاعة.
 - `--mizan-text-scale`: `1` · `1.16` (`data-mizan-text="large"`) · `1.32` (`"xl"`).
 - `.mizan-kicker`: 12px/800، بالعربية `letter-spacing: 0` بلا `uppercase`. لا تباعد حروف على عنوان عربي.
@@ -115,9 +111,7 @@ Tailwind v4 بلا `@theme`: الرموز متغيّرات CSS في `:root` (`sr
 
 **الزرّ** (`design-system/Button.tsx`، `.mizan-btn`): زوايا 12px، ارتفاع ≥ 44px. الأساسي `linear-gradient(180deg, #1c4b46, var(--teal-ink))` مع `inset 0 -3px 0 var(--brass)`؛ التمرير حدّه `--brass-light`. الثانوي `#e2ece8` بنصّ `--teal-ink`. المحدَّد `--surface` بحدّ `#cfcec2`. الشبحي شفاف بنصّ `#5c645f`. الخطر `--danger` بنصّ أبيض. الضغط `scale(0.98)` في `--mz-d1`.
 
-**البطاقة** (`Card.tsx`، `.mizan-surface`): سطح صلب `--surface`، حدّ `--line`، زوايا `--radius-lg` (16px تحت 640px)، وظلّ من `--shadow-2`. لا شريط نحاسي زخرفي أو تدرّج داخل بطاقة المحتوى. `.mizan-panel` زوايا `--radius-md`. `.mizan-surface-soft` للسطح الغائر.
-
-**خلفية الصفحة** (`body` في `elevation.css`): `--page-light`، ثم `--mizan-grain`، ثم أسطر `--ruled`؛ تحبيب 180×180px ومصدر علوي 420px. لا تُطبَّق الخامة فوق البطاقات.
+**البطاقة** (`Card.tsx`، `.mizan-surface`): `rgba(253, 252, 247, 0.97)`، حدّ `--line`، زوايا `--radius-lg` (16px تحت 640px)، لسان نحاسي 38×3px عند 24px من حافة البداية. `.mizan-panel` زوايا `--radius-md`. `.mizan-surface-soft` للسطح الغائر.
 
 **الحقل** (`Field.tsx`، `.mizan-input`): ارتفاع `--mizan-control-h` 46px (52px مع `data-mizan-touch="xl"`)، زوايا 13px، حدّ `#dcdad2`، خلفية `#fffefb`؛ التركيز حدّ `#9eaaa3` مع `0 0 0 3px rgba(47,101,85,.08)`. العنوان `.mizan-field-label` 12px/800.
 
@@ -133,11 +127,11 @@ Tailwind v4 بلا `@theme`: الرموز متغيّرات CSS في `:root` (`sr
 
 ### قشرة التنقّل (الموجود فعلاً)
 
-- **الترويسة** `layout/Header.tsx:28` (`.mz-el-header`): `sticky top-0 z-30`، ارتفاع 64px، `bg-[var(--canvas)]/92 backdrop-blur-md`، وتحتها عارضة الميزان: خطّ 2px (`transparent → --brass 14% → --teal-ink 50% → --brass 86%`) ومعيّن ارتكاز 9px، مع ظلّ ناعم ملوّن بـ`--teal-ink`. ليلاً `color-mix(in srgb, var(--venue-2) 92%, transparent)`. تحت 640px أيقونتان فقط: التنبيهات و«المزيد» (`details.mizan-more`).
+- **الترويسة** `layout/Header.tsx:28` (`.mz-el-header`): `sticky top-0 z-30`، ارتفاع 64px، `bg-[var(--canvas)]/92 backdrop-blur-md`، وتحتها عارضة الميزان: خطّ 2px (`transparent → --brass 14% → --teal-ink 50% → --brass 86%`) ومعيّن ارتكاز 9px. ليلاً `color-mix(in srgb, var(--venue-2) 92%, transparent)`. تحت 640px أيقونتان فقط: التنبيهات و«المزيد» (`details.mizan-more`).
 - **منتقي المظهر** `layout/ThemePrefControls.tsx`: `MihrabToggle` زرّ ترويسة يدور بين **تلقائي / نهاري / ليلي**، و`ThemePrefChoice` مجموعة راديو بثلاثة أعمدة داخل نافذة الإتاحة (`AccessibilityButton.tsx`) وورقة الحساب (`NativeAccountSheet.tsx`). المنطق `src/lib/mihrab-theme.ts` (المفتاح `mizan.theme`؛ غيابه = تلقائي)، والتطبيق قبل أول رسم `public/theme-boot.js`.
-- **الشريط الجانبي** (≥ 1024px) `aside.mz-el-aside` في `admin/CompetitionOverview.tsx:109`: عرض `w-52`، ولوح زجاجي عائم منفصل عن الحافة من `--surface` بنسبة 84% وحدّ `--line` بنسبة 86%، ويعيد استعمال وصفة `saturate(180%) blur(20px)` القائمة. عدسة `.dm-ind` تخلط حبر البراند 10% نهاراً والذهب الفاتح 14% ليلاً، وتتحرك بين `.mz-el-nav` عند المرور والتركيز والاختيار؛ تبقى التسمية كاملة.
-- **الشريط السفلي للهاتف** (< 640px) `nav.mz-el-mnav` (`CompetitionOverview.tsx:112`) ومعه `.mz-leaf-b > .mizan-tabs`، منسّق في `src/dock-motion.css:82-109`: كبسولة عائمة بهامش 12px وارتفاع لمس ≥ 50px، `color-mix(in srgb, var(--surface) 84%, transparent)` + وصفة `saturate(180%) blur(20px)`، وحدّ `--line` بنسبة 88% وظل من الرموز. عدسة الليل تخلط `--gold-light` بنسبة 16% وحدّها الداخلي بنسبة 30%. أيقونة 20px؛ تظهر تسمية الوجهة النشطة وحدها، وتبقى الأسماء الكاملة لقارئ الشاشة. تبقى خمسة أقسام و«المزيد» (`.mz-mnav-panel` ورقة زجاجية من `--surface` بنسبة 90% وحدّ `--line` بنسبة 90% وبالوصفة نفسها)، بلا تغيير في الوصول أو العدادات. المؤشّر `.dm-ind` ينزلق (`src/lib/dock-motion.ts`) ويتنحّى عن لوحة المفاتيح. الجسم يحجز `padding-bottom: calc(76px + env(safe-area-inset-bottom))`.
-- **تبويبات لوحة المشارك على الهاتف** (< 640px، خارج Duo): `GlassTabBar` (`src/components/layout/GlassTabBar.tsx`) يرسم «دورك · استعدادك · سجلّك» بـ`TabBar` من مكتبة `glisse` 1.0.2 (قطعة زجاج واحدة)، ويُخفى `.mizan-tabs` المقابل بالصنف `mz-has-glass`. التعبئة `--emerald` نهاراً و`#86c6a8` ليلاً، والنص `--ink`، وتسمية الوجهة النشطة وحدها مرئية، ويُحجز 76px أسفل الصفحة. في العربية يُمرَّر `dir="ltr"` مع عكس الترتيب لأن عدسة المكتبة تُحسب من اليسار. Duo يبقى على الشريط السابق.
+- **الشريط الجانبي** (≥ 1024px) `aside.mz-el-aside` في `admin/CompetitionOverview.tsx:109`: عرض `w-52`، عناصر `.mz-el-nav` بزوايا 10px؛ النشط `--teal-ink` بحدّ بداية 3px `--brass-light`.
+- **الشريط السفلي للهاتف** (< 640px) `nav.mz-el-mnav` (`CompetitionOverview.tsx:112`) ومعه `.mz-leaf-b > .mizan-tabs`، منسّق في `src/dock-motion.css:82-109`: `position: fixed; bottom: 0`، شبه معتم `color-mix(in srgb, var(--canvas) 97%, transparent)` + `saturate(180%) blur(20px)`، حدّ علوي `.5px`، أزرار ≥ 50px، تسمية 12px، أيقونة 20px، أقسام المسابقة خمسة و«المزيد» (`.mz-mnav-panel` ورقة فوق الشريط)، وتبويبات الصفحة تتقاسم العرض بأيقونة فوق التسمية (11px). ليلاً `rgba(16,26,22,.97)`. المؤشّر `.dm-ind` عنصر واحد ينزلق (`src/lib/dock-motion.ts`). الجسم يأخذ `padding-bottom: calc(64px + env(safe-area-inset-bottom))`.
+- **تبويبات لوحة المشارك على الهاتف** (< 640px، خارج Duo): `GlassTabBar` (`src/components/layout/GlassTabBar.tsx`) يرسم «دورك · استعدادك · سجلّك» بـ `TabBar` من مكتبة `glisse` 1.0.2 (قطعة زجاج واحدة)، ويُخفى `.mizan-tabs` المقابل بالصنف `mz-has-glass`. التعبئة `--emerald` نهاراً و`#86c6a8` ليلاً، والنص `--ink`، والتسمية 12px، ويُحجز 76px أسفل الصفحة. في العربية يُمرَّر `dir="ltr"` مع عكس الترتيب لأن عدسة المكتبة تُحسب من اليسار. Duo يبقى على الشريط السابق.
 - **iPhone Duo** (`src/duo-pattern.css`): الشريط كبسولة زجاجية `--duo-glass` (`color-mix(in srgb, var(--surface) 72%, transparent)`) + `blur(18px) saturate(1.4)` أو `blur(20px) saturate(1.5)` للكبسولة الجانبية.
 - **iPhone Duo · طبقة 2026-12-11** (`duo-pattern.css` §11–§13): داخل تطبيق Apple تغيب من الترويسة نسخ ما يقدّمه الغلاف (الجرس، الحساب، اللغة، المظهر، الإتاحة، الخروج، ☰). عرضًا: لوحان حول المفصل (ملخّص المسابقة، المتسابقون، وارد رئيس التحكيم «قائمة + تفصيل» بتلاشي `--mz-d2`، ولا حركة مع «تقليل الحركة»). «وضع الوقفة» (`data-duo-stand`) في جلسة التحكيم وحدها: فوق المفصل ما يُقرأ بلا أزرار، وتحته ما يُلمس.
 - **داخل تطبيق Apple** (`html[data-native-shell]`): الشريط السفلي يُخفى لأن التنقّل أصلي (`design/signature.css:3`).
@@ -178,7 +172,7 @@ Tailwind v4 بلا `@theme`: الرموز متغيّرات CSS في `:root` (`sr
 - ❌ لا نحاس (`--brass`) لنصّ صغير؛ للنص `--brass-text`.
 - ❌ لا حركة ولا لون حُكمٍ على نصّ قرآني، ولا في شاشات المحكّم (`judge` / `head_judge`).
 - ❌ لا `overflow-x: hidden` جديداً؛ البديل `clip`.
-- ❌ لا وصفة `backdrop-filter` جديدة ولا تدرّجاً خارج `--page-light`؛ الزجاج يعيد استعمال الوصفة القائمة (§٤)، ولا يُضاف تدرّج داخل بطاقة محتوى.
+- ❌ لا وصفة `backdrop-filter` جديدة ولا تدرّج جديداً؛ القائم (§٤، ونحو 118 تدرّجاً في ملفات الأنماط) يبقى كما هو.
 - ❌ لا تطلب وزناً غير محمَّل: Plex حتى 700، المسيري 600/700.
 - ❌ لا تعتمد على `design-qa.md` ولا `docs/VISUAL-POLISH-AUDIT.md` كمرجع هوية.
 - ❌ **لا تغيّر جمالياتٍ قائمة بلا طلبٍ صريح من المالك.**
@@ -228,7 +222,7 @@ Tailwind v4 بلا `@theme`: الرموز متغيّرات CSS في `:root` (`sr
 
 - طبقة واحدة: لا بطاقة داخل بطاقة، ولا خلفيات مسطّرة أو شبكية خلف المحتوى.
 - فعل رئيسي واحد في كل شاشة بلون التطبيق؛ بقية الأفعال محايدة.
-- شريط التنقّل على الهاتف كبسولة عائمة، مع حجز `76px + safe-area` للمحتوى. لا عناصر عائمة أخرى فوق المحتوى.
+- لا عناصر عائمة فوق المحتوى. ما يحتاج أن يبقى ظاهراً مكانه شريط التنقل أو الترويسة.
 - المحتوى يبدأ في النصف الأعلى من الشاشة الأولى على الجوال؛ الترويسة سطر واحد.
 
 **الزجاج**
@@ -278,10 +272,11 @@ Tailwind v4 بلا `@theme`: الرموز متغيّرات CSS في `:root` (`sr
 
 ## ١١) انجراف معروف
 
-تعارضات متبقية مثبتة في الشيفرة. تُحدَّد القيمة المعتمدة بحسب التتالي والمراجعة البصرية.
+تعارضات مثبتة في الشيفرة. نتائج التتالي كلّها **بحسب ترتيب التحميل، غير مفحوص في المتصفح**.
 
 | الموضوع | القيمة أ | القيمة ب | المعتمد |
 |---|---|---|---|
+| `--font-display` | `"Alexandria", …` في `src/index.css:9`؛ و`"IBM Plex Sans Arabic", …` على `html[lang="ar"]` في `src/index.css:394` | `"El Messiri", "Alexandria", …` في `src/elevation.css:32` (`:root:root`) | **El Messiri** — خصوصية `:root:root` (0,2,0) تعلو `html[lang="ar"]` (0,1,1) |
 | `--canvas` (نهار) | `#f7f5ef` في `src/index.css:13` | `#f2f1e9` في `src/elevation.css:41` | **`#f2f1e9`**. طباعة المحراب ما زالت تعيد `#f7f5ef` (`src/visual-wave.css:192`)، وبديل الشريط السفلي `#f6f4ee` (`src/dock-motion.css:92`) |
 | `--surface` / `--surface-soft` / `--line` | `#fffefb` / `#f1efe8` / `#dfded7` في `src/index.css:14-18` | `#fdfcf7` / `#ebeae0` / `#d8d7cb` في `src/elevation.css:42-44` | قيم `elevation.css`. `.mizan-input` و`.mizan-panel` ما زالا يكتبان `#fffefb` حرفياً (`src/index.css:174,178`) |
 | سلّم نصف القطر | 12/18/26px في `src/index.css:28-30` | 10/14/20px في `src/elevation.css:46-48` | **10/14/20px**. `.mizan-panel` حرفي 20px (`index.css:174`) يعلوه `var(--radius-md)` (`elevation.css:126`) |
@@ -292,5 +287,6 @@ Tailwind v4 بلا `@theme`: الرموز متغيّرات CSS في `:root` (`sr
 | تسمية الشريط السفلي | `font-size:11px` في `src/dock-motion.css:102` | `12px !important` في `src/design/signature.css:17` | **12px** |
 | أصغر نص | 531 استعمالاً لـ`text-[11px]` في `src/**/*.tsx` | يُعرض 12px قسراً (`index.css:324-327`، `elevation.css:245`) | **12px** — اكتب `text-xs` مباشرة |
 | الأوزان | `font-black` (900) 1039 مرة و`font-extrabold` 39 مرة | Plex محمَّل حتى 700 (`public/fonts/fonts.css`)، المسيري 600/700 | أقصى وزن فعلي **700**؛ اكتب `font-bold` |
-| زجاج الشريط السفلي | وصفة الهاتف `saturate(180%) blur(20px)` (`dock-motion.css:93`) مع كبسولة منفصلة؛ تبقى وصفات Duo والعرض القصير الخاصة بها (`duo-pattern.css`, `index.css`) | — | وصفة الهاتف `dock-motion.css` هي الأصل؛ التوحيد عبر `glisse` (§١٠) لم يُنفَّذ بعد |
+| زجاج الشريط السفلي | 4 وصفات: `saturate(180%) blur(20px)` (`dock-motion.css:93`)، `blur(18px) saturate(1.4)` (`duo-pattern.css:104,125`)، `blur(20px) saturate(1.5)` (`duo-pattern.css:417`)، `blur(10px)` (`index.css:2226,2241`) | — | وصفة الهاتف `dock-motion.css:93` هي الأصل؛ التوحيد عبر `glisse` (§١٠) لم يُنفَّذ بعد |
+| شفافية/تباين الزجاج | لا قاعدة `prefers-reduced-transparency` في `src/` | §١٠ يطلبها | فجوة قائمة |
 | توثيق قديم | `docs/VISUAL-POLISH-AUDIT.md:60` «No dark theme exists»، و`:29` «`motion.css` loaded last» | المحراب قائم؛ الأخير `design/signature.css` (`main.tsx:19`) | هذا الملف |
