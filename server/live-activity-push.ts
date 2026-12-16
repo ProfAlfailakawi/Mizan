@@ -44,6 +44,8 @@ export const START_TOKEN_TTL_MS = 60 * 24 * 60 * 60 * 1000;
 export const LIVE_POLL_MS = 60_000;
 /** An unchanged card is sent again after this long, so its stale date keeps moving. */
 export const LIVE_HEARTBEAT_AFTER_MS = 4 * 60 * 1000;
+/** Manager aggregates may read entire competitions. Refresh at most every two minutes per instance. */
+export const MANAGER_REFRESH_MS = 2 * 60 * 1000;
 const START_TOKEN_CACHE_MS = 60_000;
 
 const ID = /^[A-Za-z0-9_-]{1,128}$/;
@@ -86,6 +88,7 @@ export type LiveRegistration = {
   /** Judge cards: the committee they sat on at registration (membership is checked again at every look). */
   committeeId?: string;
   manager?: boolean;
+  managerCheckedAt?: string;
   /** The app's version of the content state ("2" knows committee, total, session time and «تم اختبارك»). */
   v?: string;
   lastKind?: string;
@@ -128,6 +131,7 @@ export function createLiveActivityService(deps: {
   const judgeKeys = deps.judgeKeys || ((uid: string) => [uid]);
   let running = false;
   const startTokenCache = new Map<string, { at: number; rows: { path: string; data: Record<string, unknown> }[] }>();
+  const managerCountsCache = new Map<string, { at: number; participants: Rec[]; committees: Rec[] }>();
 
   const competitionRoot = (organizationId: string, competitionId: string) => `organizations/${organizationId}/competitions/${competitionId}`;
 
@@ -397,12 +401,25 @@ export function createLiveActivityService(deps: {
         const state: LiveCardState = { kind: 'session', english, place: '', count: 0, done: 0, asOf: appleReferenceSeconds(now) };
         return { event: 'end', state, staleSeconds: 0, fingerprint: 'end' };
       }
-      const [competition, participants, committees] = await Promise.all([
-        competitionOf(once, root),
-        once(`manager-p:${root}`, () => queryAll(`${root}/participants`, {}).then(withIds)),
-        once(`manager-c:${root}`, () => queryAll(`${root}/committees`, {}).then(withIds)),
-      ]);
-      return planManagerLivePush({ competition, participants, committees, english, now });
+      const competition = await competitionOf(once, root);
+      if (competition === undefined) return null;
+      if (!competition || str(competition.status) !== 'live') {
+        return planManagerLivePush({ competition, participants: [], committees: [], english, now });
+      }
+      const counts = await once(`manager:${root}`, async () => {
+        const cached = managerCountsCache.get(root);
+        if (cached && now - cached.at < MANAGER_REFRESH_MS) return cached;
+        const [participants, committees] = await Promise.all([
+          queryAll(`${root}/participants`, {}).then(rows => rows.map(r => ({ status: str(r.data.status) }))),
+          queryAll(`${root}/committees`, {}).then(rows => rows.map(r => ({ status: str(r.data.status) }))),
+        ]);
+        const entry = { at: now, participants, committees };
+        if (managerCountsCache.size >= 256) managerCountsCache.delete(managerCountsCache.keys().next().value!);
+        managerCountsCache.set(root, entry);
+        return entry;
+      }) as { at: number; participants: Rec[]; committees: Rec[] } | undefined;
+      if (!counts) return null;
+      return planManagerLivePush({ competition, ...counts, english, now });
     }
     if (reg.committeeId) {
       const id = str(reg.committeeId);
@@ -461,6 +478,15 @@ export function createLiveActivityService(deps: {
       await repo.delete(path).catch(() => undefined);
       return;
     }
+    // Revocation and competition closure bypass the throttle. Grants are checked on every look.
+    if (reg.manager && deps.managerAllowed?.(str(reg.uid), str(reg.organizationId), str(reg.competitionId))) {
+      const checked = Date.parse(str(reg.managerCheckedAt));
+      if (Number.isFinite(checked) && now >= checked && now - checked < MANAGER_REFRESH_MS) {
+        const competition = await competitionOf(once, competitionRoot(str(reg.organizationId), str(reg.competitionId)));
+        if (competition === undefined) return;
+        if (competition && str(competition.status) === 'live') { report.alive++; return; }
+      }
+    }
     let plan = await planFor(once, reg, now);
     if (!plan) return;
     const lastKind = str(reg.lastKind);
@@ -468,6 +494,9 @@ export function createLiveActivityService(deps: {
     if (plan.fingerprint === str(reg.lastFingerprint)) {
       const last = Date.parse(str(reg.lastPushAt));
       if (plan.event !== 'update' || !Number.isFinite(last) || now - last < LIVE_HEARTBEAT_AFTER_MS || now - created > LIVE_ACTIVITY_MAX_MS) {
+        if (reg.manager && plan.event === 'update') {
+          await repo.patchFields(path, { managerCheckedAt: new Date(now).toISOString() }, version).catch(() => undefined);
+        }
         if (now - created <= LIVE_ACTIVITY_MAX_MS) report.alive++;
         return;
       }
@@ -485,7 +514,7 @@ export function createLiveActivityService(deps: {
     // The claim also holds only if the row is still the one this look read: `running` guards one process, but two instances
     // (or two revisions while one rolls out) can read the same row; the second one's write then fails and it sends nothing.
     try {
-      await repo.patchFields(path, { lastFingerprint: plan.fingerprint, lastPushAt: new Date(now).toISOString(), lastKind: plan.state.kind, lastState: JSON.stringify(plan.state) }, version);
+      await repo.patchFields(path, { lastFingerprint: plan.fingerprint, lastPushAt: new Date(now).toISOString(), lastKind: plan.state.kind, lastState: JSON.stringify(plan.state), ...(reg.manager ? { managerCheckedAt: new Date(now).toISOString() } : {}) }, version);
     } catch (error) {
       // Another instance claimed this change, or the row is gone: nothing to do. Anything else is a failure to see.
       const code = error instanceof Error ? error.message : String(error);
@@ -510,7 +539,7 @@ export function createLiveActivityService(deps: {
     if (result.ok) { report.pushed++; report.alive++; return; }
     if (result.gone) { await repo.delete(path).catch(() => undefined); return; }
     // Not delivered: forget the claim so the next look tries again.
-    await repo.patchFields(path, { lastFingerprint: str(reg.lastFingerprint), lastPushAt: str(reg.lastPushAt), lastKind, lastState: str(reg.lastState) }).catch(() => undefined);
+    await repo.patchFields(path, { lastFingerprint: str(reg.lastFingerprint), lastPushAt: str(reg.lastPushAt), lastKind, lastState: str(reg.lastState), ...(reg.manager ? { managerCheckedAt: str(reg.managerCheckedAt) } : {}) }).catch(() => undefined);
     report.alive++;
     log(`[live-activity] ${sha(str(reg.token)).slice(0, 8)} → ${result.status}${result.error ? ` ${result.error}` : ''}`);
   }

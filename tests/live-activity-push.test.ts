@@ -11,7 +11,7 @@ import { createApnsSender, liveActivityPayload, type ApnsClientLike, type ApnsSe
 import { createAndroidLiveFcmSender, mizanAndroidLiveData, type AndroidLiveFcmMessage } from '../server/live-activity-fcm';
 import {
   LIVE_COLLECTION, LIVE_PAGE_SIZE, LIVE_REGISTRATION_TTL_MS, MAX_LIVE_ACTIVITIES_PER_USER, registerLiveActivityRoutes, LiveActivityError, appleReferenceSeconds,
-  createLiveActivityService, planQueueLivePush, type LiveRepo,
+  createLiveActivityService, planQueueLivePush, MANAGER_REFRESH_MS, type LiveRepo,
 } from '../server/live-activity-push';
 import { planManagerLivePush } from '../server/live-activity-plan';
 import { installNativeLiveActivityBridge, liveRegistrationFrom } from '../src/native/nativeLiveActivity';
@@ -486,4 +486,31 @@ test('manager: scoped grant required at registration and rechecked before every 
   await svc.tick();
   assert.equal(sent[1].event, 'end');
   assert.equal((await repo.queryEquals(LIVE_COLLECTION, {})).length, 0);
+});
+
+test('manager: coalesces full scans and checks revocation even inside the refresh interval', async () => {
+  const repo = memoryRepo(seed());
+  const query = repo.queryEquals.bind(repo);
+  let scans = 0, now = NOW, allowed = true;
+  repo.queryEquals = async (...args) => {
+    if (args[0] === `${ROOT}/participants` || args[0] === `${ROOT}/committees`) scans++;
+    return query(...args);
+  };
+  const { sender, sent } = fakeSender();
+  const svc = createLiveActivityService({ repo, sender, now: () => now, managerAllowed: () => allowed });
+  const manager = { uid: 'manager', role: 'comp_admin', organizationId: 'org1', competitionId: 'comp1' };
+  await svc.register(manager, { activityId: ACT, token: TOKEN, v: '3' });
+  await svc.tick();
+  assert.equal(scans, 2);
+  now += 30_000;
+  await svc.tick();
+  assert.equal(scans, 2);
+  now = NOW + MANAGER_REFRESH_MS;
+  await svc.tick();
+  assert.equal(scans, 4);
+  allowed = false;
+  now += 1_000;
+  await svc.tick();
+  assert.equal(scans, 4);
+  assert.equal(sent.at(-1)?.event, 'end');
 });
