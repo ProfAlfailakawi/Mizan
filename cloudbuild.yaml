@@ -270,7 +270,12 @@ steps:
         if [ -s /workspace/mizan-quran-listener-url ]; then vars="MIZAN_QURAN_PRACTICE_LISTENER_URL=$(cat /workspace/mizan-quran-listener-url)"; fi
         if [ -s /workspace/mizan-quran-muaalem-url ]; then vars="${vars:+$vars,}MIZAN_QURAN_MUAALEM_URL=$(cat /workspace/mizan-quran-muaalem-url)"; fi
         if [ -z "$vars" ]; then echo 'no engine deployed in this build; keeping previous bindings'; exit 0; fi
-        gcloud run services update mizan --region me-central1 --update-env-vars "$vars" --quiet
+        # Pin the newly built image when updating bindings. An implicit image can
+        # restore the previously ready revision instead of the just-built one.
+        gcloud run services update mizan --region me-central1 \
+          --image "me-central1-docker.pkg.dev/$PROJECT_ID/cloud-run-source-deploy/mizan:$COMMIT_SHA" \
+          --update-labels "mizan-git-sha=$COMMIT_SHA" \
+          --update-env-vars "$vars" --quiet
 
   # تنظيفُ الصور القديمة: كلُّ نشرٍ يرفع صورةً كاملةً لميزان وللمستمع (وللمعلّم حين يتغيّر)،
   # ولم يكن ما يحذف القديم — فيكبر التخزينُ مع كل دفعةٍ ولا ينقص (٠٫١٠$ لكل غيغابايت شهريًّا).
