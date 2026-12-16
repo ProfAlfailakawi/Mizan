@@ -1,0 +1,70 @@
+# Use the existing deployment build identity to route traffic to a verified revision.
+# This job does not build an image or change service configuration.
+steps:
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk'
+    entrypoint: python3
+    env:
+      - 'PROJECT=$PROJECT_ID'
+      - 'TARGET_REVISION=${_REVISION}'
+      - 'TARGET_SHA=${_SHA}'
+      - 'TARGET_DIGEST=${_DIGEST}'
+      - 'PREVIOUS_REVISION=${_PREVIOUS}'
+    args:
+      - '-c'
+      - |
+        import json, os, re, subprocess, time, urllib.request
+
+        project = os.environ["PROJECT"]
+        target = os.environ["TARGET_REVISION"]
+        sha = os.environ["TARGET_SHA"]
+        digest = os.environ["TARGET_DIGEST"]
+        previous = os.environ["PREVIOUS_REVISION"]
+        if project != "mizan-f2ce3" or not re.fullmatch(r"mizan-[0-9]+-[a-z0-9]+", target) or not re.fullmatch(r"mizan-[0-9]+-[a-z0-9]+", previous):
+            raise SystemExit("Invalid service or revisions")
+        if not re.fullmatch(r"[0-9a-f]{40}", sha) or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+            raise SystemExit("Invalid provenance")
+        if int(target.split("-")[1]) <= int(previous.split("-")[1]):
+            raise SystemExit("Refusing to replace a newer revision")
+
+        def command(*args):
+            return subprocess.check_output(["gcloud", *args, "--project", project, "--region", "me-central1", "--format=json"], text=True)
+
+        service = json.loads(command("run", "services", "describe", "mizan"))
+        traffic = [t.get("revisionName") for t in service["status"].get("traffic", []) if t.get("percent") == 100]
+        if service["status"].get("latestCreatedRevisionName") != target or traffic != [previous]:
+            raise SystemExit("Service revision or traffic changed since verification")
+        revision = json.loads(command("run", "revisions", "describe", target))
+        actual_digest = revision["status"].get("imageDigest", "").split("@")[-1]
+        ready = any(c.get("type") == "Ready" and c.get("status") == "True" for c in revision["status"].get("conditions", []))
+        if not ready or revision["metadata"].get("labels", {}).get("mizan-git-sha") != sha or actual_digest != digest:
+            raise SystemExit("Revision provenance or readiness changed")
+
+        def route(revision_name):
+            subprocess.run(["gcloud", "run", "services", "update-traffic", "mizan", "--project", project, "--region", "me-central1", "--to-revisions", revision_name + "=100", "--quiet"], check=True)
+
+        route(target)
+        verified = False
+        for attempt in range(18):
+            try:
+                with urllib.request.urlopen("https://mizan-quran.web.app/api/version?verify=" + sha, timeout=20) as response:
+                    build = json.load(response).get("build", "")
+                if build.endswith("-" + sha[:8]):
+                    verified = True
+                    break
+            except Exception:
+                pass
+            time.sleep(10)
+        if not verified:
+            current = json.loads(command("run", "services", "describe", "mizan"))
+            active = [t.get("revisionName") for t in current["status"].get("traffic", []) if t.get("percent") == 100]
+            if active == [target]:
+                route(previous)
+            raise SystemExit("Public build verification failed")
+        current = json.loads(command("run", "services", "describe", "mizan"))
+        active = [t.get("revisionName") for t in current["status"].get("traffic", []) if t.get("percent") == 100]
+        if active != [target]:
+            raise SystemExit("Target no longer serves 100% traffic")
+        print("Verified public build", build, "on", target, digest, flush=True)
+options:
+  logging: CLOUD_LOGGING_ONLY
+timeout: '600s'
