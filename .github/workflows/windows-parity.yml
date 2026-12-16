@@ -47,6 +47,7 @@ jobs:
           # ActivityKit and its native tests have no Windows target. Keep this
           # exception restricted to the reviewed Live Activity files.
           activitykit_only = {
+              'apple/NativeTests/Tests/NativeCoreTests/MizanLiveGalleryTests.swift',
               'apple/ios/App/Shared/MizanLiveFaces.swift',
               'apple/NativeTests/Tests/NativeCoreTests/MizanLiveFacesTests.swift',
               'apple/LiveActivityKit/MANIFEST.sha256',
