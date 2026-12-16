@@ -2,12 +2,11 @@
    قاعة الميزان — هوية بصرية (طبقة عرض فقط، تُحمَّل أخيرًا)
 
    الفكرة: سجلّ رسمي يُوزَن فيه كل شيء. ورقٌ عاجيّ مسطَّر كدفتر قيد، حبرٌ أزرق-أخضر
-   عميق (teal-ink) للبنية، ونحاسٌ (brass) لا يظهر إلا حيث يوجد «عارضة ميزان»:
-   خطٌّ نحاسي رفيع تحت الترويسة، لسانُ فهرس على كل بطاقة، حدٌّ سفليّ للزرّ الأساسي،
-   وتدريجُ مسطرةٍ على بطاقات الأرقام.
+   عميق (teal-ink) للبنية، ونحاسٌ (brass) لخطّ الترويسة، ولسان العدسة النشطة،
+   وحدّ الزرّ الأساسي وتدريج الأرقام؛ بطاقات المحتوى تبقى صلبة وواضحة.
 
-   الخط: «المسيري» للعناوين (حدّته الخطّية توحي بدفتر رسمي)، و«IBM Plex Sans Arabic»
-   للمتن والأرقام (جداول وأرقام منتظمة العرض).
+   الخط: «IBM Plex Sans Arabic» للعناوين والواجهة والأرقام؛ «المسيري» محجوز
+   لسطر الترحيب في شاشة الدخول.
 
    لا يمسّ هذا الملف منطقًا ولا بيانات ولا نصًّا قرآنيًّا ولا أي سلوك: ألوان وخطوط
    وأبعاد وزخرفة وحركة فقط. كل حركة داخل prefers-reduced-motion: no-preference.
@@ -29,7 +28,8 @@
 
 /* ── الرموز ───────────────────────────────────────────────────────────── */
 :root:root {
-  --font-display: "El Messiri", "Alexandria", "IBM Plex Sans Arabic", system-ui, sans-serif;
+  --font-display: "IBM Plex Sans Arabic", "Noto Sans Arabic", system-ui, sans-serif;
+  --font-hero: "El Messiri", "Alexandria", "IBM Plex Sans Arabic", system-ui, sans-serif;
   --font-figure: "IBM Plex Sans Arabic", "Noto Sans Arabic", system-ui, sans-serif;
 
   --teal-ink: #0e2c2f;       /* حبر البنية */
@@ -48,6 +48,8 @@
   --radius-lg: 20px;
 
   --ruled: rgba(14, 44, 47, 0.04);
+  --page-light: linear-gradient(180deg, color-mix(in srgb, var(--surface) 38%, transparent), transparent 420px);
+  --mizan-grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.04'/%3E%3C/svg%3E");
 
   /* القاعة الداكنة: من أخضر الغابة إلى حبر الميزان. */
   --venue: #102a2c;
@@ -61,8 +63,11 @@
 html, body { background-color: var(--canvas); }
 body {
   background-image:
+    var(--page-light),
+    var(--mizan-grain),
     linear-gradient(to bottom, var(--ruled) 1px, transparent 1px);
-  background-size: 100% 34px;
+  background-size: 100% 420px, 180px 180px, 100% 34px;
+  background-repeat: no-repeat, repeat, repeat;
 }
 
 /* ── الخط: عناوين المسيري، متن وأرقام Plex ───────────────────────────── */
@@ -83,7 +88,7 @@ html[dir="rtl"] .mizan-title {
 }
 
 /* ── الترويسة: عارضة الميزان ─────────────────────────────────────────── */
-.mz-el-header { box-shadow: 0 1px 0 rgba(14, 44, 47, 0.04); }
+.mz-el-header { box-shadow: 0 1px 0 var(--line), 0 16px 42px -32px color-mix(in srgb, var(--teal-ink) 28%, transparent); }
 .mz-el-header::after {
   content: "";
   position: absolute;
@@ -109,22 +114,16 @@ html[dir="rtl"] .mizan-title {
   z-index: 1;
 }
 
-/* ── البطاقات: لسانُ فهرس نحاسي ─────────────────────────────────────── */
+/* ── البطاقات: أسطحٌ صلبة وظلالٌ هادئة ─────────────────────────────── */
 .mizan-surface {
-  background-color: rgba(253, 252, 247, 0.97);
+  background-color: var(--surface);
   border-color: var(--line);
   border-radius: var(--radius-lg);
-  background-image:
-    linear-gradient(var(--brass), var(--brass)),
-    linear-gradient(180deg, rgba(14, 44, 47, 0.035), rgba(14, 44, 47, 0) 96px);
-  background-repeat: no-repeat;
-  background-size: 38px 3px, 100% 100%;
-  background-position: right 24px top 0, 0 0;
+  background-image: none;
 }
-.mizan-surface:dir(ltr) { background-position: left 24px top 0, 0 0; }
 .mizan-surface-soft { background: var(--surface-soft); border-color: rgba(14, 44, 47, 0.08); }
 .mizan-panel { border-radius: var(--radius-md); border-color: var(--line); }
-@media (max-width: 639px) { .mizan-surface { border-radius: 16px; background-size: 30px 3px, 100% 100%; background-position: right 18px top 0, 0 0; } .mizan-surface:dir(ltr) { background-position: left 18px top 0, 0 0; } }
+@media (max-width: 639px) { .mizan-surface { border-radius: 16px; } }
 
 /* ── بطاقات الأرقام: مسطرة تدريج ─────────────────────────────────────── */
 .mz-bp-metric { padding-block-end: 1.65rem; }
@@ -167,20 +166,19 @@ html[dir="rtl"] .mizan-title {
 .mizan-btn-outline { background: var(--surface); border-color: #cfcec2; }
 
 /* ── الشريط الجانبي (سطح المكتب) ─────────────────────────────────────── */
+.mz-el-aside > div {
+  border: 1px solid color-mix(in srgb, var(--line) 86%, transparent);
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  box-shadow: var(--shadow-2);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  backdrop-filter: saturate(180%) blur(20px);
+}
 .mz-el-aside > div > .px-3 {
   padding-block-end: 14px;
   margin-block-end: 14px !important;
   border-block-end: 1px solid var(--line);
   position: relative;
-}
-.mz-el-aside > div > .px-3::after {
-  content: "";
-  position: absolute;
-  inset-inline-start: 12px;
-  inset-block-end: -2px;
-  width: 34px;
-  height: 3px;
-  background: var(--brass);
 }
 .mz-el-aside .font-extrabold { font-family: var(--font-display); font-size: 17px; line-height: 1.5; }
 .mz-el-nav {
@@ -196,6 +194,40 @@ html[dir="rtl"] .mizan-title {
   border-inline-start-color: var(--brass-light);
   box-shadow: 0 10px 22px -14px rgba(14, 44, 47, 0.7);
 }
+.mz-el-aside > div[data-dm-ready] { --dm-ind-bg: color-mix(in srgb, var(--teal-ink) 10%, var(--surface)); --dm-ind-shadow: none; }
+.mz-el-aside > div[data-dm-ready] > .dm-ind {
+  position: absolute;
+  z-index: 0;
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  pointer-events: none;
+  border: 0;
+  border-inline-start: 3px solid var(--brass-light) !important;
+  border-radius: 10px;
+  background: var(--dm-ind-bg);
+  box-shadow: var(--dm-ind-shadow);
+  transition: opacity .2s ease, transform .26s var(--ease-weigh);
+}
+.mz-el-aside > div[data-dm-ready] .mz-el-nav {
+  position: relative;
+  z-index: 1;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+  box-shadow: none;
+}
+.mz-el-aside > div[data-dm-ready] .mz-el-nav:hover,
+.mz-el-aside > div[data-dm-ready] .mz-el-nav.is-active {
+  background: transparent;
+  color: var(--teal-ink);
+  box-shadow: none;
+}
+@media (prefers-reduced-motion: reduce) { .mz-el-aside > div[data-dm-ready] > .dm-ind { transition: none; } }
+html[data-mizan-motion="reduced"] .mz-el-aside > div[data-dm-ready] > .dm-ind { transition: none; }
 
 /* ── تنقّل الهاتف: بلاطات ورق مع لسان نحاسي للنشط ───────────────────── */
 .mz-el-mnav button { border-radius: 12px; border-color: var(--line); background: var(--surface); color: var(--teal-ink); min-height: 50px; }
@@ -217,7 +249,7 @@ html[dir="rtl"] .mizan-title {
   -webkit-mask-image: linear-gradient(180deg, #000 30%, transparent 88%);
   mask-image: linear-gradient(180deg, #000 30%, transparent 88%);
 }
-.mz-bp-login h1 { font-family: var(--font-display); color: var(--teal-ink); font-size: clamp(2rem, 5vw, 2.6rem); line-height: 1.25; }
+.mz-bp-login h1 { font-family: var(--font-hero); color: var(--teal-ink); font-size: clamp(2rem, 5vw, 2.6rem); line-height: 1.25; }
 .mizan-surface.mz-bp-login-card {
   border-radius: 20px;
   border-color: rgba(14, 44, 47, 0.14);
