@@ -21,6 +21,7 @@ ARG VITE_FIREBASE_APP_ID="1:993698501419:web:47a25e46ccbacccb17ab6e"
 ARG VITE_REQUIRE_AUTH="true"
 ARG VITE_REQUIRE_MFA_FOR_SENSITIVE="false"
 ARG VITE_REQUIRE_MFA_FOR_SUPER_ADMIN="true"
+ARG BUILD_SHA
 ENV VITE_FIREBASE_API_KEY=$VITE_FIREBASE_API_KEY \
     VITE_FIREBASE_AUTH_DOMAIN=$VITE_FIREBASE_AUTH_DOMAIN \
     VITE_FIREBASE_PROJECT_ID=$VITE_FIREBASE_PROJECT_ID \
@@ -29,7 +30,8 @@ ENV VITE_FIREBASE_API_KEY=$VITE_FIREBASE_API_KEY \
     VITE_FIREBASE_APP_ID=$VITE_FIREBASE_APP_ID \
     VITE_REQUIRE_AUTH=$VITE_REQUIRE_AUTH \
     VITE_REQUIRE_MFA_FOR_SENSITIVE=$VITE_REQUIRE_MFA_FOR_SENSITIVE \
-    VITE_REQUIRE_MFA_FOR_SUPER_ADMIN=$VITE_REQUIRE_MFA_FOR_SUPER_ADMIN
+    VITE_REQUIRE_MFA_FOR_SUPER_ADMIN=$VITE_REQUIRE_MFA_FOR_SUPER_ADMIN \
+    BUILD_SHA=$BUILD_SHA
 
 # Cloud Run injects PORT. Keep a fail-safe guard for legacy source snapshots.
 RUN node -e "const fs=require('fs');const p='server.ts';let s=fs.readFileSync(p,'utf8');const legacy='const PORT = 3000;';if(s.includes(legacy)){s=s.replace(legacy,'const PORT = Number(process.env.PORT) > 0 ? Number(process.env.PORT) : 3000;');fs.writeFileSync(p,s)}if(!/const PORT\\s*=[^;]*process\\.env\\.PORT/.test(s))throw new Error('Cloud Run PORT contract missing: server.ts must read process.env.PORT');"
