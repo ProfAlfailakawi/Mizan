@@ -55,10 +55,15 @@ final class MizanLiveFacesTests: XCTestCase {
         XCTAssertEqual(MizanLiveFace.summary(for: MizanLiveState(kind: .session, english: false, place: "", count: 0, done: 0, asOf: now), now: now, stale: false).hero, "تفضّل الآن")
     }
 
-    func testTheRingComesCloserAsTheLineShortens() {
-        let f = (0...12).map { MizanLiveFace.queueFraction($0) }
-        XCTAssertEqual(f[0], 1); XCTAssertEqual(f[10], 0); XCTAssertEqual(f[12], 0)
-        XCTAssertEqual(f, f.sorted(by: >))
+    func testQueueDoesNotClaimACompletionPercentage() {
+        // "You are next" is a confirmed stage; positive counts have no known total.
+        for count in [1, 3, 10, 100] {
+            let state = queue(count)
+            XCTAssertNotEqual(MizanLiveFace.theme(for: state).progress, .giantRing)
+            XCTAssertNil(MizanLiveFace.summary(for: state, now: now, stale: false).progress.resolvedFraction)
+        }
+        XCTAssertEqual(MizanLiveFace.theme(for: panel()).progress, .giantRing)
+        XCTAssertEqual(MizanLiveFace.summary(for: panel(), now: now, stale: false).progress.resolvedFraction, 0.7)
     }
 
     // MARK: Section 10: the mandatory scenarios

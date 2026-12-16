@@ -26,9 +26,9 @@ enum MizanLiveColors {
 enum MizanLiveFace {
     // MARK: Identity
 
-    /// The ring is for a number; a word hero (the turn has come, tested, next) rides the dots trail instead.
+    /// The ring is for measured panel progress. Queue length has no known total.
     static func theme(for state: MizanLiveState) -> LiveTheme {
-        let ring = state.kind == .panel || (state.kind == .queue && state.count > 0)
+        let ring = state.kind == .panel
         return LiveTheme(accent: MizanLiveColors.gold, symbol: symbol(state), progress: ring ? .giantRing : .dotsTrail,
                          warm: MizanLiveColors.brass, hot: MizanLiveColors.danger, done: MizanLiveColors.emerald)
     }
@@ -87,7 +87,7 @@ enum MizanLiveFace {
             }
             return LivePatternSummary(pattern: .queue, hero: String(s.count), title: LiveWords.pick(en, "قبلك", "Before you"),
                                       footnote: nonEmpty(s.detail), compactValue: String(s.count), tone: s.count <= 1 ? .attention : .calm,
-                                      progress: LiveProgressData(fraction: queueFraction(s.count)))
+                                      progress: LiveProgressData())
         case .session:
             return LivePatternSummary(pattern: .approvalPath, hero: LiveWords.pick(en, "تفضّل الآن", "Please go in now"), title: LiveWords.pick(en, "دورك", "Your turn"),
                                       footnote: nonEmpty(s.detail), compactValue: "", compactGlyph: "checkmark", tone: .attention,
@@ -104,9 +104,6 @@ enum MizanLiveFace {
                                       compactValue: "", compactGlyph: "checkmark", tone: .done, progress: LiveProgressData(fraction: 1, steps: 3, step: 2))
         }
     }
-
-    /// The ring comes closer to complete as fewer people stand before the person: nothing is invented about the line's length.
-    static func queueFraction(_ ahead: Int) -> Double { 1 - Double(min(max(ahead, 0), 10)) / 10 }
 
     private static func nonEmpty(_ s: String) -> String? { s.isEmpty ? nil : s }
 }
