@@ -58,11 +58,12 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>,
 );
 
-/* حركة شريطي التنقّل الرئيسين (بصرية فقط): مؤشّرٌ منزلق وضغطةٌ فورية، على الهاتف والدوو.
+/* حركة أشرطة التنقّل (بصرية فقط): مؤشّرٌ منزلق وضغطةٌ فورية، على الهاتف والدوو والحاسوب.
    إعداد «حركة أقلّ» داخل ميزان يعمل كتفضيل النظام. */
 const mizanReduced = () => document.documentElement.dataset.mizanMotion === 'reduced';
 installDockMotion({dock:'nav.mz-el-mnav', link:'button', active:'button[aria-current="page"]', reducedWhen:mizanReduced});
 installDockMotion({dock:'.mz-leaf-b > .mizan-tabs', link:'.mizan-tab', active:'.mizan-tab.is-active', reducedWhen:mizanReduced});
+installDockMotion({dock:'.mz-el-aside > div', link:'.mz-el-nav', active:'.mz-el-nav.is-active', reducedWhen:mizanReduced, hoverActive:true});
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) { window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{})); }
 
