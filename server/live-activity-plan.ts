@@ -174,12 +174,14 @@ export function planManagerLivePush(input: {
   if (!competition || str(competition.status) !== 'live') return ended(english, now);
   const done = participants.filter(p => FINISHED.includes(str(p.status))).length;
   const waiting = participants.filter(p => str(p.status) === 'in_queue').length;
+  // Registration drafts and unapproved applications are outside the attendance pool.
+  const total = participants.filter(p => ['checked_in', 'in_queue', 'in_session', ...FINISHED].includes(str(p.status))).length;
   const active = committees.filter(c => str(c.status) === 'testing').length;
   const paused = committees.filter(c => str(c.status) === 'paused').length;
   const state: LiveCardState = { kind: 'manager', english, place: '', count: waiting, done,
-    total: participants.length, activePanels: active, pausedPanels: paused, asOf: appleReferenceSeconds(now) };
+    total, activePanels: active, pausedPanels: paused, asOf: appleReferenceSeconds(now) };
   return { event: 'update', state, staleSeconds: QUEUE_STALE_SECONDS,
-    fingerprint: JSON.stringify(['manager', english, waiting, done, participants.length, active, paused]) };
+    fingerprint: JSON.stringify(['manager', english, waiting, done, total, active, paused]) };
 }
 
 // MARK: - Delivery decisions

@@ -36,7 +36,7 @@ extension MizanBriefing {
 
 extension MizanLiveState {
     /// Nil when nothing is happening that deserves a card: a participant not in the queue or the committee, a judge whose
-    /// committee is not testing, any manager, a competition that is paused or over.
+    /// committee is not testing, or a competition that is paused or over.
     static func make(from data: MizanData, now: Date = Date()) -> MizanLiveState? {
         guard let s = data.snapshot, !s.account.isEmpty else { return nil }
         // A paused or finished competition has no turn running, whatever a stale row still says.
@@ -44,8 +44,9 @@ extension MizanLiveState {
         let english = !s.ar
         if s.role == "comp_admin", s.competition?.status == "live", let a = s.admin {
             let done = ["tested", "certified", "appealed"].reduce(0) { $0 + max(0, a.counts[$1] ?? 0) }
+            let attendance = ["checked_in", "in_queue", "in_session", "tested", "certified", "appealed"].reduce(0) { $0 + max(0, a.counts[$1] ?? 0) }
             return MizanLiveState(kind: .manager, english: english, place: "", count: max(0, a.counts["in_queue"] ?? 0),
-                                  done: done, expected: nil, asOf: now, total: max(0, a.total),
+                                  done: done, expected: nil, asOf: now, total: attendance,
                                   activePanels: a.committees.filter { $0.status == "testing" }.count,
                                   pausedPanels: a.committees.filter { $0.status == "paused" }.count)
         }

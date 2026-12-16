@@ -452,7 +452,7 @@ test('routes: disabled Android delivery stays off, but signed-in cleanup remains
 test('manager: only aggregate operational counts, no personal fields or invented progress', () => {
   const input = { competition: { status: 'live' }, english: false, now: NOW,
     participants: [{ status: 'tested', name: 'Private' }, { status: 'certified', email: 'secret@x.kw' },
-      { status: 'in_queue' }, { status: 'in_session' }],
+      { status: 'in_queue' }, { status: 'in_session' }, { status: 'draft' }, { status: 'rejected' }, { status: 'approved' }],
     committees: [{ status: 'testing', name: 'Private committee' }, { status: 'paused' }, { status: 'ready' }] };
   const plan = planManagerLivePush(input)!;
   assert.deepEqual(plan.state, { kind: 'manager', english: false, place: '', count: 1, done: 2,

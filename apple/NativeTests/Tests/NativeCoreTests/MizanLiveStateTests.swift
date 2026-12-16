@@ -77,7 +77,7 @@ final class MizanLiveStateTests: XCTestCase {
     func testManagersOnlySeeLiveCompetitionAggregates() throws {
         let data = try XCTUnwrap(MizanData.decode("""
         {"snapshot":{"role":"comp_admin","account":"a","competition":{"id":"c1","status":"live"},
-          "admin":{"total":9,"counts":{"in_queue":3,"tested":2,"certified":1,"appealed":1},
+          "admin":{"total":20,"counts":{"checked_in":2,"in_queue":3,"tested":2,"certified":1,"appealed":1,"draft":11},
           "committees":[{"status":"testing"},{"status":"paused"}]}}}
         """))
         let card = try XCTUnwrap(MizanLiveState.make(from: data, now: now))
