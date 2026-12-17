@@ -47,8 +47,11 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':LiveKit')
+    implementation project(':GlanceKit')
     implementation project(':capacitor-android')
     testImplementation "junit:junit:$junitVersion"
+    // The platform's org.json is a stub in local unit tests.
+    testImplementation "org.json:json:20240303"
     implementation platform('com.google.firebase:firebase-bom:35.3.0')
     implementation 'com.google.firebase:firebase-messaging'
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"

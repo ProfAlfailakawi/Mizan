@@ -16,7 +16,7 @@ import { ALL_GOVERNANCE_ROLES, IdentityGovernanceRepository, operatorIdentityOrg
 import { NotificationCenterRepository, type NotificationTarget } from './server/notification-center';
 import { createApnsSender } from './server/apns-push';
 import { createTickCache } from './server/tick-cache';
-import { createWidgets, registerWidgetRoutes, widgetReadKey, type Widgets } from './server/widget-reading';
+import { createWidgets, createWidgetFcmSender, registerWidgetRoutes, widgetReadKey, type Widgets } from './server/widget-reading';
 import { createAndroidLiveFcmSender } from './server/live-activity-fcm';
 import { NativePushTokenStore, createNativePush, registerNativePushRoutes } from './server/native-push';
 import { LIVE_POLL_MS, createLiveActivityService, registerLiveActivityRoutes, type LiveActivityService, type LiveChange } from './server/live-activity-push';
@@ -482,6 +482,7 @@ async function startServer() {
       roleNow:(uid,scope)=>{if(tenantByOrganizationId(scope.organizationId)?.status==='suspended')return '';const managed=identityGovernance?.identityForUid(uid,scope.competitionId);if(managed)return managed.grant.role;/* بلا منحة محكومة: المتسابق وحده تثبته وثيقتُه. */return scope.role},
       grantFor:(uid,comp)=>{if(!identityGovernance?.identityForUid(uid))return undefined;const g=identityGovernance.identityForUid(uid,comp)?.grant;return g&&g.competitionId===comp?{role:g.role,organizationId:g.organizationId}:null},
     },
+    sendFcm:createWidgetFcmSender(),
     send:async(kind,token)=>{const r=await widgetApns.sendWidgetRefresh(token,kind);return {sent:r.ok,dead:r.gone,reason:r.skipped?'APNS_NOT_CONFIGURED':r.error}}})}}catch(err){console.error('Widgets disabled:',err)}
   // التغيّرات تتجمّع حتى الدورة التالية، فلا تضيع دورةٌ ولا تتكرّر.
   const liveChanges=new Map<string,LiveChange>();

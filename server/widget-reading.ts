@@ -15,7 +15,7 @@
 import crypto from 'crypto';
 import type { RequestHandler } from 'express';
 import {
-  createGlance, createOwnerDispatch, glanceBearer, glanceHash, glanceSha, validApnsToken,
+  createGlance, createOwnerDispatch, glanceBearer, glanceFcmSender, glanceHash, glanceSha, validApnsToken, validFcmToken,
   type GlancePushResult, type GlanceRecord, type GlanceStore,
 } from '../src/lib/widgetGlance';
 import { planQueueLivePush } from './live-activity-plan';
@@ -119,8 +119,22 @@ export const urgentReading = (r: WidgetReading | null) => !!r && (r.phase === 's
 
 export type WidgetIdentity = { uid: string; email?: string; role: string; organizationId: string; competitionId?: string };
 
+/** The Android refresh over the free Firebase project the Live Activity uses, loaded on first send. */
+export function createWidgetFcmSender(env: () => Record<string, string | undefined> = () => process.env): (token: string) => Promise<GlancePushResult> {
+  return async (token) => {
+    const projectId = env().FIREBASE_PROJECT_ID || env().GOOGLE_CLOUD_PROJECT;
+    if (!projectId) return { sent: false, reason: 'FCM_NOT_CONFIGURED' };
+    const appModule = await import('firebase-admin/app');
+    const { getMessaging } = await import('firebase-admin/messaging');
+    const app = appModule.getApps().find((x) => x.options.projectId === projectId)
+      || appModule.initializeApp({ credential: appModule.applicationDefault(), projectId }, `mizan-live-${projectId}`);
+    return glanceFcmSender(() => getMessaging(app))(token);
+  };
+}
+
 export function createWidgets(deps: {
   repo: LiveRepo; cache: TickCache; access: WidgetAccess; send(kind: 'widgets' | 'background', token: string): Promise<GlancePushResult>;
+  sendFcm?(token: string): Promise<GlancePushResult>;
   now?: () => number; env?: Record<string, string | undefined>;
 }) {
   const now = deps.now ?? Date.now;
@@ -150,7 +164,7 @@ export function createWidgets(deps: {
     remove: async (id) => { await base.remove(id); index?.delete(id); },
   };
   const switches = { readingOn: () => env.WIDGET_GLANCE !== 'off', pushOn: () => env.WIDGET_PUSH !== 'off' };
-  const glance = createGlance({ store, send: deps.send, now, read: async (record) => widgetReading(cache, access, record, now()), ...switches });
+  const glance = createGlance({ store, send: deps.send, sendFcm: deps.sendFcm, now, read: async (record) => widgetReading(cache, access, record, now()), ...switches });
 
   /** One pass over a change: each reading is made once, however many devices share it, and no key is queried again. */
   const pass = new Map<string, WidgetReading | null | 'refused'>();
@@ -160,7 +174,7 @@ export function createWidgets(deps: {
       ...store,
       byOwner: async (owner) => [...(index ?? [])].filter(([, r]) => r.owner === owner && pass.has(same(r))).map(([id, record]) => ({ id, record })),
     },
-    send: deps.send, now, read: async (record) => pass.get(same(record))!, ...switches,
+    send: deps.send, sendFcm: deps.sendFcm, now, read: async (record) => pass.get(same(record))!, ...switches,
   });
   const urgent = new Set<string>();
   const dispatch = createOwnerDispatch({
@@ -191,12 +205,13 @@ export function createWidgets(deps: {
       if (answer.status === 200) dispatch.add(identity.uid);
       return answer;
     },
-    async snapshot(key: string, input: { known?: unknown; push?: unknown }) {
+    async snapshot(key: string, input: { known?: unknown; push?: unknown; fcm?: unknown }) {
       try { return await glance.snapshot(key, input); } catch (error) {
         if (!(error instanceof NotLoaded)) throw error;
         // Nothing to say yet, but the widget's push token is still worth keeping.
         const push = str(input.push).toLowerCase();
         if (validApnsToken(push)) await store.patch(glanceSha(key), { push });
+        if (validFcmToken(input.fcm)) await store.patch(glanceSha(key), { fcm: input.fcm });
         return { status: 503 };
       }
     },
@@ -250,7 +265,7 @@ export function registerWidgetRoutes(app: AppLike, deps: {
     }
   };
   app.post('/api/widget/enroll', deps.requireFollower, deps.enrollLimit, handle((w, req) => w.enroll(req.mizanIdentity, req.body || {})));
-  app.post('/api/widget/snapshot', deps.readLimit, handle((w, req) => w.snapshot(widgetKeyOf(req.headers.authorization), { known: req.body?.known, push: req.body?.push })));
+  app.post('/api/widget/snapshot', deps.readLimit, handle((w, req) => w.snapshot(widgetKeyOf(req.headers.authorization), { known: req.body?.known, push: req.body?.push, fcm: req.body?.fcm })));
   app.post('/api/widget/revoke', deps.openLimit, handle((w, req) => w.revoke(widgetKeyOf(req.headers.authorization))));
 }
 

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="gw_top">#FAF8F2</color>
+    <color name="gw_bottom">#F2F1E9</color>
+    <color name="gw_ink">#123F35</color>
+    <color name="gw_quiet">#4F5651</color>
+    <color name="gw_dim">#77807A</color>
+    <color name="gw_gold">#7B5A1C</color>
+    <color name="gw_line">#99A67A2D</color>
+</resources>
