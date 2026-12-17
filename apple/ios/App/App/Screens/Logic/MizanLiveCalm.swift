@@ -33,6 +33,19 @@ enum MizanLiveCalm {
 
     static func store(_ defaults: UserDefaults = .standard) -> LiveCalmStore { LiveCalmStore(prefix: "mizan.live", defaults: defaults) }
 
+    /// The person's «شاشة القفل» switch (`LiveCalmSettings.allOff`). Off means no card starts and the server holds no start
+    /// token for this phone. It belongs to the device, so signing out keeps it.
+    static func isOn(_ defaults: UserDefaults = .standard) -> Bool {
+        !store(defaults).load("settings", as: LiveCalmSettings.self, default: LiveCalmSettings()).allOff
+    }
+
+    static func setOn(_ on: Bool, defaults: UserDefaults = .standard) {
+        let store = store(defaults)
+        var settings = store.load("settings", as: LiveCalmSettings.self, default: LiveCalmSettings())
+        settings.allOff = !on
+        store.save(settings, "settings")
+    }
+
     /// One counter on the device (shown or hidden). Taps on the card cannot be seen by the app (the system opens the link).
     static func record(_ event: LiveMetrics.Event, _ state: MizanLiveState, defaults: UserDefaults = .standard) {
         let store = store(defaults)

@@ -22,6 +22,8 @@ final class MizanLive {
     private static let releasePath = "/api/live-activity/release"
     private static let releaseStartPath = "/api/live-activity/start-token/release"
     private var kitBox: AnyObject?
+    /// The last reading, so switching the card on again brings it back at once.
+    private var lastReading: (state: MizanLiveState?, finished: MizanLiveState?, owner: MizanLivePushToken.Owner, event: String)?
 
     @available(iOS 16.2, *)
     private var kit: LiveCoordinator<MizanLive> {
@@ -40,6 +42,43 @@ final class MizanLive {
         guard #available(iOS 16.2, *) else { return }
         MizanLiveHideRouter.handler = { await MizanLive.shared.hide() }
         kit.start()
+        // Switched off stays off after a relaunch, and a card the server had already sent on its way ends on arrival.
+        if !MizanLiveCalm.isOn() { stopEverywhere() }
+        Task {
+            for await card in Activity<MizanLiveAttributes>.activityUpdates where !MizanLiveCalm.isOn() { kit.end(card) }
+        }
+    }
+
+    /// The «شاشة القفل» switch.
+    func setOn(_ on: Bool) {
+        guard #available(iOS 16.2, *) else { return }
+        MizanLiveCalm.setOn(on)
+        guard on else { stopEverywhere(); return }
+        kit.refreshStartRegistration()
+        if let last = lastReading { sync(last.state, finished: last.finished, owner: last.owner, event: last.event) }
+    }
+
+    /// Whether a card is up right now.
+    var hasCard: Bool {
+        guard #available(iOS 16.2, *) else { return false }
+        return kit.activities.contains { $0.activityState == .active || $0.activityState == .stale }
+    }
+
+    /// «إخفاء بطاقة اليوم فقط»: the same as the card's own «إخفاء» (kept hidden until the event changes).
+    func hideCurrent() async {
+        guard #available(iOS 16.2, *) else { return }
+        if let kind = kit.activities.first?.content.state.kind {
+            let event = UserDefaults.standard.string(forKey: MizanLiveDismissal.eventKey) ?? ""
+            UserDefaults.standard.set(MizanLiveDismissal.token(kind, event: event), forKey: MizanLiveDismissal.key)
+        }
+        await hide()
+    }
+
+    /// Ends every card and takes back the token the server would start the next one with.
+    @available(iOS 16.2, *)
+    private func stopEverywhere() {
+        kit.endAll()
+        kit.removeStartRegistration(extra: ["deviceId": deviceID])
     }
 
     private var owner: MizanLivePushToken.Owner? {
@@ -65,6 +104,9 @@ final class MizanLive {
         next.kind = state?.kind.rawValue ?? ""
         if owner?.role == "participant", next.role != "participant" { kit.removeStartRegistration(extra: ["deviceId": deviceID]) }
         owner = next
+        lastReading = (state, finished, reading, event)
+        // Switched off: the person is still noted (so switching on works at once), but no card and no token.
+        guard MizanLiveCalm.isOn() else { kit.endAll(); return }
         kit.refreshStartRegistration()
         // The person hid this event's card («إخفاء», or a swipe): not started again until the event changes or ends.
         UserDefaults.standard.set(event, forKey: MizanLiveDismissal.eventKey)
@@ -110,6 +152,7 @@ final class MizanLive {
         guard #available(iOS 16.2, *) else { return }
         kit.removeStartRegistration(extra: ["deviceId": deviceID])
         owner = nil
+        lastReading = nil
         kit.endAll()
     }
 
@@ -143,6 +186,9 @@ final class MizanLive {
     func start() {}
     func sync(_ state: MizanLiveState?, finished: MizanLiveState?, owner: MizanLivePushToken.Owner, event: String) {}
     func signedOut() {}
+    func setOn(_ on: Bool) {}
+    var hasCard: Bool { false }
+    func hideCurrent() async {}
     #endif
 }
 
@@ -152,6 +198,7 @@ extension MizanLive: LiveHost {
     func liveKey(_ attributes: MizanLiveAttributes) -> String { attributes.key ?? attributes.role }
 
     func registration(_ activity: Activity<MizanLiveAttributes>, token: String) -> [String: String]? {
+        guard MizanLiveCalm.isOn() else { return nil }
         let mine = owner
         // A card of the other kind (another account's) is never registered as this person's.
         if activity.attributes.claim == nil {
@@ -164,7 +211,7 @@ extension MizanLive: LiveHost {
     }
 
     func startRegistration(token: String) -> [String: String]? {
-        MizanLivePushToken.startRegistration(token: token, owner: owner, os: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
+        MizanLiveCalm.isOn() ? MizanLivePushToken.startRegistration(token: token, owner: owner, os: ProcessInfo.processInfo.operatingSystemVersion.majorVersion) : nil
     }
 
     func dismissedByPerson(key: String) {
