@@ -36,6 +36,12 @@ let page: Pub | null = null;
 let baseline: Pub | null = null;
 let base: NativeNavBase = {};
 const immersive = new Set<string>();
+// وجهةٌ طُلبت قبل أن تنشرها الشاشة (فتح التطبيق من اختصار أيقونته: الأقسام تُركَّب بعد وجهة الدور).
+// تنتظر حتى تظهر في وجهات الحساب نفسه ثم تُفتح مرة واحدة. أيّ لمسة أو ضغطة من المستخدم تلغيها.
+const OPEN_WAIT_MS = 20000;
+let waiting: { id: string; until: number } | null = null;
+let watching = false;
+const dropWaiting = () => { waiting = null; };
 
 function flush() {
   if (typeof window === "undefined") return;
@@ -50,13 +56,34 @@ function flush() {
   };
   // الفعل يُقرأ لحظة الضغط: الترويسة قد تُركَّب بعد الشاشة التي نشرت.
   w.__nativeNavActions = {
-    open: (id: string) => (src?.actions?.open ?? noop)(id),
+    open: (id: string) => {
+      if (state.items.some((i) => i.id === id)) {
+        waiting = null;
+        (src?.actions?.open ?? noop)(id);
+        return;
+      }
+      waiting = { id, until: Date.now() + OPEN_WAIT_MS };
+      if (!watching) {
+        watching = true;
+        w.addEventListener?.("pointerdown", dropWaiting, true);
+        w.addEventListener?.("keydown", dropWaiting, true);
+      }
+    },
     account: () => (src?.actions?.account ?? base.account ?? noop)(),
     search: () => (src?.actions?.search ?? base.search ?? noop)(),
   };
   try {
     window.dispatchEvent(new Event("native-nav"));
   } catch {}
+  const due = waiting;
+  if (due && state.items.some((i) => i.id === due.id)) {
+    // بعد اكتمال تركيب الشاشة التي نشرت للتو.
+    setTimeout(() => {
+      if (waiting !== due) return;
+      waiting = null;
+      if (Date.now() <= due.until) w.__nativeNavActions?.open(due.id);
+    }, 0);
+  }
 }
 
 /** «المظهر» الذي اختاره المستخدم يبقى معلَنا للغلاف أيا كانت الصفحة التي تنشر وجهاتها. */
