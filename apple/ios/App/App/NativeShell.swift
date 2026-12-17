@@ -140,6 +140,7 @@ final class ShellModel: ObservableObject {
 
     func label(for id: String) -> String {
         if id == ShellScript.accountID { return "الحساب والإعدادات" }
+        if id == ShellScript.lockScreenID { return "شاشة القفل" }
         if id == ShellScript.searchID { return "بحث سريع" }
         return destinations.first { $0.id == id }?.label ?? ShellBrand.name
     }
@@ -333,6 +334,8 @@ enum ShellScript {
     static let handlerName = "nativeShell"
     static let moreID = "__more"
     static let accountID = "__account"
+    /// Native only: the page never hears of it.
+    static let lockScreenID = "__lockscreen"
     static let searchID = "__search"
     /// Read at document start so a reload keeps the right chrome hidden.
     static var placement: ShellPlacement = .bare
@@ -541,6 +544,7 @@ enum ShellSymbols {
         case ShellScript.searchID: return "magnifyingglass"
         case ShellScript.moreID: return "ellipsis.circle"
         case ShellScript.accountID: return "person.crop.circle"
+        case ShellScript.lockScreenID: return "lock.iphone"
         default: return ShellModel.shared.destinations.first { $0.id == id }?.symbol ?? "square.grid.2x2"
         }
     }
@@ -713,6 +717,7 @@ struct TabsShell: View {
 struct MoreView: View {
     @ObservedObject var model: ShellModel
     @Binding var path: [String]
+    @ObservedObject private var native = MizanNative.shared
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -734,6 +739,13 @@ struct MoreView: View {
                         }
                     }
                 }
+                if MizanLockScreenPage.available(role: native.role) {
+                    Section {
+                        NavigationLink(value: ShellScript.lockScreenID) {
+                            ShellRow(item: ShellNavItem(id: ShellScript.lockScreenID, label: model.label(for: ShellScript.lockScreenID), badge: 0))
+                        }
+                    }
+                }
                 Section {
                     NavigationLink(value: ShellScript.accountID) {
                         ShellRow(item: ShellNavItem(id: ShellScript.accountID, label: "الحساب والإعدادات", badge: 0), neutral: true)
@@ -748,6 +760,7 @@ struct MoreView: View {
             .onAppear { AppQuickAccessTipRow.markSeen() }
             .onDisappear { AppQuickAccessTipRow.done() }
             .navigationDestination(for: String.self) { id in
+                if id == ShellScript.lockScreenID { MizanLockScreenPage() } else {
                 MizanContent(model: model, id: id, placement: .stack, stopsAtBottomBar: true, embedded: true)
                     .navigationTitle(model.label(for: id))
                     .navigationBarTitleDisplayMode(.inline)
@@ -758,6 +771,7 @@ struct MoreView: View {
                     }
                     // A new screen asked for while another is pushed is a new view, so it opens too.
                     .id(id)
+                }
             }
         }
     }
@@ -790,6 +804,9 @@ struct SplitShell: View {
     @State private var hingeSidebarWidth: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var width: CGFloat = 0
+    @ObservedObject private var native = MizanNative.shared
+    /// «شاشة القفل» is the app's own page: it takes the detail column without asking the web page to move.
+    @State private var showsLockScreen = false
 
     /// Too narrow for the sidebar and the page side by side (an iPad in portrait, a narrow
     /// Stage Manager window): the sidebar slides over the page, so it gives the page back once
@@ -800,13 +817,17 @@ struct SplitShell: View {
 
     var body: some View {
         NavigationSplitView(columnVisibility: $visibility) {
-            List(selection: Binding(get: { model.current ?? model.active }, set: choose)) {
+            List(selection: Binding(get: { showsLockScreen ? ShellScript.lockScreenID : model.current ?? model.active }, set: choose)) {
                 ForEach(model.grouped(model.destinations), id: \.title) { g in
                     Section(g.title) {
                         ForEach(g.items) { item in ShellRow(item: item).tag(Optional(item.id)) }
                     }
                 }
                 Section {
+                    if MizanLockScreenPage.available(role: native.role) {
+                        ShellRow(item: ShellNavItem(id: ShellScript.lockScreenID, label: model.label(for: ShellScript.lockScreenID), badge: 0))
+                            .tag(Optional(ShellScript.lockScreenID))
+                    }
                     ShellRow(item: ShellNavItem(id: ShellScript.accountID, label: "الحساب والإعدادات", badge: 0), neutral: true)
                         .tag(Optional(ShellScript.accountID))
                 }
@@ -822,17 +843,21 @@ struct SplitShell: View {
             }
             .navigationSplitViewColumnWidth(min: 240, ideal: hingeSidebarWidth ?? 280, max: max(340, hingeSidebarWidth ?? 0))
         } detail: {
-            let id = model.current ?? model.active ?? ""
-            // Top and bottom only: the sidebar reports itself as a side safe area, so the page
-            // stops at it rather than run underneath.
-            MizanContent(model: model, id: id, placement: .split, ignoredEdges: .vertical)
-                .environment(\.shellShowSidebar, visibility == .detailOnly ? ShellShowSidebar(action: showSidebar) : nil)
-                .toolbar(.hidden, for: .navigationBar)
-                // Web screens get a title bar with the sidebar button; native screens carry it in their own bar.
-                .duoMenuBar(shown: visibility == .detailOnly && MizanScreen.screen(for: id, role: MizanNative.shared.role) == nil,
-                            title: model.label(for: id), open: showSidebar) {
-                    ShellRailButtons(includeTabs: true)
-                }
+            if showsLockScreen {
+                NavigationStack { MizanLockScreenPage() }
+            } else {
+                let id = model.current ?? model.active ?? ""
+                // Top and bottom only: the sidebar reports itself as a side safe area, so the page
+                // stops at it rather than run underneath.
+                MizanContent(model: model, id: id, placement: .split, ignoredEdges: .vertical)
+                    .environment(\.shellShowSidebar, visibility == .detailOnly ? ShellShowSidebar(action: showSidebar) : nil)
+                    .toolbar(.hidden, for: .navigationBar)
+                    // Web screens get a title bar with the sidebar button; native screens carry it in their own bar.
+                    .duoMenuBar(shown: visibility == .detailOnly && MizanScreen.screen(for: id, role: MizanNative.shared.role) == nil,
+                                title: model.label(for: id), open: showSidebar) {
+                        ShellRailButtons(includeTabs: true)
+                    }
+            }
         }
         .navigationSplitViewStyle(.balanced)
         // «بحث سريع» is in the sidebar, or in the title bar while the sidebar is away: the page header's copy steps aside.
@@ -861,6 +886,9 @@ struct SplitShell: View {
             guard let r else { return }
             choose(r.id)
         }
+        // The page moved on its own (a card, a link), or the role changed: the lock screen page steps aside.
+        .onChange(of: model.current ?? model.active) { _ in showsLockScreen = false }
+        .onChange(of: native.role) { _ in showsLockScreen = false }
     }
 
     private func showSidebar() {
@@ -870,7 +898,18 @@ struct SplitShell: View {
 
     private func choose(_ id: String?) {
         guard let id else { return }
-        if id != ShellScript.accountID && id == (model.current ?? model.active) { return }
+        if id == ShellScript.lockScreenID {
+            selectionHaptic()
+            showsLockScreen = true
+            if overlaysPage { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { visibility = .detailOnly } }
+            return
+        }
+        let leavingLockScreen = showsLockScreen
+        showsLockScreen = false
+        if id != ShellScript.accountID && id == (model.current ?? model.active) {
+            if leavingLockScreen && overlaysPage { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { visibility = .detailOnly } }
+            return
+        }
         selectionHaptic()
         model.openDestination(id)
         if overlaysPage { withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) { visibility = .detailOnly } }

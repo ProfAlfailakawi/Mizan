@@ -159,3 +159,17 @@ final class MizanLiveStateTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(MizanLiveState.self, from: JSONEncoder().encode(s)), s)
     }
 }
+
+/// «شاشة القفل»: the switch is on until the person says otherwise, stays off across launches, and comes back on.
+final class MizanLiveSwitchTests: XCTestCase {
+    func testOffPersistsAndOnRestores() throws {
+        let suite = "mizan.live.test.switch"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite)); defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+        XCTAssertTrue(MizanLiveCalm.isOn(defaults))
+        MizanLiveCalm.setOn(false, defaults: defaults)
+        XCTAssertFalse(MizanLiveCalm.isOn(try XCTUnwrap(UserDefaults(suiteName: suite))))
+        MizanLiveCalm.setOn(true, defaults: defaults)
+        XCTAssertTrue(MizanLiveCalm.isOn(defaults))
+    }
+}
