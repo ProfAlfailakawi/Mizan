@@ -87,6 +87,9 @@ export class IdentityGovernanceRepository{
     for(const session of state.sessions)if(isRetiredIdentityRole((session as unknown as {role?:unknown}).role)){if(session.status!=='REVOKED'){session.status='REVOKED';changed=true}if(!session.revokedAt){session.revokedAt=revokedAt;changed=true}if(!session.revokedBy){session.revokedBy='MIZAN_IDENTITY_MIGRATION';changed=true}if(!session.revocationReason){session.revocationReason='Retired identity authority';changed=true}}
     if(changed)this.write(state);return state;
   }catch{throw new Error('IDENTITY_REPOSITORY_CORRUPT')}}
+  /** Told whenever an account's sessions or grants are withdrawn, so what was handed out under them (widget keys) goes too. */
+  onSessionsRevoked?:(uid:string)=>void;
+  private revoked(uid?:string){if(uid)this.onSessionsRevoked?.(uid)}
   private write(s:State){const tmp=`${this.file}.${process.pid}.${Date.now()}.tmp`;fs.writeFileSync(tmp,JSON.stringify(s,null,2),{encoding:'utf8',mode:0o600});fs.renameSync(tmp,this.file)}
   private appendAudit(actor:{uid:string;role:string;organizationId:string},action:string,entityType:string,entityId:string,reason?:string){
     const auditFile=this.auditFile(actor.organizationId);let previousHash='GENESIS',sequence=1;
@@ -423,8 +426,8 @@ export class IdentityGovernanceRepository{
     if(input.reason.trim().length<5)throw new Error('UPDATE_REASON_REQUIRED');const s=this.read();const {grant}=this.scopedGrant(actor,s,grantId);const nextRole=input.role;
     if(nextRole===grant.role)return {grant};if(!this.canManageRoleChange(actor,grant,nextRole))throw new Error('ROLE_GRANT_NOT_ALLOWED');if(grant.role==='org_admin')this.assertOrgAdminContinuity(s,grant,actor);this.assertCompetitionOpen(s,grant.organizationId,grant.competitionId,nextRole);
     if(s.grants.some(g=>g.id!==grant.id&&g.accountId===grant.accountId&&g.organizationId===grant.organizationId&&g.operatorId===grant.operatorId&&g.competitionId===grant.competitionId&&g.role===nextRole&&g.status==='ACTIVE'))throw new Error('ACCOUNT_ALREADY_ACTIVE_IN_COMPETITION');
-    const previous=grant.role;grant.role=nextRole;for(const x of s.sessions)if(x.accountId===grant.accountId&&x.status==='ACTIVE'&&x.organizationId===grant.organizationId&&x.competitionId===grant.competitionId){x.status='REVOKED';x.revokedAt=new Date().toISOString();x.revokedBy=actor.uid;x.revocationReason='Grant role changed'}
-    this.write(s);{const owner=s.accounts.find(a=>a.id===grant.accountId);if(owner?.uid)this.notifyPrivilegedGrant(owner.uid,nextRole)}this.notifyPrivilegedAccount(s,grant.accountId);this.appendAudit({...actor,organizationId:grant.organizationId},'IDENTITY_GRANT_UPDATED','Grant',grant.id,`${input.reason.trim()} · ${previous} -> ${nextRole}`);return {grant};
+    const previous=grant.role;grant.role=nextRole;for(const x of s.sessions)if(x.accountId===grant.accountId&&x.status==='ACTIVE'&&x.organizationId===grant.organizationId&&x.competitionId===grant.competitionId){x.status='REVOKED';this.revoked(x.uid);x.revokedAt=new Date().toISOString();x.revokedBy=actor.uid;x.revocationReason='Grant role changed'}
+    this.revoked(s.accounts.find(a=>a.id===grant.accountId)?.uid);this.write(s);{const owner=s.accounts.find(a=>a.id===grant.accountId);if(owner?.uid)this.notifyPrivilegedGrant(owner.uid,nextRole)}this.notifyPrivilegedAccount(s,grant.accountId);this.appendAudit({...actor,organizationId:grant.organizationId},'IDENTITY_GRANT_UPDATED','Grant',grant.id,`${input.reason.trim()} · ${previous} -> ${nextRole}`);return {grant};
   }
 
   resumeGrant(actor:ServerIdentity,grantId:string,reason:string){
@@ -444,15 +447,15 @@ export class IdentityGovernanceRepository{
   suspendGrant(actor:ServerIdentity,grantId:string,reason:string){
     if(!['super_admin','operator_owner','operator_admin','org_admin','comp_admin'].includes(actor.role))throw new Error('SUSPEND_NOT_ALLOWED');if(reason.trim().length<5)throw new Error('SUSPEND_REASON_REQUIRED');
     const s=this.read();const {grant,account}=this.scopedGrant(actor,s,grantId);this.assertOrgAdminContinuity(s,grant,actor);grant.status='SUSPENDED';let count=0;
-    for(const x of s.sessions)if(x.accountId===account.id&&x.competitionId===grant.competitionId&&x.status==='ACTIVE'){x.status='REVOKED';x.revokedAt=new Date().toISOString();x.revokedBy=actor.uid;x.revocationReason='Competition grant suspended';count++}
-    this.write(s);this.appendAudit({...actor,organizationId:grant.organizationId},'IDENTITY_GRANT_SUSPENDED','Grant',grant.id,reason);return {grant,revokedSessions:count};
+    for(const x of s.sessions)if(x.accountId===account.id&&x.competitionId===grant.competitionId&&x.status==='ACTIVE'){x.status='REVOKED';this.revoked(x.uid);x.revokedAt=new Date().toISOString();x.revokedBy=actor.uid;x.revocationReason='Competition grant suspended';count++}
+    this.revoked(s.accounts.find(a=>a.id===grant.accountId)?.uid);this.write(s);this.appendAudit({...actor,organizationId:grant.organizationId},'IDENTITY_GRANT_SUSPENDED','Grant',grant.id,reason);return {grant,revokedSessions:count};
   }
 
   removeGrant(actor:ServerIdentity,grantId:string,reason:string){
     if(!['super_admin','operator_owner','operator_admin','org_admin','comp_admin'].includes(actor.role))throw new Error('DELETE_NOT_ALLOWED');if(reason.trim().length<5)throw new Error('DELETE_REASON_REQUIRED');
     const s=this.read();const {grant,account}=this.scopedGrant(actor,s,grantId);this.assertOrgAdminContinuity(s,grant,actor);grant.status='REVOKED';let count=0;
-    for(const x of s.sessions)if(x.accountId===account.id&&x.competitionId===grant.competitionId&&x.status==='ACTIVE'){x.status='REVOKED';x.revokedAt=new Date().toISOString();x.revokedBy=actor.uid;x.revocationReason='Competition grant removed';count++}
-    this.write(s);this.appendAudit({...actor,organizationId:grant.organizationId},'IDENTITY_GRANT_REMOVED','Grant',grant.id,reason);return {removed:true,grantId:grant.id,revokedSessions:count};
+    for(const x of s.sessions)if(x.accountId===account.id&&x.competitionId===grant.competitionId&&x.status==='ACTIVE'){x.status='REVOKED';this.revoked(x.uid);x.revokedAt=new Date().toISOString();x.revokedBy=actor.uid;x.revocationReason='Competition grant removed';count++}
+    this.revoked(s.accounts.find(a=>a.id===grant.accountId)?.uid);this.write(s);this.appendAudit({...actor,organizationId:grant.organizationId},'IDENTITY_GRANT_REMOVED','Grant',grant.id,reason);return {removed:true,grantId:grant.id,revokedSessions:count};
   }
 
   revokeGrantSessions(actor:ServerIdentity,grantId:string,reason:string){
@@ -464,8 +467,8 @@ export class IdentityGovernanceRepository{
     }else if(actor.role==='operator_admin'){
       if(!(grant.role==='org_admin'&&this.operatorCanReachOrganization(actor,grant.organizationId)))throw new Error('GRANT_NOT_FOUND')
     }else if(actor.role!=='super_admin'&&grant.organizationId!==actor.organizationId)throw new Error('GRANT_NOT_FOUND');if(actor.role==='comp_admin'&&actor.competitionId&&grant.competitionId!==actor.competitionId)throw new Error('COMPETITION_SCOPE_MISMATCH');
-    let count=0;for(const x of s.sessions)if(x.accountId===grant.accountId&&x.competitionId===grant.competitionId&&x.status==='ACTIVE'){x.status='REVOKED';x.revokedAt=new Date().toISOString();x.revokedBy=actor.uid;x.revocationReason=reason.trim();count++}
-    this.write(s);this.appendAudit({...actor,organizationId:grant.organizationId},'AUTH_GRANT_SESSIONS_REVOKED','Grant',grant.id,reason);return {count};
+    let count=0;for(const x of s.sessions)if(x.accountId===grant.accountId&&x.competitionId===grant.competitionId&&x.status==='ACTIVE'){x.status='REVOKED';this.revoked(x.uid);x.revokedAt=new Date().toISOString();x.revokedBy=actor.uid;x.revocationReason=reason.trim();count++}
+    this.revoked(s.accounts.find(a=>a.id===grant.accountId)?.uid);this.write(s);this.appendAudit({...actor,organizationId:grant.organizationId},'AUTH_GRANT_SESSIONS_REVOKED','Grant',grant.id,reason);return {count};
   }
 
   suspend(actor:ServerIdentity,accountId:string,reason:string){
@@ -474,8 +477,8 @@ export class IdentityGovernanceRepository{
     for(const grant of s.grants.filter(g=>g.accountId===account.id&&g.role==='org_admin'&&g.status==='ACTIVE'))this.assertOrgAdminContinuity(s,grant,actor);
     account.status='SUSPENDED';account.suspendedAt=new Date().toISOString();account.suspendedBy=actor.uid;account.suspensionReason=reason.trim();
     for(const g of s.grants)if(g.accountId===account.id&&g.status==='ACTIVE')g.status='SUSPENDED';
-    for(const x of s.sessions)if(x.accountId===account.id&&x.status==='ACTIVE'){x.status='REVOKED';x.revokedAt=new Date().toISOString();x.revokedBy=actor.uid;x.revocationReason='Account suspended'}
-    this.write(s);this.appendAudit({...actor,organizationId:account.organizationId},'IDENTITY_ACCOUNT_SUSPENDED','Account',account.id,reason);return account;
+    for(const x of s.sessions)if(x.accountId===account.id&&x.status==='ACTIVE'){x.status='REVOKED';this.revoked(x.uid);x.revokedAt=new Date().toISOString();x.revokedBy=actor.uid;x.revocationReason='Account suspended'}
+    this.revoked(account.uid);this.write(s);this.appendAudit({...actor,organizationId:account.organizationId},'IDENTITY_ACCOUNT_SUSPENDED','Account',account.id,reason);return account;
   }
 
   /** Audit-preserving delete: removes access immediately without erasing historical evidence. */
@@ -485,8 +488,8 @@ export class IdentityGovernanceRepository{
     for(const grant of s.grants.filter(g=>g.accountId===account.id&&g.role==='org_admin'&&g.status==='ACTIVE'))this.assertOrgAdminContinuity(s,grant,actor);
     account.status='REVOKED';account.suspendedAt=new Date().toISOString();account.suspendedBy=actor.uid;account.suspensionReason=reason.trim();
     for(const g of s.grants)if(g.accountId===account.id&&['ACTIVE','SUSPENDED'].includes(g.status))g.status='REVOKED';
-    for(const x of s.sessions)if(x.accountId===account.id&&x.status==='ACTIVE'){x.status='REVOKED';x.revokedAt=new Date().toISOString();x.revokedBy=actor.uid;x.revocationReason='Account removed from tenant'}
-    this.write(s);this.appendAudit({...actor,organizationId:account.organizationId},'IDENTITY_ACCOUNT_REMOVED','Account',account.id,reason);return {removed:true,accountId:account.id};
+    for(const x of s.sessions)if(x.accountId===account.id&&x.status==='ACTIVE'){x.status='REVOKED';this.revoked(x.uid);x.revokedAt=new Date().toISOString();x.revokedBy=actor.uid;x.revocationReason='Account removed from tenant'}
+    this.revoked(account.uid);this.write(s);this.appendAudit({...actor,organizationId:account.organizationId},'IDENTITY_ACCOUNT_REMOVED','Account',account.id,reason);return {removed:true,accountId:account.id};
   }
 
   /**
@@ -536,7 +539,7 @@ export class IdentityGovernanceRepository{
       a.status='REVOKED';a.email=tombEmail;a.displayName=tombName;a.deletedAt=at;a.suspendedAt=at;a.suspendedBy=uid;a.suspensionReason='Deleted by account holder';
     }
     for(const g of s.grants)if(ids.has(g.accountId)&&g.status!=='REVOKED')g.status='REVOKED';
-    for(const x of s.sessions)if(x.uid===uid||ids.has(x.accountId)){if(x.status==='ACTIVE'){x.status='REVOKED';x.revokedAt=at;x.revokedBy=uid;x.revocationReason='Account deleted by holder'}delete x.deviceName}
+    for(const x of s.sessions)if(x.uid===uid||ids.has(x.accountId)){if(x.status==='ACTIVE'){x.status='REVOKED';this.revoked(x.uid);x.revokedAt=at;x.revokedBy=uid;x.revocationReason='Account deleted by holder'}delete x.deviceName}
     for(const inv of s.invitations)if(emails.has(normalizeEmail(inv.email))){inv.email=tombEmail;inv.displayName=tombName;delete inv.activationTokenHash;if(['READY','PENDING_APPROVAL'].includes(inv.status))inv.status='REVOKED'}
     s.passwordResetRequests=this.passwordResets(s).filter(r=>r.uid!==uid&&!ids.has(r.accountId));
     this.write(s);
@@ -564,7 +567,7 @@ export class IdentityGovernanceRepository{
        اللجنة اصطدم بتعارض جلسة، وزرّ «متابعة هنا» يردّ 403، فيُحبس ثماني ساعات كاملة وهو
        مفعَّلٌ سليم لا حيلة له. */
     if(!deviceId)throw new Error('DEVICE_ID_REQUIRED');
-    const s=this.read();this.cleanup(s);for(const x of s.sessions)if(x.uid===identity.uid&&x.deviceId!==deviceId&&x.status==='ACTIVE'){x.status='REVOKED';x.revokedAt=new Date().toISOString();x.revocationReason='session_takeover';x.revokedBy=identity.uid;}
+    const s=this.read();this.cleanup(s);for(const x of s.sessions)if(x.uid===identity.uid&&x.deviceId!==deviceId&&x.status==='ACTIVE'){x.status='REVOKED';this.revoked(x.uid);x.revokedAt=new Date().toISOString();x.revocationReason='session_takeover';x.revokedBy=identity.uid;}
     this.write(s);this.appendAudit(identity,'AUTH_SESSION_TAKEOVER','AuthSession',deviceId,`استيلاء على الجلسة من ${deviceName||deviceId}`);return this.openSession(identity,deviceId,deviceName,authenticationAssurance);
   }
 
@@ -572,8 +575,8 @@ export class IdentityGovernanceRepository{
     if(!['super_admin','operator_owner','operator_admin','org_admin','comp_admin','head_judge'].includes(actor.role))throw new Error('SESSION_REVOCATION_NOT_ALLOWED');if(reason.trim().length<5)throw new Error('REVOCATION_REASON_REQUIRED');
     const s=this.read();const account=s.accounts.find(a=>a.id===accountId);if(!account)throw new Error('ACCOUNT_NOT_FOUND');
     if(actor.role!=='head_judge')this.assertManageableAccount(actor,s,account);else if(account.organizationId!==actor.organizationId||this.isSuperAdminAccount(s,account.id))throw new Error('ACCOUNT_NOT_FOUND');
-    let count=0;for(const x of s.sessions)if(x.accountId===accountId&&x.status==='ACTIVE'){x.status='REVOKED';x.revokedAt=new Date().toISOString();x.revokedBy=actor.uid;x.revocationReason=reason.trim();count++}
-    this.write(s);this.appendAudit({...actor,organizationId:account.organizationId},'AUTH_SESSIONS_REVOKED','Account',accountId,reason);return {count};
+    let count=0;for(const x of s.sessions)if(x.accountId===accountId&&x.status==='ACTIVE'){x.status='REVOKED';this.revoked(x.uid);x.revokedAt=new Date().toISOString();x.revokedBy=actor.uid;x.revocationReason=reason.trim();count++}
+    this.revoked(account.uid);this.write(s);this.appendAudit({...actor,organizationId:account.organizationId},'AUTH_SESSIONS_REVOKED','Account',accountId,reason);return {count};
   }
 
   closeCompetitionAccess(actor:ServerIdentity,competitionId:string,reason:string,requestedOrganizationId?:string){
@@ -584,8 +587,8 @@ export class IdentityGovernanceRepository{
     const targetOrganizationId=actor.role==='super_admin'&&requestedOrganizationId?requestedOrganizationId:actor.organizationId;
     const s=this.read();this.cleanup(s);const now=new Date().toISOString();
     let grants=0,sessions=0,invitations=0;
-    for(const g of s.grants){if(g.organizationId===targetOrganizationId&&g.competitionId===competitionId&&!ARCHIVE_VISIBILITY_ROLES.has(g.role)&&['ACTIVE','SUSPENDED'].includes(g.status)){g.status='REVOKED';grants++;}}
-    for(const x of s.sessions){if(x.organizationId===targetOrganizationId&&x.competitionId===competitionId&&!ARCHIVE_VISIBILITY_ROLES.has(x.role)&&x.status==='ACTIVE'){x.status='REVOKED';x.revokedAt=now;x.revokedBy=actor.uid;x.revocationReason='Competition permanently closed';sessions++;}}
+    for(const g of s.grants){if(g.organizationId===targetOrganizationId&&g.competitionId===competitionId&&!ARCHIVE_VISIBILITY_ROLES.has(g.role)&&['ACTIVE','SUSPENDED'].includes(g.status)){g.status='REVOKED';grants++;this.revoked(s.accounts.find(a=>a.id===g.accountId)?.uid);}}
+    for(const x of s.sessions){if(x.organizationId===targetOrganizationId&&x.competitionId===competitionId&&!ARCHIVE_VISIBILITY_ROLES.has(x.role)&&x.status==='ACTIVE'){x.status='REVOKED';this.revoked(x.uid);x.revokedAt=now;x.revokedBy=actor.uid;x.revocationReason='Competition permanently closed';sessions++;}}
     for(const inv of s.invitations){if(inv.organizationId===targetOrganizationId&&inv.competitionId===competitionId&&!ARCHIVE_VISIBILITY_ROLES.has(inv.requestedRole)&&['READY','PENDING_APPROVAL'].includes(inv.status)){inv.status='REVOKED';delete inv.activationTokenHash;invitations++;}}
     const closures=this.closures(s);const existingClosure=closures.find(x=>x.organizationId===targetOrganizationId&&x.competitionId===competitionId);
     if(existingClosure){existingClosure.status='completed';existingClosure.closedAt=now;existingClosure.closedBy=actor.uid;existingClosure.reason=reason.trim();}

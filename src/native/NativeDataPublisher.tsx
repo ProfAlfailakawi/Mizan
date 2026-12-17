@@ -13,8 +13,7 @@ import { incidentTitle } from '../lib/incident-language';
 import { reviewReasonLabel } from '../lib/ui-language';
 import { isAppleNativeShell } from '../lib/appleNativeShell';
 import { androidLiveFcmPlugin } from './androidLiveActivity';
-import { onAuthStateChanged } from 'firebase/auth';
-import { androidGlancePlugin, enrollGlance, watchGlanceAccount } from './androidWidgets';
+import { androidGlancePlugin, enrollGlance } from './androidWidgets';
 
 /*
  * ينشر للغلاف الأصلي لقطة القراءة (nativeSnapshot.ts) للدور الداخل. بلا واجهة. داخل تطبيق Apple فقط،
@@ -145,8 +144,7 @@ export function NativeDataPublisher({ ar }: { ar: boolean }) {
     });
   }, [followerSignedIn, currentUser.id]);
 
-  // Android Home Screen widgets (participant only, as the server answers): wiped on sign-out and account switch.
-  useEffect(() => (IS_DEMO_SESSION || !androidGlancePlugin() ? undefined : watchGlanceAccount((next) => onAuthStateChanged(auth, next))), []);
+  // Android Home Screen widgets (participant only, as the server answers). The wipe on sign-out lives in App, always mounted.
   const glanceReady = !IS_DEMO_SESSION && currentUser.role === 'participant' && !!mine?.id && !!competition?.id;
   useEffect(() => {
     if (!glanceReady || !androidGlancePlugin()) return;

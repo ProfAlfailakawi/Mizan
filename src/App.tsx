@@ -11,6 +11,8 @@ import { DEMO_BAR_SHELL_PADDING } from './components/layout/demo-shell';
 import { useIdleSignOut } from './lib/useIdleSignOut';
 import { useOpsHeartbeat } from './lib/ops-heartbeat';
 import { useBoardPublisher } from './lib/use-board-publisher';
+import { onAuthStateChanged } from 'firebase/auth';
+import { watchGlanceAccount } from './native/androidWidgets';
 import { AuthPortal } from './components/auth/AuthPortal';
 import { TotpSecurity } from './components/auth/TotpSecurity';
 import { AccountButton } from './components/auth/AccountDeletion';
@@ -335,6 +337,8 @@ export default function App() {
  /* الرابط المباشر للعرض (/demo) على مضيف التسويق يفتح التطبيق التجريبي لا الصفحة التسويقية. */
  const marketing=hostSurface()==='marketing'&&!IS_DEMO_SESSION;
  const {signedIn,authReady,accessError,activationToken,setActivationToken,activationFromQr,activationMessage,activateAccount,takeoverSession}=useMizanAuth(requireAuth);
+ /* ودجت أندرويد: تُمسح عند الخروج أو تبديل الحساب من هنا، لأن شاشات الدخول ورفض الوصول وإغلاق المسابقة لا تركّب ناشر البيانات. */
+ useEffect(()=>IS_DEMO_SESSION?undefined:watchGlanceAccount(next=>onAuthStateChanged(auth,next)),[]);
  const idleWarnSeconds=useIdleSignOut(requireAuth&&signedIn);
  /* جهازٌ واحد مصرَّح ينشر ما تعرضه كل شاشات القاعة، فتبقى الشاشات بلا حساب ولا امتياز.
     الأهلية تُفحص داخل المخزن، فالنداء هنا غير مشروط ولا يخالف ترتيب الخطّافات. */
