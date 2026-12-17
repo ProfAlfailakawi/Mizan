@@ -8,6 +8,7 @@ import WidgetKit
 final class MizanCompanion {
     static let shared = MizanCompanion()
     private var lastBriefing: MizanBriefing?
+    private let widgets = MizanWidgetSync()
     private static let spotlightDomain = "mizan.data"
 
     // MARK: A new reading
@@ -22,6 +23,7 @@ final class MizanCompanion {
         }
         // The Apple Watch gets its own reading of the same data (WatchLink.swift); it follows every new reading.
         MizanWatchLink.shared.reading(data, readAt: readAt)
+        widgets.update(data, fresh: fresh, readAt: readAt)
         guard let b = MizanBriefing.make(from: data) else { return }
         // A different person than the one the widget shows must never see it: replace it whole.
         var previous = lastBriefing
@@ -40,8 +42,16 @@ final class MizanCompanion {
         MizanWatchLink.shared.signedOut()
         MizanLiveDismissal.clear()
         MizanShared.clear()
+        widgets.forget()
         WidgetCenter.shared.reloadAllTimelines()
         KitSpotlight.clear(domain: Self.spotlightDomain)
+    }
+
+    /// The server's silent refresh (iOS 17 to 25).
+    func refreshWidgets() async -> Bool {
+        guard case .reading? = await GlanceSource<MizanGlance>.mizan.refresh() else { return false }
+        WidgetCenter.shared.reloadAllTimelines()
+        return true
     }
 
     // MARK: Spotlight (the competition and, for a participant, their own turn; nothing about anyone else)

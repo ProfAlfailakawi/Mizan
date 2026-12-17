@@ -37,10 +37,12 @@
 		450B6859F656C311F68CC3E3 /* CommonScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 828819D87505492B8538EE78 /* CommonScreens.swift */; };
 		C0E1DA0EB601417B2879867C /* JudgeScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3FFBC397C85118F48E3FC11 /* JudgeScreens.swift */; };
 		0572F44B74958EFC08D944D0 /* MizanBriefingBuild.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1D4073CA094E58B6A3F0C71 /* MizanBriefingBuild.swift */; };
+		D006D52378D8327049B62872 /* MizanGlanceBuild.swift in Sources */ = {isa = PBXBuildFile; fileRef = 368FABBEAC875971FEAD739A /* MizanGlanceBuild.swift */; };
 		40BA603292DC4110C25040CB /* MizanModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 832945EE23BCC2468B4D32FB /* MizanModels.swift */; };
 		A7E1C0DE0000000000000001 /* MizanIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7E1C0DE0000000000000002 /* MizanIntents.swift */; };
 		A7E1C0DE0000000000000003 /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = A7E1C0DE0000000000000004 /* AppShortcuts.strings */; };
 		9869B31079BC25ED79AA5454 /* MizanCompanion.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2C75C9187D0C0AA0C216CC1 /* MizanCompanion.swift */; };
+		A852B2AA58A5C97057ED90DE /* MizanWidgetSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76F031AC4A2AEBD8D344A08D /* MizanWidgetSync.swift */; };
 		122597A4689D4AE8ABCFBCDC /* MizanComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B7E014A40D53F90D1A49D86 /* MizanComponents.swift */; };
 		A4E54D3D6659F8FB3B226D29 /* MizanNative.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A35F2059538DAAE51FE3B4F /* MizanNative.swift */; };
 		BD8084373345217F859F93C6 /* MizanTones.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1AAE7FE8D942F63A5950C16 /* MizanTones.swift */; };
@@ -48,10 +50,22 @@
 		45A124D2A376D7A1718E642D /* MizanWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB7F4B7A4CBBE4E70CA7F69B /* MizanWidgets.swift */; };
 		454E18441C8ADDFFC1E3969C /* MizanBriefing.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA986B8BE9A4ECB0ECEBEC10 /* MizanBriefing.swift */; };
 		6F4FCBA8158ABCC3E2342D48 /* MizanShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 242AC83BE1633B369111453A /* MizanShared.swift */; };
+		2CC1D361566986845878DC69 /* MizanGlanceFaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = 47BBBFB943C236521F197723 /* MizanGlanceFaces.swift */; };
+		D3B1A48AD11956CBED258379 /* MizanGlanceArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDA82BED77DE12ECEF24066A /* MizanGlanceArt.swift */; };
+		D902C4EF4C0142E4ED9DFCCC /* MizanGlanceSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03417157AFD661D0723177DE /* MizanGlanceSource.swift */; };
+		6F6129E07967F55E8126E14F /* MizanGlance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24BE813BB79A69C908120852 /* MizanGlance.swift */; };
+		0927CFFCFC436E89D8820BC9 /* GlanceKitVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = 217E50EE19B12D9E52AC15E6 /* GlanceKitVault.swift */; };
+		99B0EE649F45D075E30DC5E2 /* GlanceKitClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94D7A63773C99433CEC1CACA /* GlanceKitClient.swift */; };
+		7CAB1CD275A548ED6277A408 /* GlanceKitCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E425AC910B6FD68A06C34DA /* GlanceKitCore.swift */; };
 		C0FFEE5A0000000000000002 /* MizanOpenIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE5A0000000000000001 /* MizanOpenIntents.swift */; };
 		C0FFEE5A0000000000000003 /* MizanOpenIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE5A0000000000000001 /* MizanOpenIntents.swift */; };
 		16468B8C790310302AE8D5E8 /* MizanBriefing.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA986B8BE9A4ECB0ECEBEC10 /* MizanBriefing.swift */; };
 		161CB776CAF60EF3902F404C /* MizanShared.swift in Sources */ = {isa = PBXBuildFile; fileRef = 242AC83BE1633B369111453A /* MizanShared.swift */; };
+		A6AC1B413E2CBC6EBCFFCB5F /* MizanGlanceSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03417157AFD661D0723177DE /* MizanGlanceSource.swift */; };
+		554FCBDC17ECA3F227A06D9F /* MizanGlance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 24BE813BB79A69C908120852 /* MizanGlance.swift */; };
+		1B49778111008169651C0ABD /* GlanceKitVault.swift in Sources */ = {isa = PBXBuildFile; fileRef = 217E50EE19B12D9E52AC15E6 /* GlanceKitVault.swift */; };
+		13E20387A0E2F1E2306B883A /* GlanceKitClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94D7A63773C99433CEC1CACA /* GlanceKitClient.swift */; };
+		9F15E0248E0B12B42D7644BE /* GlanceKitCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E425AC910B6FD68A06C34DA /* GlanceKitCore.swift */; };
 		2AFD8F234F5466302D9F730B /* MizanWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 49590A8B03C4AA00149A8909 /* MizanWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		D52B3DE3D660CD77E8A3D3D8 /* KitContinuity.swift in Sources */ = {isa = PBXBuildFile; fileRef = D349E8164F6B83BC524E7817 /* KitContinuity.swift */; };
 		0DB4ED3BCBB48C42ECAC2446 /* ShellContinuity.swift in Sources */ = {isa = PBXBuildFile; fileRef = E07217ADEE763D2937961006 /* ShellContinuity.swift */; };
@@ -219,10 +233,12 @@
 		828819D87505492B8538EE78 /* CommonScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommonScreens.swift; sourceTree = "<group>"; };
 		C3FFBC397C85118F48E3FC11 /* JudgeScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = JudgeScreens.swift; sourceTree = "<group>"; };
 		A1D4073CA094E58B6A3F0C71 /* MizanBriefingBuild.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MizanBriefingBuild.swift; sourceTree = "<group>"; };
+		368FABBEAC875971FEAD739A /* MizanGlanceBuild.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MizanGlanceBuild.swift; sourceTree = "<group>"; };
 		832945EE23BCC2468B4D32FB /* MizanModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MizanModels.swift; sourceTree = "<group>"; };
 		A7E1C0DE0000000000000002 /* MizanIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MizanIntents.swift; path = Intents/MizanIntents.swift; sourceTree = "<group>"; };
 		A7E1C0DE0000000000000005 /* ar */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ar; path = ar.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		B2C75C9187D0C0AA0C216CC1 /* MizanCompanion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MizanCompanion.swift; sourceTree = "<group>"; };
+		76F031AC4A2AEBD8D344A08D /* MizanWidgetSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MizanWidgetSync.swift; sourceTree = "<group>"; };
 		1B7E014A40D53F90D1A49D86 /* MizanComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MizanComponents.swift; sourceTree = "<group>"; };
 		9A35F2059538DAAE51FE3B4F /* MizanNative.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MizanNative.swift; sourceTree = "<group>"; };
 		E1AAE7FE8D942F63A5950C16 /* MizanTones.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MizanTones.swift; sourceTree = "<group>"; };
@@ -230,6 +246,13 @@
 		BA986B8BE9A4ECB0ECEBEC10 /* MizanBriefing.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MizanBriefing.swift; sourceTree = "<group>"; };
 		C0FFEE5A0000000000000001 /* MizanOpenIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MizanOpenIntents.swift; sourceTree = "<group>"; };
 		242AC83BE1633B369111453A /* MizanShared.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MizanShared.swift; sourceTree = "<group>"; };
+		47BBBFB943C236521F197723 /* MizanGlanceFaces.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MizanGlanceFaces.swift; sourceTree = "<group>"; };
+		FDA82BED77DE12ECEF24066A /* MizanGlanceArt.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MizanGlanceArt.swift; sourceTree = "<group>"; };
+		03417157AFD661D0723177DE /* MizanGlanceSource.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MizanGlanceSource.swift; sourceTree = "<group>"; };
+		24BE813BB79A69C908120852 /* MizanGlance.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MizanGlance.swift; sourceTree = "<group>"; };
+		217E50EE19B12D9E52AC15E6 /* GlanceKitVault.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GlanceKitVault.swift; path = ../../../GlanceKit/Sources/GlanceKitVault.swift; sourceTree = "<group>"; };
+		94D7A63773C99433CEC1CACA /* GlanceKitClient.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GlanceKitClient.swift; path = ../../../GlanceKit/Sources/GlanceKitClient.swift; sourceTree = "<group>"; };
+		5E425AC910B6FD68A06C34DA /* GlanceKitCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = GlanceKitCore.swift; path = ../../../GlanceKit/Sources/GlanceKitCore.swift; sourceTree = "<group>"; };
 		EB7F4B7A4CBBE4E70CA7F69B /* MizanWidgets.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MizanWidgets.swift; sourceTree = "<group>"; };
 		09E4C12FA152C5E61522DFD3 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		C0D0BF329ADAB5E35E5B4B28 /* MizanWidgets.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = MizanWidgets.entitlements; sourceTree = "<group>"; };
@@ -399,6 +422,7 @@
 				C3FFBC397C85118F48E3FC11 /* JudgeScreens.swift */,
 				1E22AEDB55AB812C457E8E27 /* Logic */,
 				B2C75C9187D0C0AA0C216CC1 /* MizanCompanion.swift */,
+				76F031AC4A2AEBD8D344A08D /* MizanWidgetSync.swift */,
 				E0AAD04FFC8B7E31F211291C /* MizanLiveController.swift */,
 				BE1E36EBDEF18D7A40A45C1E /* LiveKitCore.swift */,
 				350C1230AE4A94955423AD06 /* LiveKitOutbox.swift */,
@@ -423,6 +447,7 @@
 			isa = PBXGroup;
 			children = (
 				A1D4073CA094E58B6A3F0C71 /* MizanBriefingBuild.swift */,
+				368FABBEAC875971FEAD739A /* MizanGlanceBuild.swift */,
 				A7C40B000000000000000A71 /* MizanWatchBuild.swift */,
 				B7A1C2D3E4F5061728394A04 /* IdentitySheetLogic.swift */,
 				C0DE9000000000000000F001 /* MizanLiveCalm.swift */,
@@ -436,6 +461,13 @@
 			children = (
 				BA986B8BE9A4ECB0ECEBEC10 /* MizanBriefing.swift */,
 				242AC83BE1633B369111453A /* MizanShared.swift */,
+				47BBBFB943C236521F197723 /* MizanGlanceFaces.swift */,
+				FDA82BED77DE12ECEF24066A /* MizanGlanceArt.swift */,
+				03417157AFD661D0723177DE /* MizanGlanceSource.swift */,
+				24BE813BB79A69C908120852 /* MizanGlance.swift */,
+				217E50EE19B12D9E52AC15E6 /* GlanceKitVault.swift */,
+				94D7A63773C99433CEC1CACA /* GlanceKitClient.swift */,
+				5E425AC910B6FD68A06C34DA /* GlanceKitCore.swift */,
 				C0FFEE5A0000000000000001 /* MizanOpenIntents.swift */,
 				C0DE9000000000000000000D /* MizanLiveFaces.swift */,
 			);
@@ -718,6 +750,11 @@
 			files = (
 				16468B8C790310302AE8D5E8 /* MizanBriefing.swift in Sources */,
 				161CB776CAF60EF3902F404C /* MizanShared.swift in Sources */,
+				A6AC1B413E2CBC6EBCFFCB5F /* MizanGlanceSource.swift in Sources */,
+				554FCBDC17ECA3F227A06D9F /* MizanGlance.swift in Sources */,
+				1B49778111008169651C0ABD /* GlanceKitVault.swift in Sources */,
+				13E20387A0E2F1E2306B883A /* GlanceKitClient.swift in Sources */,
+				9F15E0248E0B12B42D7644BE /* GlanceKitCore.swift in Sources */,
 				C0FFEE5A0000000000000002 /* MizanOpenIntents.swift in Sources */,
 				BED86A6F05E4EA98FF599AC8 /* OfflineBanner.swift in Sources */,
 				66970D0902F466AF04B45B56 /* NetworkWatcher.swift in Sources */,
@@ -746,8 +783,10 @@
 				450B6859F656C311F68CC3E3 /* CommonScreens.swift in Sources */,
 				C0E1DA0EB601417B2879867C /* JudgeScreens.swift in Sources */,
 				0572F44B74958EFC08D944D0 /* MizanBriefingBuild.swift in Sources */,
+				D006D52378D8327049B62872 /* MizanGlanceBuild.swift in Sources */,
 				40BA603292DC4110C25040CB /* MizanModels.swift in Sources */,
 				9869B31079BC25ED79AA5454 /* MizanCompanion.swift in Sources */,
+				A852B2AA58A5C97057ED90DE /* MizanWidgetSync.swift in Sources */,
 				A7E1C0DE0000000000000001 /* MizanIntents.swift in Sources */,
 				122597A4689D4AE8ABCFBCDC /* MizanComponents.swift in Sources */,
 				A4E54D3D6659F8FB3B226D29 /* MizanNative.swift in Sources */,
@@ -780,6 +819,13 @@
 				45A124D2A376D7A1718E642D /* MizanWidgets.swift in Sources */,
 				454E18441C8ADDFFC1E3969C /* MizanBriefing.swift in Sources */,
 				6F4FCBA8158ABCC3E2342D48 /* MizanShared.swift in Sources */,
+				2CC1D361566986845878DC69 /* MizanGlanceFaces.swift in Sources */,
+				D3B1A48AD11956CBED258379 /* MizanGlanceArt.swift in Sources */,
+				D902C4EF4C0142E4ED9DFCCC /* MizanGlanceSource.swift in Sources */,
+				6F6129E07967F55E8126E14F /* MizanGlance.swift in Sources */,
+				0927CFFCFC436E89D8820BC9 /* GlanceKitVault.swift in Sources */,
+				99B0EE649F45D075E30DC5E2 /* GlanceKitClient.swift in Sources */,
+				7CAB1CD275A548ED6277A408 /* GlanceKitCore.swift in Sources */,
 				C0FFEE5A0000000000000003 /* MizanOpenIntents.swift in Sources */,
 				98F710E3FC2854CE021B51E5 /* LiveKitCore.swift in Sources */,
 				3C3896AD4AA339E2919FD85A /* LiveKitViews.swift in Sources */,

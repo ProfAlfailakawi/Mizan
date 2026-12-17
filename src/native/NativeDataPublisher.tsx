@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { IS_DEMO_SESSION, useAppStore } from '../lib/store';
 import { auth } from '../lib/firebase';
 import { installNativeLiveActivityBridge } from './nativeLiveActivity';
+import { installNativeWidgetBridge } from './nativeWidget';
 import { getCompetitionPolicy } from '../lib/competition-config';
 import { buildNativeSnapshot, stageOfStatus, type SnapshotExtras } from './nativeSnapshot';
 import { clearNativeData, registerNativeDataActions, setNativeDataPart } from './nativeData';
@@ -127,6 +128,18 @@ export function NativeDataPublisher({ ar }: { ar: boolean }) {
       const r = await fetch(path, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
       if (!r.ok) throw new Error(`HTTP_${r.status}`);
       return r.json().catch(() => ({}));
+    });
+  }, [followerSignedIn, currentUser.id]);
+
+  // Home Screen widgets: the app makes a read-only key and the page, which holds the session, enrolls it.
+  useEffect(() => {
+    if (!followerSignedIn) return;
+    return installNativeWidgetBridge(currentUser.id, async (body) => {
+      const user = auth.currentUser;
+      if (!user) throw new Error('IDENTITY_REQUIRED');
+      const token = await user.getIdToken();
+      const r = await fetch('/api/widget/enroll', { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(body), cache: 'no-store' });
+      if (!r.ok) throw new Error(`HTTP_${r.status}`);
     });
   }, [followerSignedIn, currentUser.id]);
 
