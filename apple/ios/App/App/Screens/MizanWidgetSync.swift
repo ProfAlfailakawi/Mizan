@@ -8,7 +8,7 @@ final class MizanWidgetSync {
     private static let ownerKey = "mizan.widget.owner"
     private static let deviceKey = "mizan.widget.device"
     /// The roles the server gives a key to (server/widget-reading.ts); others are renewed by the app only.
-    static let followers: Set<String> = ["participant", "judge", "head_judge", "comp_admin"]
+    static let followers: Set<String> = ["participant"]
 
     private let enrollment: GlanceEnrollment<MizanGlance>
     private var work: Task<Void, Never>?
@@ -55,6 +55,7 @@ final class MizanWidgetSync {
             WidgetCenter.shared.reloadAllTimelines()
         }
         UserDefaults.standard.set(owner, forKey: Self.ownerKey)
+        MizanWidgetWritten.mark()
         let glance = MizanGlance.make(from: data, now: readAt)
         var draw = false
         if fresh { draw = MizanCompetitionStore.save(MizanCompetitionCard.list(from: data), english: !s.ar, now: readAt) }
@@ -85,6 +86,7 @@ final class MizanWidgetSync {
     func forget() {
         generation += 1
         triedAt = nil
+        MizanWidgetWritten.mark()
         UserDefaults.standard.removeObject(forKey: Self.ownerKey)
         GlanceSource<MizanGlance>.mizan.vault.set(.reading, nil)
         MizanCompetitionStore.save([], english: false)

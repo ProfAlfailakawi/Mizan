@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import test from 'node:test';
 import { createWidgets, urgentReading, type WidgetAccess } from '../server/widget-reading';
 import type { LiveRepo } from '../server/live-activity-push';
+import { createTickCache } from '../server/tick-cache';
 import { widgetEnrollmentFrom } from '../src/native/nativeWidget';
 
 const ROOT = 'organizations/o1/competitions/c1';
@@ -31,17 +32,31 @@ function world() {
     assignedCommitteeId: 'k1', status: 'in_queue', finalScore: 93.5, ...extra,
   });
   person('p1', 1); person('p2', 2); person('p3', 3); person('p4', 4);
-  const grants = { manager: true, roles: new Map<string, string>() };
+  const grants = { roles: new Map<string, string>(), held: new Map<string, { role: string; organizationId: string } | null>() };
   const access: WidgetAccess = {
     roleNow: (uid, scope) => grants.roles.get(uid) ?? scope.role,
-    judgeKeys: (uid) => (grants.roles.get(uid) === 'none' ? [] : [uid]),
-    managerAllowed: () => grants.manager,
+    grantFor: (uid, competitionId) => grants.held.get(`${uid}/${competitionId}`),
+  };
+  const reads = { count: 0 };
+  const counted: LiveRepo = {
+    ...repo,
+    get: async (p) => { if (p.startsWith(ROOT)) reads.count++; return repo.get(p); },
+    queryEquals: async (c, e, l, a) => { if (c.startsWith(ROOT)) reads.count++; return repo.queryEquals(c, e, l, a); },
+  };
+  const cache = createTickCache(counted);
+  /** What the Live Activity tick reads for a committee with a card on it. */
+  const tick_ = async () => {
+    cache.drop(ROOT);
+    await cache.repo.get(ROOT);
+    await cache.repo.get(`${ROOT}/committees/k1`);
+    for (const id of ['p1', 'p2', 'p3', 'p4']) await cache.repo.get(`${ROOT}/participants/${id}`);
+    await cache.repo.queryEquals(`${ROOT}/participants`, { assignedCommitteeId: 'k1', status: 'in_queue' }, 400);
   };
   const sent: Array<[string, string]> = [];
   let clock = Date.parse('2027-01-13T08:00:00Z');
-  const widgets = createWidgets({ repo, access, env: {}, now: () => clock, send: async (kind, token) => { sent.push([kind, token]); return { sent: true }; } });
+  const widgets = createWidgets({ repo: counted, cache, access, env: {}, now: () => clock, send: async (kind, token) => { sent.push([kind, token]); return { sent: true }; } });
   const identity = (uid: string, role: string, email?: string) => ({ uid, role, email, organizationId: 'o1', competitionId: 'c1' });
-  return { docs, widgets, sent, grants, identity, tick: (ms: number) => { clock += ms; } };
+  return { docs, widgets, sent, grants, identity, reads, load: tick_, tick: (ms: number) => { clock += ms; } };
 }
 const body = (extra: Record<string, unknown> = {}) => ({ key: key(), deviceId: 'device-0001', language: 'ar', ...extra });
 
@@ -49,6 +64,7 @@ test('a participant reads their own turn and nothing about a person, number or s
   const w = world();
   const b = body({ participantId: 'p4' });
   assert.equal((await w.widgets.enroll(w.identity('u4', 'participant', 'p4@x.kw'), b)).status, 200);
+  await w.load();
   const answer = await w.widgets.snapshot(b.key, {});
   const reading = (answer.body as any).reading;
   assert.equal(reading.phase, 'queue');
@@ -66,10 +82,12 @@ test('a key opens only its own person, and a stranger gets none', async () => {
   assert.equal((await w.widgets.enroll(w.identity('u1', 'participant', 'p1@x.kw'), body({ participantId: 'p2' }))).status, 403);
   const b = body({ participantId: 'p1' });
   await w.widgets.enroll(w.identity('u1', 'participant', 'p1@x.kw'), b);
+  await w.load();
   assert.equal((await w.widgets.enroll(w.identity('u2', 'participant', 'p2@x.kw'), { ...body({ participantId: 'p2' }), key: b.key })).status, 403);
   assert.equal((await w.widgets.snapshot(key(), {})).status, 401);
   // The document now carries someone else: the key dies.
   w.docs.get(`${ROOT}/participants/p1`)!.email = 'other@x.kw';
+  await w.load();
   assert.equal((await w.widgets.snapshot(b.key, {})).status, 401);
 });
 
@@ -78,6 +96,7 @@ test('a withdrawn key and a deleted account are refused', async () => {
   const one = body({ participantId: 'p1' }), two = body({ participantId: 'p1', deviceId: 'device-0002' });
   await w.widgets.enroll(w.identity('u1', 'participant', 'p1@x.kw'), one);
   await w.widgets.enroll(w.identity('u1', 'participant', 'p1@x.kw'), two);
+  await w.load();
   await w.widgets.revoke(one.key);
   assert.equal((await w.widgets.snapshot(one.key, {})).status, 401);
   assert.equal((await w.widgets.snapshot(two.key, {})).status, 200);
@@ -85,20 +104,32 @@ test('a withdrawn key and a deleted account are refused', async () => {
   assert.equal((await w.widgets.snapshot(two.key, {})).status, 401);
 });
 
-test('a judge reads the committee count; a manager stops at the next request once the grant is withdrawn', async () => {
+test('a snapshot reads nothing of the competition: what the tick has not loaded is not answered', async () => {
   const w = world();
-  const judge = body(), manager = body();
-  await w.widgets.enroll(w.identity('judge1', 'judge'), judge);
-  const panel = ((await w.widgets.snapshot(judge.key, {})).body as any).reading;
-  assert.deepEqual([panel.phase, panel.done, panel.total, panel.waiting], ['panel', 7, 11, 4]);
-  assert.equal((await w.widgets.enroll(w.identity('boss', 'comp_admin'), manager)).status, 200);
-  const counts = ((await w.widgets.snapshot(manager.key, {})).body as any).reading;
-  assert.deepEqual([counts.phase, counts.panels, counts.waiting], ['manager', 1, 4]);
-  w.grants.manager = false;
-  assert.equal((await w.widgets.snapshot(manager.key, {})).status, 401);
-  assert.equal((await w.widgets.enroll(w.identity('boss', 'comp_admin'), body())).status, 403);
-  w.grants.roles.set('judge1', 'none');
-  assert.equal((await w.widgets.snapshot(judge.key, {})).status, 401);
+  const b = body({ participantId: 'p4' });
+  await w.widgets.enroll(w.identity('u4', 'participant', 'p4@x.kw'), b);
+  const enrolled = w.reads.count;
+  assert.equal(enrolled, 1);
+  assert.equal((await w.widgets.snapshot(b.key, {})).status, 503);
+  assert.equal(w.reads.count, enrolled);
+  await w.load();
+  const after = w.reads.count;
+  assert.equal((await w.widgets.snapshot(b.key, {})).status, 200);
+  assert.equal(w.reads.count, after);
+});
+
+test('the grant of the competition asked for decides, and judges and managers get no key', async () => {
+  const w = world();
+  assert.equal((await w.widgets.enroll(w.identity('judge1', 'judge'), body({ participantId: 'p1' }))).status, 403);
+  // The token names another role; the grant in this competition is a participant's.
+  w.grants.held.set('u1/c1', { role: 'participant', organizationId: 'o1' });
+  const b = body({ participantId: 'p1', competitionId: 'c1' });
+  assert.equal((await w.widgets.enroll({ ...w.identity('u1', 'comp_admin', 'p1@x.kw'), competitionId: 'other' }, b)).status, 200);
+  w.grants.held.set('u1/c9', null);
+  assert.equal((await w.widgets.enroll(w.identity('u1', 'participant', 'p1@x.kw'), body({ participantId: 'p1', competitionId: 'c9' }))).status, 403);
+  // Withdrawn: the next request stops, loaded or not.
+  w.grants.roles.set('u1', '');
+  assert.equal((await w.widgets.snapshot(b.key, {})).status, 401);
 });
 
 test('only a changed reading wakes a phone, at most once in fifteen minutes unless the turn is near', async () => {
@@ -106,16 +137,19 @@ test('only a changed reading wakes a phone, at most once in fifteen minutes unle
   const b = body({ participantId: 'p4' });
   await w.widgets.enroll(w.identity('u4', 'participant', 'p4@x.kw'), b);
   const token = 'a'.repeat(64);
+  await w.load();
   await w.widgets.snapshot(b.key, { push: token });
   const change = [{ organizationId: 'o1', competitionId: 'c1' }];
   await w.widgets.changed(change);
   assert.equal(w.sent.length, 0);
   w.docs.get(`${ROOT}/participants/p1`)!.status = 'tested';
+  await w.load();
   await w.widgets.changed(change);
   assert.deepEqual(w.sent, [['widgets', token]]);
   // Two ahead is a near turn: it does not wait.
   w.tick(60_000);
   w.docs.get(`${ROOT}/participants/p2`)!.status = 'tested';
+  await w.load();
   await w.widgets.changed(change);
   assert.equal(w.sent.length, 2);
   await w.widgets.changed([{ organizationId: 'o1', competitionId: 'other' }]);
@@ -126,7 +160,7 @@ test('urgency, the kill switch and the page bridge', async () => {
   assert.ok(urgentReading({ english: false, role: 'participant', phase: 'session', competition: '' }));
   assert.ok(!urgentReading({ english: false, role: 'participant', phase: 'queue', competition: '', ahead: 5 }));
   const { repo } = memory();
-  const off = createWidgets({ repo, env: { WIDGET_GLANCE: 'off' }, send: async () => ({ sent: true }), access: { roleNow: () => '', judgeKeys: () => [], managerAllowed: () => false } });
+  const off = createWidgets({ repo, cache: createTickCache(repo), env: { WIDGET_GLANCE: 'off' }, send: async () => ({ sent: true }), access: { roleNow: () => '', grantFor: () => undefined } });
   assert.equal((await off.snapshot(key(), {})).status, 503);
   const input = { account: 'a', key: 'f'.repeat(64), deviceId: 'device-0001', language: 'en', participantId: 'p1' };
   assert.ok(widgetEnrollmentFrom(input, 'a'));

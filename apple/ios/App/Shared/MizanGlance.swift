@@ -29,6 +29,18 @@ struct MizanGlance: Codable, Equatable, Sendable {
     var startDate: String? = nil
     var slot: String? = nil
 
+    /// The reading the previous version's widgets saved, so they do not go blank between the update and the first launch.
+    static func from(_ b: MizanBriefing) -> MizanGlance {
+        let english = !b.headline.unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) }
+        var g = MizanGlance(english: english, role: b.role, phase: "idle", competition: b.detail)
+        switch b.role == "participant" ? b.turn : nil {
+        case "in_queue": g.phase = "queue"; g.ahead = b.primary
+        case "in_session": g.phase = "session"
+        default: g.status = b.headline
+        }
+        return g
+    }
+
     /// While a turn or a committee is running; outside that the reading keeps for a day.
     var live: Bool { ["queue", "session", "panel", "manager"].contains(phase) }
     static let liveLimits = GlanceLimits(oldMinutes: 10, expiredMinutes: 30)

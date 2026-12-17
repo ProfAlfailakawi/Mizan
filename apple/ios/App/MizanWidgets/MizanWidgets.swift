@@ -40,7 +40,7 @@ struct MizanProvider: TimelineProvider {
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<MizanEntry>) -> Void) {
         Task {
-            let answer = await GlanceSource<MizanGlance>.mizan.refresh()
+            let answer = await GlanceSource<MizanGlance>.mizan.refreshAndTidy()
             let now = Date(), (glance, checkedAt) = Self.saved()
             let dates = GlanceSchedule.dates(now: now, updatedAt: glance == nil ? nil : checkedAt, limits: glance?.limits ?? MizanGlance.quietLimits)
             // A running turn looks again well before it would look old; a quiet day does not spend the budget.
@@ -50,6 +50,7 @@ struct MizanProvider: TimelineProvider {
     }
     static func saved() -> (MizanGlance?, Date) {
         if let s = GlanceSource<MizanGlance>.mizan.saved { return (s.reading, s.checkedAt) }
+        if !MizanWidgetWritten.done, let old = MizanShared.readBriefing() { return (MizanGlance.from(old), old.updatedAt) }
         return (nil, Date())
     }
     static var sample: MizanEntry {
@@ -65,7 +66,9 @@ struct MizanProvider: TimelineProvider {
 @available(iOS 26.0, *)
 struct MizanWidgetPush: WidgetPushHandler {
     func pushTokenDidChange(_ pushInfo: WidgetPushInfo, widgets: [WidgetInfo]) {
-        GlancePush.changed(pushInfo, source: GlanceSource<MizanGlance>.mizan)
+        let source = GlanceSource<MizanGlance>.mizan
+        source.vault.set(.push, text: pushInfo.token.map { String(format: "%02x", $0) }.joined())
+        Task { _ = await source.refreshAndTidy() }
     }
 }
 

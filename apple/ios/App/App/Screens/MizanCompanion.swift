@@ -49,7 +49,7 @@ final class MizanCompanion {
 
     /// The server's silent refresh (iOS 17 to 25).
     func refreshWidgets() async -> Bool {
-        guard case .reading? = await GlanceSource<MizanGlance>.mizan.refresh() else { return false }
+        guard case .reading? = await GlanceSource<MizanGlance>.mizan.refreshAndTidy() else { return false }
         WidgetCenter.shared.reloadAllTimelines()
         return true
     }

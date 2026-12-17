@@ -1,4 +1,5 @@
 import Foundation
+import WidgetKit
 
 extension GlanceSource where Reading == MizanGlance {
     /// The app and its widgets open the same drawer of the shared keychain group.
@@ -6,6 +7,25 @@ extension GlanceSource where Reading == MizanGlance {
         GlanceSource(vault: GlanceVault(service: MizanShared.service, accessGroup: MizanShared.accessGroup),
                      baseURL: URL(string: "https://mizan-quran.web.app")!, path: "/api/widget")
     }
+
+    /// `refresh`, and when the server refuses the key the competition list goes with it.
+    func refreshAndTidy() async -> GlanceAnswer<MizanGlance>? {
+        let answer = await refresh()
+        if case .refused? = answer {
+            MizanWidgetWritten.mark()
+            MizanCompetitionStore.save([], english: false)
+            WidgetCenter.shared.reloadTimelines(ofKind: "MizanCompetition")
+        }
+        return answer
+    }
+}
+
+/// Set once this version has written (or emptied) the widgets' drawer. Until then an updated app's widgets, not yet opened,
+/// show the reading the previous version saved.
+enum MizanWidgetWritten {
+    private static var vault: GlanceVault { GlanceVault(service: MizanShared.service + ".written", accessGroup: MizanShared.accessGroup) }
+    static func mark() { vault.set(.reading, Data([1])) }
+    static var done: Bool { vault.data(.reading) != nil }
 }
 
 /// The manager's competitions for the selectable widget, beside the reading in the same drawer.

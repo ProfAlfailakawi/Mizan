@@ -15,6 +15,7 @@ import { FileIdentityStore, registerIdentityLinkRoutes, revokeIdentityLinks, typ
 import { ALL_GOVERNANCE_ROLES, IdentityGovernanceRepository, operatorIdentityOrganizationId, type GovernanceRole, type ServerIdentity } from './server/identity-governance';
 import { NotificationCenterRepository, type NotificationTarget } from './server/notification-center';
 import { createApnsSender } from './server/apns-push';
+import { createTickCache } from './server/tick-cache';
 import { createWidgets, registerWidgetRoutes, widgetReadKey, type Widgets } from './server/widget-reading';
 import { createAndroidLiveFcmSender } from './server/live-activity-fcm';
 import { NativePushTokenStore, createNativePush, registerNativePushRoutes } from './server/native-push';
@@ -472,13 +473,14 @@ async function startServer() {
   // بطاقة ميزان على شاشة القفل تتحدّث من الخادم (APNs أو FCM عند تفعيل MIZAN_ANDROID_LIVE_FCM). بلا Firestore لا يعمل شيء.
   // Cloud Run لا يعطي المعالج إلا أثناء طلب، فيوقظ الإرسالَ حدثُ Firestore أو مهمّةُ النبض (/events و/heartbeat أدناه).
   const bookLiveHeartbeat=heartbeatBooker({accessToken:googleAccessToken});
-  let liveActivity:LiveActivityService|null=null;try{if(firestoreRepository){liveActivity=createLiveActivityService({repo:firestoreRepository,managerAllowed:(uid,org,comp)=>!!identityGovernance?.identityForUid(uid,comp)?.grants.some(g=>g.role==='comp_admin'&&g.organizationId===org&&g.competitionId===comp),sender:createApnsSender(),androidSender:createAndroidLiveFcmSender(),onRegistered:()=>{void bookLiveHeartbeat().catch(()=>undefined)},onAndroidRegistered:()=>{void liveActivity?.tick().catch(()=>undefined)},judgeKeys:uid=>{if(!identityGovernance)return [uid];const managed=identityGovernance.identityForUid(uid);if(!managed||!managed.grants.some(g=>g.role==='judge'||g.role==='head_judge'))return [];return [uid,managed.account.id,...managed.grants.map(g=>`judge-${g.id}`)]}})}}catch(err){console.error('Live Activity push disabled:',err)}
+  /* ما تقرؤه دورة النشاط المباشر يبقى دقائق، ومنه وحده تُجاب ودجت الشاشة الرئيسية: لا قراءة جديدة. */
+  const tickCache=firestoreRepository?createTickCache(firestoreRepository):null;
+  let liveActivity:LiveActivityService|null=null;try{if(tickCache){liveActivity=createLiveActivityService({repo:tickCache.repo,managerAllowed:(uid,org,comp)=>!!identityGovernance?.identityForUid(uid,comp)?.grants.some(g=>g.role==='comp_admin'&&g.organizationId===org&&g.competitionId===comp),sender:createApnsSender(),androidSender:createAndroidLiveFcmSender(),onRegistered:()=>{void bookLiveHeartbeat().catch(()=>undefined)},onAndroidRegistered:()=>{void liveActivity?.tick().catch(()=>undefined)},judgeKeys:uid=>{if(!identityGovernance)return [uid];const managed=identityGovernance.identityForUid(uid);if(!managed||!managed.grants.some(g=>g.role==='judge'||g.role==='head_judge'))return [];return [uid,managed.account.id,...managed.grants.map(g=>`judge-${g.id}`)]}})}}catch(err){console.error('Live Activity push disabled:',err)}
   /* ودجت الشاشة الرئيسية (apple/GlanceKit): مفتاح قراءة فقط لكل جهاز، وصلاحيته تُفحص عند كل قراءة. */
-  let widgets:Widgets|null=null;try{if(firestoreRepository){const widgetApns=createApnsSender();widgets=createWidgets({repo:firestoreRepository,
+  let widgets:Widgets|null=null;try{if(firestoreRepository&&tickCache){const widgetApns=createApnsSender();widgets=createWidgets({repo:firestoreRepository,cache:tickCache,
     access:{
-      roleNow:(uid,scope)=>{if(tenantByOrganizationId(scope.organizationId)?.status==='suspended')return '';const managed=identityGovernance?.identityForUid(uid,scope.competitionId);if(managed)return managed.grant.role;/* بلا منحة محكومة: المتسابق وحده تثبته وثيقتُه. */return scope.role==='participant'||!identityGovernance?scope.role:''},
-      judgeKeys:uid=>{if(!identityGovernance)return [uid];const managed=identityGovernance.identityForUid(uid);if(!managed||!managed.grants.some(g=>g.role==='judge'||g.role==='head_judge'))return [];return [uid,managed.account.id,...managed.grants.map(g=>`judge-${g.id}`)]},
-      managerAllowed:(uid,org,comp)=>!!identityGovernance?.identityForUid(uid,comp)?.grants.some(g=>g.role==='comp_admin'&&g.organizationId===org&&g.competitionId===comp),
+      roleNow:(uid,scope)=>{if(tenantByOrganizationId(scope.organizationId)?.status==='suspended')return '';const managed=identityGovernance?.identityForUid(uid,scope.competitionId);if(managed)return managed.grant.role;/* بلا منحة محكومة: المتسابق وحده تثبته وثيقتُه. */return scope.role},
+      grantFor:(uid,comp)=>{if(!identityGovernance?.identityForUid(uid))return undefined;const g=identityGovernance.identityForUid(uid,comp)?.grant;return g&&g.competitionId===comp?{role:g.role,organizationId:g.organizationId}:null},
     },
     send:async(kind,token)=>{const r=await widgetApns.sendWidgetRefresh(token,kind);return {sent:r.ok,dead:r.gone,reason:r.skipped?'APNS_NOT_CONFIGURED':r.error}}})}}catch(err){console.error('Widgets disabled:',err)}
   // التغيّرات تتجمّع حتى الدورة التالية، فلا تضيع دورةٌ ولا تتكرّر.
@@ -489,11 +491,13 @@ async function startServer() {
     if(!liveActivity?.configured())return;
     const changes=[...liveChanges.values()];liveChanges.clear();
     const full=liveFullScan||!changes.length;liveFullScan=false;
-    await widgets?.changed(changes).catch(err=>console.warn('[Widgets] dispatch failed:',err instanceof Error?err.message:err));
+    for(const c of changes)tickCache?.drop(`organizations/${c.organizationId}/competitions/${c.competitionId}`);
     const report=await liveActivity.tick({changes,only:!full});
     // A run already under way (or a failed read) leaves the changes for the delivery that follows the 503.
     if(report.skipped||report.failed){for(const c of changes)liveChanges.set(`${c.organizationId}/${c.competitionId}`,c);if(full)liveFullScan=true;throw new Error('LIVE_ACTIVITY_RETRY')}
     if(report.alive>0)await bookLiveHeartbeat();
+    /* الودجت بعد البطاقات وداخل الطلب نفسه، ومهلتها قصيرة فلا تؤخّر الدورة. */
+    await Promise.race([widgets?.changed(changes).catch(err=>console.warn('[Widgets] dispatch failed:',err instanceof Error?err.message:err)),new Promise(done=>setTimeout(done,3_000).unref?.())]);
   },20_000);
   const liveTimer=setInterval(()=>{if(liveActivity?.configured()){liveFullScan=true;void runLiveDispatch().catch(()=>undefined)}},Number(process.env.MIZAN_LIVE_ACTIVITY_POLL_MS||LIVE_POLL_MS));liveTimer.unref?.();
 
@@ -1101,7 +1105,7 @@ async function startServer() {
   const liveActivityOpenRateLimit:RequestHandler=rateLimit({windowMs:10*60_000,limit:Number(process.env.MIZAN_LIVE_ACTIVITY_OPEN_RATE_LIMIT_MAX||600),standardHeaders:'draft-7',legacyHeaders:false,message:{code:'RATE_LIMITED'},skip:()=>rateLimiterIsGlobal});
   registerLiveActivityRoutes(app,{requireFollower:requireFirebaseRoles(['participant','judge','head_judge','comp_admin']),rateLimit:liveActivityRateLimit,openRateLimit:liveActivityOpenRateLimit,service:()=>liveActivity});
   const widgetLimit=(limit:number,key:(req:any)=>string)=>rateLimit({windowMs:60*60_000,limit,standardHeaders:'draft-7',legacyHeaders:false,keyGenerator:key,message:{code:'RATE_LIMITED'},skip:()=>rateLimiterIsGlobal,validate:{keyGeneratorIpFallback:false}});
-  registerWidgetRoutes(app,{requireFollower:requireFirebaseRoles(['participant','judge','head_judge','comp_admin']),
+  registerWidgetRoutes(app,{requireFollower:requireFirebaseRoles(['participant','judge','head_judge','comp_admin']),/* الدور الحاسم دور المنحة في المسابقة المطلوبة (enroll). */
     enrollLimit:widgetLimit(30,req=>String(req.mizanIdentity?.uid||ipKeyGenerator(req.ip||''))),
     readLimit:widgetLimit(120,req=>widgetReadKey(req.headers.authorization)||ipKeyGenerator(req.ip||'')),
     openLimit:liveActivityOpenRateLimit,widgets:()=>widgets});

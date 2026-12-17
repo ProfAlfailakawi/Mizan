@@ -49,6 +49,14 @@ final class MizanGlanceTests: XCTestCase {
         XCTAssertNil(MizanGlanceState.of(g, checkedAt: now, now: now.addingTimeInterval(49 * 3600)).current)
     }
 
+    func testTheOldSavedReadingStillShows() {
+        var b = MizanBriefing(account: "u1", role: "participant", updatedAt: now, headline: "دورك بعد 2", detail: "مسابقة", primary: 2, primaryLabel: "قبلك",
+                              secondary: 0, secondaryLabel: "", destination: "journey", turn: "in_queue")
+        XCTAssertEqual(MizanGlanceWords.headline(.from(b)), "دورك بعد 2")
+        b.role = "judge"; b.turn = nil; b.headline = "اختبرت 3"
+        XCTAssertEqual(MizanGlanceWords.headline(.from(b)), "اختبرت 3")
+    }
+
     func testTheChosenCompetitionFallsBackToAutomatic() {
         let list = [MizanCompetitionCard(id: "a", name: "أ", status: "completed", venue: "", startDate: "", day: 0, days: 0, current: true),
                     MizanCompetitionCard(id: "b", name: "ب", status: "live", venue: "", startDate: "", day: 1, days: 2, current: false)]
