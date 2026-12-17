@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gw_now_name">My turn</string>
+    <string name="gw_now_description">How many are before you and the expected time.</string>
+    <string name="gw_next_name">Next for me</string>
+    <string name="gw_next_description">The competition, the day, the committee and the hall.</string>
+    <string name="gw_sample_kicker">Before you</string>
+    <string name="gw_sample_competition">Quran competition</string>
+    <string name="gw_sample_day">Day 2 of 4</string>
+</resources>

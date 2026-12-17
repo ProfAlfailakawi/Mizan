@@ -6,6 +6,8 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.webkit.WebView;
 import com.getcapacitor.BridgeActivity;
+import kw.edu.glancekit.GlanceKit;
+import kw.edu.glancekit.GlancePlugin;
 
 public class MainActivity extends BridgeActivity {
 
@@ -16,8 +18,15 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(MizanLiveFcmPlugin.class);
         registerPlugin(NavShortcutsPlugin.class);
+        registerPlugin(GlancePlugin.class);
         super.onCreate(savedInstanceState);
         if (savedInstanceState == null) openAppLink(getIntent());
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        GlanceKit.requestRefresh(this);
     }
 
     @Override

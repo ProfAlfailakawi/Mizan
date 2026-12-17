@@ -57,6 +57,20 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+        <!-- Home Screen widgets (GlanceKit). -->
+        <meta-data android:name="kw.edu.glancekit.app" android:value="kw.edu.mizan.app.MizanGlanceApp" />
+        <receiver android:name=".MizanNowWidget" android:exported="false" android:label="@string/gw_now_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_mizan_now_info" />
+        </receiver>
+        <receiver android:name=".MizanNextWidget" android:exported="false" android:label="@string/gw_next_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_mizan_next_info" />
+        </receiver>
     </application>
 
     <!-- Permissions -->

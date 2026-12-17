@@ -13,6 +13,7 @@ import { incidentTitle } from '../lib/incident-language';
 import { reviewReasonLabel } from '../lib/ui-language';
 import { isAppleNativeShell } from '../lib/appleNativeShell';
 import { androidLiveFcmPlugin } from './androidLiveActivity';
+import { androidGlancePlugin, enrollGlance } from './androidWidgets';
 
 /*
  * ينشر للغلاف الأصلي لقطة القراءة (nativeSnapshot.ts) للدور الداخل. بلا واجهة. داخل تطبيق Apple فقط،
@@ -142,6 +143,19 @@ export function NativeDataPublisher({ ar }: { ar: boolean }) {
       if (!r.ok) throw new Error(`HTTP_${r.status}`);
     });
   }, [followerSignedIn, currentUser.id]);
+
+  // Android Home Screen widgets (participant only, as the server answers). The wipe on sign-out lives in App, always mounted.
+  const glanceReady = !IS_DEMO_SESSION && currentUser.role === 'participant' && !!mine?.id && !!competition?.id;
+  useEffect(() => {
+    if (!glanceReady || !androidGlancePlugin()) return;
+    const give = () => {
+      if (document.visibilityState === 'visible') void enrollGlance(auth, currentUser.id, { competitionId: competition.id, participantId: mine!.id, language: ar ? 'ar' : 'en' });
+    };
+    give();
+    // A widget placed while the app was in the background gets its key on the way back.
+    document.addEventListener('visibilitychange', give);
+    return () => document.removeEventListener('visibilitychange', give);
+  }, [glanceReady, currentUser.id, competition?.id, mine?.id, ar]);
 
   // Android asks for notification permission only after the server has explicitly enabled FCM.
   // The bearer token is the signed-in user's Firebase session; token values never enter logs.

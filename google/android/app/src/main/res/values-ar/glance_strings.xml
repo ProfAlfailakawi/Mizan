@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="gw_now_name">دوري الآن</string>
+    <string name="gw_now_description">كم قبلك والوقت المتوقع.</string>
+    <string name="gw_next_name">موعدي</string>
+    <string name="gw_next_description">المسابقة واليوم واللجنة والقاعة.</string>
+    <string name="gw_sample_kicker">قبلك</string>
+    <string name="gw_sample_competition">مسابقة القرآن الكريم</string>
+    <string name="gw_sample_day">اليوم 2 من 4</string>
+</resources>

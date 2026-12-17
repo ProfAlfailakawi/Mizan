@@ -5,6 +5,8 @@ import { createWidgets, urgentReading, type WidgetAccess } from '../server/widge
 import type { LiveRepo } from '../server/live-activity-push';
 import { createTickCache } from '../server/tick-cache';
 import { widgetEnrollmentFrom } from '../src/native/nativeWidget';
+import { enrollGlance, watchGlanceAccount } from '../src/native/androidWidgets';
+import { readFileSync } from 'node:fs';
 
 const ROOT = 'organizations/o1/competitions/c1';
 const key = () => Buffer.from(randomBytes(32)).toString('hex');
@@ -53,10 +55,11 @@ function world() {
     await cache.repo.queryEquals(`${ROOT}/participants`, { assignedCommitteeId: 'k1', status: 'in_queue' }, 400);
   };
   const sent: Array<[string, string]> = [];
+  const nudged: string[] = [];
   let clock = Date.parse('2027-01-13T08:00:00Z');
-  const widgets = createWidgets({ repo: counted, cache, access, env: {}, now: () => clock, send: async (kind, token) => { sent.push([kind, token]); return { sent: true }; } });
+  const widgets = createWidgets({ repo: counted, cache, access, env: {}, now: () => clock, sendFcm: async (token) => { nudged.push(token); return { sent: true }; }, send: async (kind, token) => { sent.push([kind, token]); return { sent: true }; } });
   const identity = (uid: string, role: string, email?: string) => ({ uid, role, email, organizationId: 'o1', competitionId: 'c1' });
-  return { docs, widgets, sent, grants, identity, reads, load: tick_, tick: (ms: number) => { clock += ms; } };
+  return { docs, widgets, sent, nudged, grants, identity, reads, load: tick_, tick: (ms: number) => { clock += ms; } };
 }
 const body = (extra: Record<string, unknown> = {}) => ({ key: key(), deviceId: 'device-0001', language: 'ar', ...extra });
 
@@ -165,4 +168,36 @@ test('urgency, the kill switch and the page bridge', async () => {
   const input = { account: 'a', key: 'f'.repeat(64), deviceId: 'device-0001', language: 'en', participantId: 'p1' };
   assert.ok(widgetEnrollmentFrom(input, 'a'));
   assert.equal(widgetEnrollmentFrom(input, 'b'), null);
+});
+
+test('an Android widget is nudged over FCM, and its sample reading is the shape the server builds', async () => {
+  const w = world();
+  const b = body({ participantId: 'p4' });
+  await w.widgets.enroll(w.identity('u4', 'participant', 'p4@x.kw'), b);
+  const fcm = 'f'.repeat(152);
+  // Not loaded yet: the token is still kept.
+  assert.equal((await w.widgets.snapshot(b.key, { fcm })).status, 503);
+  await w.load();
+  const reading = ((await w.widgets.snapshot(b.key, { fcm })).body as any).reading;
+  const fixture = JSON.parse(readFileSync('tests/fixtures/mizan-glance-reading.json', 'utf8'));
+  for (const name of Object.keys(fixture)) if (name !== 'startDate') assert.ok(name in reading, name);
+  w.docs.get(`${ROOT}/participants/p1`)!.status = 'tested';
+  await w.load();
+  await w.widgets.changed([{ organizationId: 'o1', competitionId: 'c1' }]);
+  assert.deepEqual(w.nudged, [fcm]);
+  assert.equal(w.sent.length, 0);
+});
+
+test('the Android page gives the key only for the account signed in, and wipes it on a switch or sign-out', async () => {
+  const calls: string[] = [];
+  const glance = { enroll: async (o: any) => { calls.push(`enroll ${o.owner} ${o.proof.participantId}`); }, clear: async () => { calls.push('clear'); } };
+  let next: (user: { uid: string } | null) => void = () => {};
+  watchGlanceAccount((listener) => { next = listener; return () => {}; }, glance);
+  const auth = { currentUser: { uid: 'a', getIdToken: async () => 't' } };
+  next(auth.currentUser);
+  await enrollGlance(auth, 'a', { participantId: 'p1' }, glance);
+  await enrollGlance(auth, 'b', { participantId: 'p2' }, glance);
+  next({ uid: 'b' });
+  next(null);
+  assert.deepEqual(calls, ['enroll a p1', 'clear', 'clear']);
 });
