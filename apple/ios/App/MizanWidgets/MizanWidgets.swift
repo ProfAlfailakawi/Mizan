@@ -8,8 +8,12 @@ import ActivityKit
 @main
 struct MizanWidgetsBundle: WidgetBundle {
     var body: some Widget {
-        if #available(iOS 17.0, *) { MizanQuickAccessWidget() }
         MizanNowWidget()
+        if #available(iOS 17.0, *) {
+            MizanQuickAccessWidget()
+            MizanCarWidget()
+            MizanCompetitionWidget()
+        }
         if #available(iOS 16.2, *) { MizanCompetitionLiveActivity() }
         if #available(iOS 18.0, *) {
             MizanNowControl()
@@ -20,160 +24,323 @@ struct MizanWidgetsBundle: WidgetBundle {
 
 struct MizanEntry: TimelineEntry {
     let date: Date
-    let briefing: MizanBriefing?
+    let state: MizanGlanceState
+    var relevance: TimelineEntryRelevance? {
+        guard case .reading(let g, .fresh, _) = state, g.relevance > 0 else { return nil }
+        return TimelineEntryRelevance(score: g.relevance)
+    }
+    var link: URL { MizanLink.url(state.glance?.destination ?? "n.alerts") }
 }
 
 struct MizanProvider: TimelineProvider {
-    func placeholder(in context: Context) -> MizanEntry { MizanEntry(date: Date(), briefing: Self.sample) }
+    func placeholder(in context: Context) -> MizanEntry { Self.sample }
     func getSnapshot(in context: Context, completion: @escaping (MizanEntry) -> Void) {
-        completion(MizanEntry(date: Date(), briefing: MizanShared.readBriefing() ?? (context.isPreview ? Self.sample : nil)))
+        let now = Date(), (glance, checkedAt) = Self.saved()
+        completion(glance == nil && context.isPreview ? Self.sample : MizanEntry(date: now, state: .of(glance, checkedAt: checkedAt, now: now)))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<MizanEntry>) -> Void) {
-        let now = Date()
-        completion(Timeline(entries: [MizanEntry(date: now, briefing: MizanShared.readBriefing())], policy: .after(now.addingTimeInterval(30 * 60))))
+        Task {
+            let answer = await GlanceSource<MizanGlance>.mizan.refreshAndTidy()
+            let now = Date(), (glance, checkedAt) = Self.saved()
+            let dates = GlanceSchedule.dates(now: now, updatedAt: glance == nil ? nil : checkedAt, limits: glance?.limits ?? MizanGlance.quietLimits)
+            // A running turn looks again well before it would look old; a quiet day does not spend the budget.
+            let next = glance?.live == true ? now.addingTimeInterval(9 * 60) : GlanceSchedule.reload(now: now, active: false, failed: answer == .failed)
+            completion(Timeline(entries: dates.map { MizanEntry(date: $0, state: .of(glance, checkedAt: checkedAt, now: $0)) }, policy: .after(next)))
+        }
     }
-    static let sample = MizanBriefing(account: "", role: "participant", updatedAt: Date(), headline: "قبلك 3 في الطابور",
-                                      detail: "انتظار تقريبي 24 دقيقة", primary: 1, primaryLabel: "تنبيه جديد", secondary: 3, secondaryLabel: "قبلك", destination: "journey")
+    static func saved() -> (MizanGlance?, Date) {
+        if let s = GlanceSource<MizanGlance>.mizan.saved { return (s.reading, s.checkedAt) }
+        if !MizanWidgetWritten.done, let old = MizanShared.readBriefing() { return (MizanGlance.from(old), old.updatedAt) }
+        return (nil, Date())
+    }
+    static var sample: MizanEntry {
+        let english = Locale.preferredLanguages.first?.hasPrefix("ar") != true
+        let g = MizanGlance(english: english, role: "participant", phase: "queue", competition: english ? "Quran competition" : "مسابقة القرآن الكريم",
+                            ahead: 3, expectedAt: Int(Date().timeIntervalSince1970) + 1500, committee: english ? "Committee B" : "اللجنة الثانية",
+                            hall: english ? "Main hall" : "القاعة الكبرى", day: 2, days: 4)
+        return MizanEntry(date: Date(), state: .reading(g, age: .fresh, checkedAt: Date()))
+    }
 }
 
-struct MizanNowWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "MizanNow", provider: MizanProvider()) { entry in
-            MizanNowView(entry: entry).widgetURL(MizanLink.url(entry.briefing?.destination ?? "n.alerts"))
-        }
-        .configurationDisplayName("ميزان")
-        .description("أين وصلتَ الآن: دورك أو لجنتك أو مسابقتك.")
-        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline, .accessoryCircular])
-        .accountCarPlayPolicy()
+/// iOS 26 and later: the system hands the widgets their own push token; the next reading carries it to the server.
+@available(iOS 26.0, *)
+struct MizanWidgetPush: WidgetPushHandler {
+    func pushTokenDidChange(_ pushInfo: WidgetPushInfo, widgets: [WidgetInfo]) {
+        let source = GlanceSource<MizanGlance>.mizan
+        source.vault.set(.push, text: pushInfo.token.map { String(format: "%02x", $0) }.joined())
+        Task { _ = await source.refreshAndTidy() }
     }
+}
+
+extension WidgetConfiguration {
+    func mizanPush() -> some WidgetConfiguration {
+        if #available(iOS 26.0, *) { return pushHandler(MizanWidgetPush.self) }
+        return self
+    }
+}
+
+private struct MizanGround: View {
+    @Environment(\.colorScheme) private var scheme
+    var body: some View { LinearGradient(colors: MizanInk.of(scheme, plain: false).ground, startPoint: .top, endPoint: .bottom) }
 }
 
 private extension View {
     /// iOS 17+: containerBackground لكل الأحجام (شفاف لشاشة القفل). iOS 16: خلفية مع حشوة للأحجام الرئيسية فقط.
-    @ViewBuilder func fieldBackground(_ family: WidgetFamily) -> some View {
+    @ViewBuilder func fieldBackground(_ family: WidgetFamily, padding: CGFloat = 14) -> some View {
         let isAccessory = family == .accessoryRectangular || family == .accessoryInline || family == .accessoryCircular
         if #available(iOS 17.0, *) {
             if isAccessory { self.containerBackground(for: .widget) { Color.clear } }
-            else { self.containerBackground(for: .widget) { MizanPalette.field } }
+            else { self.containerBackground(for: .widget) { MizanGround() } }
         } else {
-            if isAccessory { self } else { self.padding(14).background(MizanPalette.field) }
+            if isAccessory { self } else { self.padding(padding).background(MizanGround()) }
         }
+    }
+}
+
+/// «أين دوري؟» (the kind stays, so a widget already on a Home Screen stays too).
+struct MizanNowWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "MizanNow", provider: MizanProvider()) { entry in
+            MizanNowView(entry: entry).widgetURL(entry.link)
+        }
+        .configurationDisplayName("دوري الآن")
+        .description("كم قبلك، أو تقدّم لجنتك، أو لجان المسابقة العاملة.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryRectangular, .accessoryInline, .accessoryCircular])
+        .accountCarPlayPolicy()
+        .mizanPush()
     }
 }
 
 struct MizanNowView: View {
     let entry: MizanEntry
     @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetRenderingMode) private var mode
+
+    private var en: Bool { entry.state.english }
 
     var body: some View {
         Group {
             switch family {
-            case .accessoryInline: inline
+            case .accessoryInline: Label(entry.state.current.map(MizanGlanceWords.headline) ?? (en ? "Mizan" : "ميزان"), systemImage: "scalemass")
             case .accessoryCircular: circular
             case .accessoryRectangular: rectangular
-            case .systemMedium: medium
-            default: small
+            case .systemMedium:
+                MizanNowFace(state: entry.state, wide: true, plain: mode != .fullColor, actions: buttons)
+            default: MizanNowFace(state: entry.state, plain: mode != .fullColor)
             }
         }
-        .environment(\.layoutDirection, .rightToLeft)
-        // Queue position and status are about one person: redacted when the widget sits on the Lock Screen.
-        .privacySensitive()
+        .environment(\.layoutDirection, en ? .leftToRight : .rightToLeft)
+        // A turn and a committee are one person's own: redacted when the widget sits on a locked screen.
+        .privacySensitive(entry.state != .empty)
         .fieldBackground(family)
     }
 
-    private var inline: some View {
-        if let b = entry.briefing { Text(b.headline) } else { Text("ميزان") }
+    private var buttons: AnyView? {
+        if #available(iOS 17.0, *) { return AnyView(MizanWidgetButtons(glance: entry.state.glance)) }
+        return nil
     }
 
-    private var circular: some View {
-        ZStack {
-            AccessoryWidgetBackground()
-            VStack(spacing: 0) {
-                Text("\(entry.briefing?.primary ?? 0)").font(.title3.weight(.bold).monospacedDigit())
-                Image(systemName: "bell").font(.caption2)
+    @ViewBuilder private var circular: some View {
+        let g = entry.state.old ? nil : entry.state.current
+        if let g, g.phase == "panel", let total = g.total, total > 0 {
+            Gauge(value: Double(min(g.done ?? 0, total)), in: 0...Double(total)) { Image(systemName: "scalemass") } currentValueLabel: { Text(verbatim: "\(g.done ?? 0)") }
+                .gaugeStyle(.accessoryCircularCapacity).widgetAccentable()
+                .accessibilityLabel(Text(verbatim: MizanGlanceWords.headline(g)))
+        } else {
+            ZStack {
+                AccessoryWidgetBackground()
+                if let g, g.phase == "queue" || g.phase == "manager" {
+                    VStack(spacing: 0) {
+                        Text(verbatim: "\(g.phase == "queue" ? g.ahead ?? 0 : g.panels ?? 0)").font(.title2.weight(.bold).monospacedDigit()).widgetAccentable()
+                        Text(g.phase == "queue" ? (en ? "ahead" : "قبلك") : (en ? "live" : "لجان")).font(.caption2)
+                    }
+                } else {
+                    Image(systemName: g?.phase == "session" ? "person.wave.2" : "scalemass").font(.title3).widgetAccentable()
+                }
             }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: g.map(MizanGlanceWords.headline) ?? (en ? "Mizan" : "ميزان")))
         }
     }
 
     private var rectangular: some View {
         VStack(alignment: .leading, spacing: 2) {
-            if let b = entry.briefing {
-                Text("ميزان").font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
-                Text(b.headline).font(.headline).lineLimit(2)
-                if !b.detail.isEmpty { Text(b.detail).font(.caption).lineLimit(1) }
-            } else { Text("افتح ميزان").font(.headline) }
+            if let g = entry.state.current {
+                Text(MizanGlanceWords.headline(g)).font(.headline).lineLimit(1).minimumScaleFactor(0.7).widgetAccentable()
+                let support = MizanGlanceWords.support(g)
+                if !support.isEmpty { Text(support).font(.caption).lineLimit(1).minimumScaleFactor(0.8) }
+                if entry.state.old { Text(en ? "May be out of date" : "ممكن تغيّر").font(.caption2).foregroundStyle(.secondary) }
+                else if !g.competition.isEmpty { Text(g.competition).font(.caption2).foregroundStyle(.secondary).lineLimit(1) }
+            } else {
+                Text(entry.state == .empty ? (en ? "Open Mizan" : "افتح ميزان") : MizanGlanceWords.openApp(en)).font(.headline).lineLimit(2).minimumScaleFactor(0.8)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+}
 
-    private var small: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Label("ميزان", systemImage: "scalemass").font(.caption.weight(.semibold)).foregroundStyle(MizanPalette.gold)
-            Spacer(minLength: 0)
-            if let b = entry.briefing {
-                Text(b.headline).font(.headline).foregroundStyle(.white).lineLimit(3)
-                if !b.detail.isEmpty { Text(b.detail).font(.caption).foregroundStyle(.white.opacity(0.8)).lineLimit(2) }
-                if b.primary > 0 { Text("\(b.primary) \(b.primaryLabel)").font(.caption2.weight(.semibold)).foregroundStyle(MizanPalette.gold).lineLimit(1) }
-            } else { Text("افتح ميزان").font(.headline).foregroundStyle(.white) }
+/// «ما موعدي القادم؟» (the kind stays).
+@available(iOS 17.0, *)
+struct MizanQuickAccessWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "MizanQuickAccess", provider: MizanProvider()) { entry in
+            MizanAppointmentView(entry: entry).widgetURL(entry.link)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        .configurationDisplayName("موعدي القادم")
+        .description("المسابقة واليوم واللجنة والقاعة.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .accountCarPlayPolicy()
+        .mizanPush()
     }
+}
 
-    private var medium: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 14) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Label("ميزان", systemImage: "scalemass").font(.caption.weight(.semibold)).foregroundStyle(MizanPalette.gold)
-                    Spacer(minLength: 0)
-                    if let b = entry.briefing {
-                        Text(b.headline).font(.title3.weight(.bold)).foregroundStyle(.white).lineLimit(2)
-                        if !b.detail.isEmpty { Text(b.detail).font(.caption).foregroundStyle(.white.opacity(0.8)).lineLimit(hasButtons ? 1 : 2) }
-                    } else { Text("افتح ميزان").font(.title3.weight(.bold)).foregroundStyle(.white) }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if let b = entry.briefing {
-                    VStack(alignment: .leading, spacing: 10) {
-                        stat(b.primary, b.primaryLabel)
-                        if !b.secondaryLabel.isEmpty { stat(b.secondary, b.secondaryLabel) }
-                    }
-                    .frame(width: 112, alignment: .leading)
-                }
-            }
-            if #available(iOS 17.0, *) { MizanWidgetButtons(briefing: entry.briefing) }
-        }
+@available(iOS 17.0, *)
+private struct MizanAppointmentView: View {
+    let entry: MizanEntry
+    @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetRenderingMode) private var mode
+    var body: some View {
+        MizanAppointmentFace(state: entry.state, size: family == .systemSmall ? .small : family == .systemLarge ? .large : .medium, plain: mode != .fullColor,
+                             actions: family == .systemLarge ? AnyView(MizanWidgetButtons(glance: entry.state.glance)) : nil)
+            .privacySensitive(entry.state != .empty)
+            .fieldBackground(family)
     }
+}
 
-    private var hasButtons: Bool { if #available(iOS 17.0, *) { return true } else { return false } }
-
-    private func stat(_ n: Int, _ label: String) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            Text("\(n)").font(.title2.weight(.bold).monospacedDigit()).foregroundStyle(n > 0 ? MizanPalette.gold : .white)
-            Text(label).font(.caption2).foregroundStyle(.white.opacity(0.75)).lineLimit(2)
+/// For CarPlay's widget screen: how many are before you and the expected time.
+@available(iOS 17.0, *)
+struct MizanCarWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "MizanCar", provider: MizanProvider()) { entry in
+            MizanCarView(entry: entry).widgetURL(entry.link)
         }
+        .configurationDisplayName("دوري في السيارة")
+        .description("كم قبلك والوقت المتوقع، برقم كبير.")
+        .supportedFamilies([.systemSmall])
+        .mizanPush()
+    }
+}
+
+@available(iOS 17.0, *)
+private struct MizanCarView: View {
+    let entry: MizanEntry
+    @Environment(\.widgetRenderingMode) private var mode
+    var body: some View {
+        MizanCarFace(state: entry.state, plain: mode != .fullColor).privacySensitive(entry.state != .empty).fieldBackground(.systemSmall)
+    }
+}
+
+// MARK: - «مسابقة محددة» (iOS 17, the manager of more than one competition)
+
+@available(iOS 17.0, *)
+struct MizanCompetitionEntity: AppEntity {
+    static var typeDisplayRepresentation: TypeDisplayRepresentation { "مسابقة" }
+    static var defaultQuery = MizanCompetitionQuery()
+    var id: String
+    var name: String
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
+    static var all: [MizanCompetitionEntity] {
+        [MizanCompetitionEntity(id: "", name: "تلقائي")] + (MizanCompetitionStore.load()?.list ?? []).map { MizanCompetitionEntity(id: $0.id, name: $0.name) }
+    }
+}
+
+@available(iOS 17.0, *)
+struct MizanCompetitionQuery: EntityQuery {
+    func entities(for identifiers: [String]) async throws -> [MizanCompetitionEntity] {
+        // A competition that is gone keeps its id, so the widget can say it fell back to automatic.
+        identifiers.map { id in MizanCompetitionEntity.all.first { $0.id == id } ?? MizanCompetitionEntity(id: id, name: "غير متاحة") }
+    }
+    func suggestedEntities() async throws -> [MizanCompetitionEntity] { MizanCompetitionEntity.all }
+    func defaultResult() async -> MizanCompetitionEntity? { MizanCompetitionEntity.all.first }
+}
+
+@available(iOS 17.0, *)
+struct MizanCompetitionIntent: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource = "مسابقة محددة"
+    @Parameter(title: "المسابقة") var competition: MizanCompetitionEntity?
+}
+
+@available(iOS 17.0, *)
+struct MizanCompetitionEntry: TimelineEntry {
+    let date: Date
+    var card: MizanCompetitionCard?
+    var english = false
+    var lost = false
+    var age: GlanceAge = .fresh
+    var checkedAt = Date()
+}
+
+@available(iOS 17.0, *)
+struct MizanCompetitionProvider: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> MizanCompetitionEntry {
+        MizanCompetitionEntry(date: Date(), card: MizanCompetitionCard(id: "a", name: "مسابقة القرآن الكريم", status: "live", venue: "القاعة الكبرى", startDate: "", day: 2, days: 4, current: true))
+    }
+    func snapshot(for configuration: MizanCompetitionIntent, in context: Context) async -> MizanCompetitionEntry {
+        let e = entry(configuration, at: Date())
+        return e.card == nil && context.isPreview ? placeholder(in: context) : e
+    }
+    func timeline(for configuration: MizanCompetitionIntent, in context: Context) async -> Timeline<MizanCompetitionEntry> {
+        let now = Date(), saved = MizanCompetitionStore.load()
+        let dates = GlanceSchedule.dates(now: now, updatedAt: saved?.savedAt, limits: MizanGlance.quietLimits)
+        return Timeline(entries: dates.map { entry(configuration, at: $0) }, policy: .after(GlanceSchedule.reload(now: now, active: false)))
+    }
+    private func entry(_ configuration: MizanCompetitionIntent, at date: Date) -> MizanCompetitionEntry {
+        guard let saved = MizanCompetitionStore.load() else { return MizanCompetitionEntry(date: date) }
+        let picked = MizanCompetitionCard.pick(configuration.competition?.id, from: saved.list)
+        return MizanCompetitionEntry(date: date, card: picked.card, english: saved.english, lost: picked.lost,
+                                     age: MizanGlance.quietLimits.age(of: saved.savedAt, at: date), checkedAt: saved.savedAt)
+    }
+}
+
+@available(iOS 17.0, *)
+struct MizanCompetitionWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "MizanCompetition", intent: MizanCompetitionIntent.self, provider: MizanCompetitionProvider()) { entry in
+            MizanCompetitionView(entry: entry).widgetURL(MizanLink.url("n.competitions"))
+        }
+        .configurationDisplayName("مسابقة محددة")
+        .description("لمن يدير أكثر من مسابقة: اختر واحدة أو اتركها تلقائية.")
+        .supportedFamilies([.systemSmall, .systemMedium])
+        .accountCarPlayPolicy()
+    }
+}
+
+@available(iOS 17.0, *)
+private struct MizanCompetitionView: View {
+    let entry: MizanCompetitionEntry
+    @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetRenderingMode) private var mode
+    var body: some View {
+        MizanCompetitionFace(card: entry.card, english: entry.english, lost: entry.lost, age: entry.age, checkedAt: entry.checkedAt,
+                             wide: family == .systemMedium, plain: mode != .fullColor)
+            .privacySensitive(entry.card != nil)
+            .fieldBackground(family)
     }
 }
 
 // MARK: - Interactive widget buttons (iOS 17) and Control Center controls (iOS 18)
 
 /// «دوري / لجنتي / المسابقات» and «التنبيهات»: each opens the app on that screen (the intents run in the app, which checks the
-/// destination against the signed-in account). The first label names the role's own place, so, like the rest of the widget,
-/// it is redacted while the device is locked (no role is revealed).
+/// destination against the signed-in account).
 @available(iOS 17.0, *)
 private struct MizanWidgetButtons: View {
-    let briefing: MizanBriefing?
+    let glance: MizanGlance?
+    @Environment(\.widgetRenderingMode) private var mode
+    @Environment(\.colorScheme) private var scheme
     var body: some View {
+        let briefing = MizanShared.readBriefing()
         HStack(spacing: 8) {
             Button(intent: OpenMizanNowIntent()) {
-                Label(MizanQuickOpen.label(briefing), systemImage: MizanQuickOpen.symbol(briefing)).frame(maxWidth: .infinity)
+                Label(MizanQuickOpen.label(briefing, english: glance?.english ?? false), systemImage: MizanQuickOpen.symbol(briefing)).frame(maxWidth: .infinity)
             }
             Button(intent: OpenMizanAlertsIntent()) {
-                Label("التنبيهات", systemImage: "bell").frame(maxWidth: .infinity)
+                Label(glance?.english == true ? "Alerts" : "التنبيهات", systemImage: "bell").frame(maxWidth: .infinity)
             }
         }
         .font(.caption.weight(.semibold))
         .lineLimit(1)
         .buttonStyle(.bordered)
-        .tint(MizanPalette.gold)
+        .tint(MizanInk.of(scheme, plain: mode != .fullColor).gold)
     }
 }
 
@@ -310,117 +477,6 @@ private struct MizanLiveSmallCard: View {
 }
 #endif
 
-
-// Home Screen reading of the app's existing, role-scoped briefing.
-@available(iOS 17.0, *)
-struct MizanQuickAccessWidget: Widget {
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "MizanQuickAccess", provider: MizanProvider()) { entry in
-            QuickPanel(title: "ميزان", tint: Color(red: 0.0902, green: 0.3020, blue: 0.2627),
-                first: ("التنبيهات", "bell", MizanLink.url("n.alerts")),
-                second: ("رحلتي", "person", MizanLink.url("journey")), reading: reading(entry), symbol: "scale.3d")
-        }
-        .configurationDisplayName("ميزان · نظرة موجزة")
-        .description("نظرة على المعلومات المتاحة في التطبيق.")
-        .supportedFamilies([.systemMedium, .systemLarge])
-        .accountCarPlayPolicy()
-    }
-
-    private func reading(_ entry: MizanEntry) -> QuickReading? {
-        guard let b = entry.briefing, !b.account.isEmpty else { return nil }
-        return QuickReading(headline: b.headline, detail: b.detail,
-            metrics: [(b.primaryLabel, b.primary), (b.secondaryLabel, b.secondary)],
-            url: MizanLink.url(b.destination), date: b.updatedAt, english: false)
-    }
-}
-
-@available(iOS 17.0, *)
-private struct QuickReading {
-    var headline: String
-    var detail: String
-    var metrics: [(String, Int)]
-    var url: URL
-    var date: Date?
-    var english = false
-    var progress: Double? = nil
-}
-
-@available(iOS 17.0, *)
-private struct QuickPanel: View {
-    let title: String
-    let tint: Color
-    let first: (String, String, URL)
-    let second: (String, String, URL)
-    let reading: QuickReading?
-    let symbol: String
-    @Environment(\.widgetFamily) private var family
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack(spacing: 7) {
-                Image(systemName: symbol).font(.caption.weight(.semibold))
-                    .padding(6).background(.white.opacity(0.17), in: Circle())
-                Text(title).font(.subheadline.weight(.semibold))
-                Spacer(minLength: 0)
-                if let date = reading?.date {
-                    Text(date, style: .relative).font(.caption2).foregroundStyle(.white.opacity(0.8))
-                }
-            }
-            if let reading {
-                Link(destination: reading.url) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(reading.headline).font(.headline.weight(.semibold)).lineLimit(family == .systemLarge ? 4 : 2)
-                        if !reading.detail.isEmpty {
-                            Text(reading.detail).font(.caption).foregroundStyle(.white.opacity(0.84)).lineLimit(2)
-                        }
-                        if let progress = reading.progress {
-                            ProgressView(value: progress).tint(.white)
-                        }
-                    }.frame(maxWidth: .infinity, alignment: .leading)
-                }.privacySensitive()
-                if !reading.metrics.isEmpty {
-                    HStack(spacing: 6) {
-                        ForEach(Array(reading.metrics.prefix(2).enumerated()), id: \.offset) { _, metric in
-                            HStack(spacing: 5) {
-                                Text("\(metric.1)").font(.subheadline.monospacedDigit().weight(.bold))
-                                Text(metric.0).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 5)
-                            .background(.white.opacity(0.15), in: RoundedRectangle(cornerRadius: 9))
-                        }
-                    }.privacySensitive()
-                }
-            }
-            if family == .systemLarge || reading == nil {
-                Spacer(minLength: 0)
-                HStack(spacing: 8) {
-                    shortcut(first)
-                    shortcut(second)
-                }
-            }
-        }
-        .foregroundStyle(.white)
-        .environment(\.layoutDirection, reading?.english == true ? .leftToRight : .rightToLeft)
-        .containerBackground(for: .widget) {
-            ZStack(alignment: .topTrailing) {
-                LinearGradient(colors: [tint, tint.opacity(0.85), Color(white: 0.09)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                Circle().stroke(.white.opacity(0.08), lineWidth: 20).frame(width: 120, height: 120).offset(x: 35, y: -65)
-            }.clipped()
-        }
-    }
-
-    private func shortcut(_ item: (String, String, URL)) -> some View {
-        Link(destination: item.2) {
-            HStack(spacing: 6) {
-                Image(systemName: item.1).font(.caption.weight(.semibold))
-                Text(item.0).font(.caption.weight(.semibold)).lineLimit(2)
-                Spacer(minLength: 0)
-            }.padding(9).frame(maxWidth: .infinity, alignment: .leading)
-                .background(.white.opacity(0.16), in: RoundedRectangle(cornerRadius: 11))
-        }
-    }
-}
 
 /// CarPlay displays small widgets in a shared vehicle. Keep account-specific screens disfavored there.
 extension WidgetConfiguration {

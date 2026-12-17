@@ -15,6 +15,7 @@
  */
 import { createHash, sign as signBytes } from 'crypto';
 import http2 from 'node:http2';
+import { glanceApns } from '../src/lib/widgetGlance';
 
 export interface PushMessage { title: string; body?: string; url?: string; tag?: string }
 
@@ -148,6 +149,12 @@ export function createApnsSender(options: ApnsSenderOptions = {}) {
         'apns-expiration': String(nowSeconds + APNS_TTL_SECONDS),
         ...(extra.collapseId ? { 'apns-collapse-id': extra.collapseId.slice(0, 64) } : {}),
       }), apnsPayload(message));
+    },
+    /** A Home Screen widget refresh (src/lib/widgetGlance.ts): it carries no data, it only says «ask again». */
+    sendWidgetRefresh(token: string, kind: 'widgets' | 'background'): Promise<ApnsResult> {
+      const config = apnsConfigFromEnv(readEnv());
+      const { headers, body } = glanceApns(kind, config?.topic || '');
+      return post(token, (_config, nowSeconds) => ({ ...headers, 'apns-expiration': String(nowSeconds + 3600) }), body);
     },
     /**
      * A Live Activity start, update or end (ActivityKit token, topic `<bundle>.push-type.liveactivity`).

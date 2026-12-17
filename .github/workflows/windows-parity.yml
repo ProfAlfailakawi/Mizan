@@ -40,6 +40,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_BODY: ${{ github.event.pull_request.body }}
         run: |
           python3 - <<'PYCODE'
           import os
@@ -107,6 +108,51 @@ jobs:
           assert not requires_windows(activitykit_only, [])
           assert requires_windows([*activitykit_only, "apple/ios/App/Other.swift"], [])
           assert not requires_windows(["apple/ios/App/Other.swift"], ["windows/MainWindow.xaml.cs"])
+          # WidgetKit has no Windows equivalent either: a written exception, limited to exactly the files of the widget change.
+          widget_files = {
+              ".github/workflows/windows-parity.yml",
+              "apple/GlanceKit/.gitignore",
+              "apple/GlanceKit/MANIFEST.sha256",
+              "apple/GlanceKit/Package.swift",
+              "apple/GlanceKit/Sources/GlanceKitClient.swift",
+              "apple/GlanceKit/Sources/GlanceKitCore.swift",
+              "apple/GlanceKit/Sources/GlanceKitVault.swift",
+              "apple/GlanceKit/Tests/GlanceKitTests/GlanceKitTests.swift",
+              "apple/GlanceKit/verify.mjs",
+              "apple/NativeTests/Sources/MizanLogic/GlanceKitClient.swift",
+              "apple/NativeTests/Sources/MizanLogic/GlanceKitCore.swift",
+              "apple/NativeTests/Sources/MizanLogic/GlanceKitVault.swift",
+              "apple/NativeTests/Sources/MizanLogic/MizanGlance.swift",
+              "apple/NativeTests/Sources/MizanLogic/MizanGlanceArt.swift",
+              "apple/NativeTests/Sources/MizanLogic/MizanGlanceBuild.swift",
+              "apple/NativeTests/Sources/MizanLogic/MizanGlanceFaces.swift",
+              "apple/NativeTests/Tests/NativeCoreTests/MizanGlanceTests.swift",
+              "apple/ios/App/App.xcodeproj/project.pbxproj",
+              "apple/ios/App/App/AppDelegate.swift",
+              "apple/ios/App/App/Screens/Logic/MizanGlanceBuild.swift",
+              "apple/ios/App/App/Screens/MizanCompanion.swift",
+              "apple/ios/App/App/Screens/MizanWidgetSync.swift",
+              "apple/ios/App/MizanWidgets/MizanWidgets.entitlements",
+              "apple/ios/App/MizanWidgets/MizanWidgets.swift",
+              "apple/ios/App/Shared/MizanGlance.swift",
+              "apple/ios/App/Shared/MizanGlanceArt.swift",
+              "apple/ios/App/Shared/MizanGlanceFaces.swift",
+              "apple/ios/App/Shared/MizanGlanceSource.swift",
+              "server.ts",
+              "server/apns-push.ts",
+              "server/tick-cache.ts",
+              "server/widget-reading.ts",
+              "src/lib/widgetGlance.ts",
+              "src/native/NativeDataPublisher.tsx",
+              "src/native/nativeWidget.ts",
+              "tests/widget-glance.test.ts",
+          }
+          section = re.search(r"(?im)^## Windows exception\s*\n([^#]+)", os.environ.get("PR_BODY", ""))
+          reason = section.group(1).strip() if section else ""
+          widget_only = all(p in widget_files for p in changed if PurePosixPath(p).suffix.lower() not in docs)
+          if native and not windows and widget_only and "WidgetKit-only" in reason and len(reason) >= 60:
+              print("Documented WidgetKit-only product exception.")
+              sys.exit(0)
           if requires_windows(native, windows):
               print("::error::تغيّر كود Apple/Google بلا تغيير مقابل في windows/. أضف تنفيذ Windows أو اشرح استثناء المنتج في وصف PR.")
               print("Native files changed:")

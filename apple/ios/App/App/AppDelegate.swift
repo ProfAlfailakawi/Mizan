@@ -24,6 +24,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     // ليصل إلى الصفحة عبر حدث "registration".
     func application(_ application: UIApplication,
                      didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
+        GlanceSilent.received(deviceToken: deviceToken)
         NotificationCenter.default.post(name: .capacitorDidRegisterForRemoteNotifications,
                                         object: deviceToken)
     }
@@ -32,6 +33,13 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
                      didFailToRegisterForRemoteNotificationsWithError error: Error) {
         NotificationCenter.default.post(name: .capacitorDidFailToRegisterForRemoteNotifications,
                                         object: error)
+    }
+
+    /// The server's silent widget refresh (iOS 17 to 25). Any other push is left as it was.
+    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+                     fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+        guard GlanceSilent.isRefresh(userInfo) else { completionHandler(.noData); return }
+        Task { @MainActor in completionHandler(await MizanCompanion.shared.refreshWidgets() ? .newData : .noData) }
     }
 
     func applicationWillResignActive(_ application: UIApplication) {
