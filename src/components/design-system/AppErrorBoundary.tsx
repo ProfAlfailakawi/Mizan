@@ -1,3 +1,4 @@
+import { forgetAppDemo } from '../../lib/demo-resume';
 import React from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { sendHeartbeat } from '../../lib/ops-heartbeat';
@@ -44,7 +45,7 @@ class Boundary extends React.Component<Props, State> {
   private recover = () => {
     /* هذا ما تفعله النافذة الخفية: تبدأ بذاكرة نظيفة. لا يُمسّ شيء على الخادم. */
     for (const key of STORAGE_KEYS) { try { localStorage.removeItem(key) } catch { /* متصفح يمنع التخزين */ } }
-    try { sessionStorage.clear() } catch { /* لا يمنع إعادة التحميل */ }
+    try { forgetAppDemo(); sessionStorage.clear() } catch { /* لا يمنع إعادة التحميل */ }
     window.location.reload();
   };
 

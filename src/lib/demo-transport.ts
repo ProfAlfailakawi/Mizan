@@ -1,3 +1,5 @@
+import { isAppleNativeShell } from './appleNativeShell';
+import { forgetAppDemo, rememberAppDemo } from './demo-resume';
 /*
  * نقل معرّف الصندوق التجريبي — في ترويسة، لا في كعكة.
  *
@@ -83,7 +85,24 @@ function requestMethodAndPath(input: RequestInfo | URL, init?: RequestInit): { m
 }
 
 /** انتهى الصندوق على الخادم (مهلة أو إعادة تشغيل): يُترك العرض بدل شاشاتٍ ملأى بالأخطاء. */
+let renewing = false;
 function leaveExpiredSandbox(): void {
+  /* تطبيق Apple يستأنف العرض بعد إغلاقه، فقد يعود بصندوقٍ انتهى: يُجدَّد في مكانه بلا إعادة تحميل،
+     كي لا تضيع الشاشة التي فتحها اختصار الشاشة الرئيسية. */
+  if (isAppleNativeShell() && !renewing) {
+    renewing = true;
+    forgetDemoSessionId();
+    void requestServerSandbox().then((result) => {
+      renewing = false;
+      if (result === 'ok') rememberAppDemo();
+      else { forgetAppDemo(); dropExpiredSandbox(); }
+    });
+    return;
+  }
+  if (!renewing) dropExpiredSandbox();
+}
+
+function dropExpiredSandbox(): void {
   try {
     for (const key of [DEMO_ID_STORAGE_KEY, DEMO_FLAG_STORAGE_KEY, 'mizan_os_store_v1__demo_v1', 'mizan_demo_role_v1', 'mizan_demo_quorum_v1']) window.sessionStorage.removeItem(key);
   } catch { /* لا يمنع */ }
