@@ -1,3 +1,5 @@
+/* قبل الكل: يعيد العرض التجريبي لتطبيق Apple بعد إغلاقه. */
+import './lib/demo-resume';
 /* أولًا: يُركَّب نقل معرّف الصندوق التجريبي قبل أي التقاطٍ لـ window.fetch (انظر lib/demo-transport.ts). */
 import './lib/demo-transport';
 import {installDuoMarkers} from './lib/duo-markers';

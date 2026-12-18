@@ -103,6 +103,7 @@ import { buildDisasterPack, generateEncryptionKey, encryptJson, privacySafeBench
 import { AppStoreState, STORAGE_KEY, type TieDecisionRecord } from './store-state';
 import { revokeMatchingSessions, grantReissueInvitations } from './demo-identity';
 import { arPlural, AR_NOUNS } from './arabic-plural';
+import { forgetAppDemo } from './demo-resume';
 import { forgetDemoSessionId, requestServerSandbox, resetServerSandbox, type DemoEnterResult } from './demo-transport';
 
 const RETIRED_IDENTITY_ROLE='scientific_admin' as const;
@@ -294,6 +295,7 @@ export function exitDemoSession(): boolean {
   // كان فشلُ التخزين يُرجع قبل إعادة التحميل فيبدو زرّ الخروج معطّلًا، وكان الدور
   // التجريبي المختار يبقى فيعود به الزائر في المرة التالية. الخروج يحدث دائمًا الآن.
   let cleared = true;
+  forgetAppDemo();
   forgetDemoSessionId();
   for (const key of [DEMO_FLAG_KEY, DEMO_STATE_KEY, 'mizan_demo_role_v1', 'mizan_demo_quorum_v1']) {
     try { window.sessionStorage.removeItem(key); } catch { cleared = false; }
