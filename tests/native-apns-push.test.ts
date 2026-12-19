@@ -162,7 +162,7 @@ test('switch is native-only and wired into the notification center; shell has AP
   assert.match(fs.readFileSync('apple/ios/App/App.xcodeproj/project.pbxproj', 'utf8'), /CODE_SIGN_ENTITLEMENTS = App\/App.entitlements;/);
 });
 
-test('notification privacy: push alert carries only fixed words per category; routes and ids unchanged', async () => {
+test('notification detail: competition stays fixed words; other categories show the cut title and text with an icon line; routes and ids unchanged', async () => {
   const dir = tmp();
   const store = new NativePushTokenStore(dir); store.register('u1', T1);
   const apple = fakeApple(() => ({ status: 200 }));
@@ -178,8 +178,14 @@ test('notification privacy: push alert carries only fixed words per category; ro
   assert.equal(apple.calls.length, cats.length);
   apple.calls.forEach((c, k) => {
     const raw = c.body; const b = JSON.parse(raw);
-    for (const s of secrets) assert.ok(!raw.includes(s), `${cats[k]} leaked ${s}`);
-    assert.ok(b.aps.alert.title.length > 0 && b.aps.alert.body === 'افتح ميزان.');
+    if (cats[k] === 'competition') {
+      for (const s of secrets) assert.ok(!raw.includes(s), `competition leaked ${s}`);
+      assert.deepEqual(b.aps.alert, { title: 'إشعار جديد من المسابقات', body: 'افتح ميزان.' });
+    } else {
+      assert.ok(b.aps.alert.title.startsWith('📩 أحمد الفيلكاوي'), `${cats[k]} shows the sender`);
+      assert.ok(b.aps.alert.title.length <= 60 && b.aps.alert.body.length <= 140);
+      assert.ok(b.aps.alert.body.includes('جائزة الكويت الكبرى') || b.aps.alert.body.includes('أحمد'), 'the message text is shown');
+    }
     assert.equal(b.url, '#competition?round=3');                // route unchanged
     assert.equal(b.aps['thread-id'], cats[k]);                  // thread-id unchanged
     assert.equal(b.aps.category, 'MIZAN_ALERT');
@@ -187,11 +193,28 @@ test('notification privacy: push alert carries only fixed words per category; ro
   });
 });
 
-test('notification privacy: inbox keeps the full text; only the push is sanitized', () => {
+test('notification detail: manual message, system notice, role activation, links stripped, fallbacks', () => {
+  const base = { priority: 'normal', target: { type: 'user', userId: 'u1' }, createdByRole: 'x', createdAt: '' } as const;
+  assert.deepEqual(pushTextFor({ ...base, category: 'support', createdBy: 'u9', senderName: 'سارة', title: 'تحديث طلبك', body: 'تم الرد على التذكرة' } as any),
+    { title: '📩 سارة', body: 'تحديث طلبك — تم الرد على التذكرة' });
+  assert.deepEqual(pushTextFor({ ...base, category: 'admin', createdBy: 'MIZAN_SYSTEM', title: 'تذكير بفاتورة', body: 'مستحقة غداً' } as any), { title: 'تذكير بفاتورة', body: 'مستحقة غداً' });
+  const grant = { ...base, category: 'identity', createdBy: 'MIZAN_SYSTEM', title: 'تم تفعيل دخولك إلى ميزان', body: 'تم تفعيل صلاحية org_admin بنجاح. أصبحت مساحة عملك جاهزة.', context: { entityType: 'Grant', organizationId: 'o1' } } as any;
+  assert.deepEqual(pushTextFor(grant, id => (id === 'o1' ? 'جمعية التحفيظ' : undefined)), { title: '✅ تم تفعيل دخولك', body: 'مدير الجهة · جمعية التحفيظ' });
+  assert.deepEqual(pushTextFor(grant), { title: '✅ تم تفعيل دخولك', body: 'مدير الجهة' }, 'no org name known: the role alone');
+  assert.ok(!pushTextFor(grant).body.includes('org_admin'), 'no raw role code');
+  const long = pushTextFor({ ...base, category: 'admin', createdBy: 'u9', senderName: 'م'.repeat(80), title: 'ع'.repeat(300), body: `انظر https://evil.example/x ${'ن'.repeat(500)}` } as any);
+  assert.ok(long.title.length <= 60 && long.body.length <= 140 && !long.body.includes('https'));
+  assert.deepEqual(pushTextFor({ category: 'admin', title: '', body: '' }), { title: 'تحديث جديد في حسابك', body: 'افتح ميزان.' }, 'empty text: the old fixed words');
+  assert.deepEqual(pushTextFor({ category: 'competition', title: 'نتيجة 95', body: 'الأول', senderName: 'x', createdBy: 'u9' } as any), { title: 'إشعار جديد من المسابقات', body: 'افتح ميزان.' });
+});
+
+test('notification detail: the inbox keeps the full text; recipients are still personal targets only', () => {
   const center = new NotificationCenterRepository(tmp());
   const seen: any[] = [];
   center.onPublished(n => seen.push(n));
   center.system({ title: 'درجتك 95', body: 'تفاصيل المسابقة', category: 'competition', target: { type: 'user', userId: 'u1' } });
   assert.equal(seen[0].title, 'درجتك 95'); assert.equal(seen[0].body, 'تفاصيل المسابقة');
-  assert.equal(pushTextFor(seen[0]).title.includes('95'), false);
+  assert.equal(pushTextFor(seen[0]).title.includes('95'), false, 'competition push never carries a result');
+  assert.deepEqual(personalRecipients({ target: { type: 'role', role: 'super_admin' } }), [], 'no new routing: role targets are still not pushed');
+  assert.deepEqual(personalRecipients({ target: { type: 'organization', organizationId: 'o1' } }), []);
 });
