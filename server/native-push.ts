@@ -54,7 +54,7 @@ export const pushUrlFor = (n: Pick<NotificationRecord, 'actionHref'>): string =>
 
 /**
  * نص التنبيه على شاشة القفل: رمز + عنوان قصير + سطر واحد، من العنوان والنص المخزّنين (مقصوصَين: عنوان ≤ 60 ونص ≤ 140
- * وبلا روابط أو معرّفات طويلة). الرسائل اليدوية يتصدّرها اسم المرسل، وتفعيل الدخول يسمّي الدور بالعربية.
+ * وبلا روابط أو معرّفات طويلة). الرسائل اليدوية يتصدّرها اسم المرسل («📩 {المرسل}») والرد «↩️ رد من {المرسل}»، وتفعيل الدخول يسمّي الدور بالعربية.
  * فئة `competition` تبقى كلمات ثابتة تماماً بلا أي عنوان أو نص أو اسم (لا نتائج ولا مسابقات على القفل قبل النشر الرسمي).
  * الصندوق داخل التطبيق (خلف الدخول) يحتفظ بالنص الكامل. لا يوجد توجيه جديد: المستلمون هم هم (`personalRecipients`).
  */
@@ -79,7 +79,7 @@ export const ROLE_LABEL_AR: Record<string, string> = {
   broadcast_operator: 'مشغل الحفل', support_agent: 'الدعم', participant: 'متسابق', guardian: 'ولي أمر', auditor: 'مدقق',
   billing_admin: 'مدير الفوترة', storage_admin: 'مدير التخزين',
 };
-type PushSource = Pick<NotificationRecord, 'category'> & Partial<Pick<NotificationRecord, 'title' | 'body' | 'senderName' | 'createdBy' | 'context'>>;
+type PushSource = Pick<NotificationRecord, 'category'> & Partial<Pick<NotificationRecord, 'title' | 'body' | 'senderName' | 'createdBy' | 'context' | 'isReply'>>;
 const fixed = (n: Pick<NotificationRecord, 'category'>) =>
   Object.prototype.hasOwnProperty.call(PUSH_PRIVACY_TEXT, String(n.category)) ? PUSH_PRIVACY_TEXT[String(n.category)] : GENERIC_PUSH;
 export const pushTextFor = (n: PushSource, orgName?: (organizationId: string) => string | undefined): { title: string; body: string } => {
@@ -97,7 +97,7 @@ export const pushTextFor = (n: PushSource, orgName?: (organizationId: string) =>
   }
   const sender = cleanPushText(n.senderName, 40);
   if (!system && sender) {
-    return { title: cleanPushText(`📩 ${sender}`, TITLE_MAX), body: cleanPushText(title && body ? `${title} — ${body}` : title || body, BODY_MAX) };
+    return { title: cleanPushText(n.isReply ? `↩️ رد من ${sender}` : `📩 ${sender}`, TITLE_MAX), body: cleanPushText(title && body ? `${title} — ${body}` : title || body, BODY_MAX) };
   }
   return { title: cleanPushText(title || body, TITLE_MAX), body: cleanPushText(title ? body : '', BODY_MAX) || fixed(n).body };
 };

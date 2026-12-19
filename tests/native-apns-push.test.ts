@@ -197,6 +197,9 @@ test('notification detail: manual message, system notice, role activation, links
   const base = { priority: 'normal', target: { type: 'user', userId: 'u1' }, createdByRole: 'x', createdAt: '' } as const;
   assert.deepEqual(pushTextFor({ ...base, category: 'support', createdBy: 'u9', senderName: 'سارة', title: 'تحديث طلبك', body: 'تم الرد على التذكرة' } as any),
     { title: '📩 سارة', body: 'تحديث طلبك — تم الرد على التذكرة' });
+  assert.deepEqual(pushTextFor({ ...base, category: 'support', createdBy: 'u9', senderName: 'سارة', isReply: true, title: 'تحديث طلبك', body: 'تم الرد على التذكرة' } as any),
+    { title: '↩️ رد من سارة', body: 'تحديث طلبك — تم الرد على التذكرة' }, 'a reply is marked as a reply');
+  assert.equal(pushTextFor({ ...base, category: 'competition', createdBy: 'u9', senderName: 'سارة', isReply: true, title: 'x', body: 'y' } as any).title, 'إشعار جديد من المسابقات', 'competition stays fixed even for a reply');
   assert.deepEqual(pushTextFor({ ...base, category: 'admin', createdBy: 'MIZAN_SYSTEM', title: 'تذكير بفاتورة', body: 'مستحقة غداً' } as any), { title: 'تذكير بفاتورة', body: 'مستحقة غداً' });
   const grant = { ...base, category: 'identity', createdBy: 'MIZAN_SYSTEM', title: 'تم تفعيل دخولك إلى ميزان', body: 'تم تفعيل صلاحية org_admin بنجاح. أصبحت مساحة عملك جاهزة.', context: { entityType: 'Grant', organizationId: 'o1' } } as any;
   assert.deepEqual(pushTextFor(grant, id => (id === 'o1' ? 'جمعية التحفيظ' : undefined)), { title: '✅ تم تفعيل دخولك', body: 'مدير الجهة · جمعية التحفيظ' });
