@@ -5,6 +5,7 @@ Regular (iOS APNs) pushes say what happened, short and visual: an icon, a title 
 | Case | Push title | Push body |
 |---|---|---|
 | Manual message from an authorized sender (`senderName` set, not the system) | 📩 {sender} | {message title} — {message text} |
+| Reply to a message (`isReply` set by `POST /api/notifications` when `replyToNotificationId` is used; optional field, no schema change) | ↩️ رد من {sender} | {message title} — {message text} |
 | Role activation (system, `Grant` context) | ✅ تم تفعيل دخولك | {role in Arabic} · {organization name when known} (never the raw role code) |
 | Other system notices (invoice reminders, support, identity) | the stored title | the stored text |
 | Empty title and text | تحديث جديد في حسابك | افتح ميزان. |
