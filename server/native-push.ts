@@ -53,9 +53,10 @@ export const pushUrlFor = (n: Pick<NotificationRecord, 'actionHref'>): string =>
 };
 
 /**
- * خصوصية الإشعارات: حمولة التنبيه على شاشة القفل كلمات ثابتة فقط حسب الفئة، بلا عنوان ولا نص ولا اسم ولا درجة
- * ولا اسم مسابقة. النص الكامل يبقى في مركز الإشعارات داخل التطبيق (خلف الدخول) ويُجلب بعد الفتح.
- * فئة غير معروفة تقع على النص العام. لا تُمرَّر أي حقول من `NotificationRecord` إلى النص المرئي.
+ * نص التنبيه على شاشة القفل: رمز + عنوان قصير + سطر واحد، من العنوان والنص المخزّنين (مقصوصَين: عنوان ≤ 60 ونص ≤ 140
+ * وبلا روابط أو معرّفات طويلة). الرسائل اليدوية يتصدّرها اسم المرسل، وتفعيل الدخول يسمّي الدور بالعربية.
+ * فئة `competition` تبقى كلمات ثابتة تماماً بلا أي عنوان أو نص أو اسم (لا نتائج ولا مسابقات على القفل قبل النشر الرسمي).
+ * الصندوق داخل التطبيق (خلف الدخول) يحتفظ بالنص الكامل. لا يوجد توجيه جديد: المستلمون هم هم (`personalRecipients`).
  */
 export const PUSH_PRIVACY_TEXT: Record<string, { title: string; body: string }> = {
   admin: { title: 'تحديث جديد في حسابك', body: 'افتح ميزان.' },
@@ -65,17 +66,50 @@ export const PUSH_PRIVACY_TEXT: Record<string, { title: string; body: string }> 
   competition: { title: 'إشعار جديد من المسابقات', body: 'افتح ميزان.' },
 };
 const GENERIC_PUSH = { title: 'تحديث جديد في حسابك', body: 'افتح ميزان.' };
-export const pushTextFor = (n: Pick<NotificationRecord, 'category'>): { title: string; body: string } =>
+const TITLE_MAX = 60;
+const BODY_MAX = 140;
+const URL_OR_ID = /https?:\/\/\S+|www\.\S+|\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b|\b[0-9a-f]{24,}\b/gi;
+export const cleanPushText = (value: unknown, max: number): string => {
+  const text = String(value ?? '').replace(URL_OR_ID, ' ').replace(/\s+/g, ' ').trim();
+  return text.length > max ? `${text.slice(0, Math.max(0, max - 1)).trimEnd()}…` : text;
+};
+export const ROLE_LABEL_AR: Record<string, string> = {
+  super_admin: 'مدير المنصة', operator_owner: 'مالك المشغّل', operator_admin: 'مدير المشغّل', org_admin: 'مدير الجهة', comp_admin: 'مدير المسابقة',
+  head_judge: 'رئيس التحكيم', judge: 'محكم', ops_manager: 'مدير التشغيل', exception_host: 'مكتب الاستثناء', delegation_manager: 'مسؤول وفد',
+  broadcast_operator: 'مشغل الحفل', support_agent: 'الدعم', participant: 'متسابق', guardian: 'ولي أمر', auditor: 'مدقق',
+  billing_admin: 'مدير الفوترة', storage_admin: 'مدير التخزين',
+};
+type PushSource = Pick<NotificationRecord, 'category'> & Partial<Pick<NotificationRecord, 'title' | 'body' | 'senderName' | 'createdBy' | 'context'>>;
+const fixed = (n: Pick<NotificationRecord, 'category'>) =>
   Object.prototype.hasOwnProperty.call(PUSH_PRIVACY_TEXT, String(n.category)) ? PUSH_PRIVACY_TEXT[String(n.category)] : GENERIC_PUSH;
+export const pushTextFor = (n: PushSource, orgName?: (organizationId: string) => string | undefined): { title: string; body: string } => {
+  if (n.category === 'competition') return fixed(n);
+  const title = cleanPushText(n.title, 200), body = cleanPushText(n.body, 400);
+  if (!title && !body) return fixed(n);
+  const system = !n.createdBy || n.createdBy === 'MIZAN_SYSTEM';
+  if (system && n.category === 'identity' && n.context?.entityType === 'Grant') {
+    const role = /صلاحية\s+(\S+)\s+بنجاح/.exec(String(n.body || ''))?.[1] || '';
+    const roleAr = ROLE_LABEL_AR[role] || '';
+    const org = n.context.organizationId ? cleanPushText(orgName?.(n.context.organizationId), 60) : '';
+    const line = [roleAr, org].filter(Boolean).join(' · ');
+    if (line) return { title: '✅ تم تفعيل دخولك', body: cleanPushText(line, BODY_MAX) };
+    return { title: '✅ تم تفعيل دخولك', body: 'أصبحت مساحة عملك جاهزة.' };
+  }
+  const sender = cleanPushText(n.senderName, 40);
+  if (!system && sender) {
+    return { title: cleanPushText(`📩 ${sender}`, TITLE_MAX), body: cleanPushText(title && body ? `${title} — ${body}` : title || body, BODY_MAX) };
+  }
+  return { title: cleanPushText(title || body, TITLE_MAX), body: cleanPushText(title ? body : '', BODY_MAX) || fixed(n).body };
+};
 
-export function createNativePush(store: NativePushTokenStore, sender: ApnsSender, log: (msg: string) => void = m => console.warn(m)) {
+export function createNativePush(store: NativePushTokenStore, sender: ApnsSender, log: (msg: string) => void = m => console.warn(m), orgName?: (organizationId: string) => string | undefined) {
   return {
     configured: () => sender.configured(),
     async deliver(n: NotificationRecord) {
       const report = { sent: 0, failed: 0, removed: 0 };
       if (!sender.configured()) return report;
       const users = personalRecipients(n);
-      const message = { ...pushTextFor(n), url: pushUrlFor(n), tag: n.category };
+      const message = { ...pushTextFor(n, orgName), url: pushUrlFor(n), tag: n.category };
       for (const uid of users) {
         for (const token of store.tokensFor(uid)) {
           const r = await sender.send(token, message, { collapseId: n.id });
