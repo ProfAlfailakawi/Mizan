@@ -103,3 +103,15 @@ test('email shape check is linear-time and matches the previous accept/reject be
   isPlausibleEmail(hostile);
   assert.ok(Date.now() - started < 200, 'adversarial CodeQL input completes quickly');
 });
+
+test('§71 communications: Resend endpoint gets the Resend request shape', async () => {
+  const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+  const http = (async (url: string, init: RequestInit) => { calls.push({ url, body: JSON.parse(String(init.body)) }); return new Response('{"id":"re_1"}', { status: 200 }); }) as unknown as typeof fetch;
+  const msg = { id: '1', trigger: 'certificate_issued', channel: 'email', to: 'a@example.com', locale: 'ar', subject: 'S', body: 'B', dedupeKey: 'k', status: 'queued', attempts: 0, nextAttemptAt: '', createdAt: '' } as const;
+  const resend = new HttpJsonProvider('email', 'http-email', 'https://api.resend.com/emails', 'tok', 'ميزان <newsletter@dr-alfailakawi.com>', http);
+  assert.deepEqual(await resend.send(msg as never), { ok: true, providerMessageId: 're_1' });
+  assert.deepEqual(calls[0].body, { from: 'ميزان <newsletter@dr-alfailakawi.com>', to: ['a@example.com'], subject: 'S', text: 'B' });
+  const generic = new HttpJsonProvider('email', 'http-email', 'https://mail.example.com/send', 'tok', 'x@y.z', http);
+  await generic.send(msg as never);
+  assert.equal(calls[1].body.channel, 'email', 'non-Resend gateways keep the generic shape');
+});
