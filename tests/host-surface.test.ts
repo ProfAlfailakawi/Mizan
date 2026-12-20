@@ -35,3 +35,13 @@ test('a tenant cannot claim the reserved labels', () => {
   const reserved = store.slice(store.indexOf('RESERVED_SUBDOMAINS'));
   for (const label of ['mizan', 'admin', 'mizan-quran']) assert.match(reserved, new RegExp(`'${label}'`));
 });
+
+test('public hash deep links open the real surface on the marketing host', () => {
+  for (const h of ['#register?comp=c1', '#journey?comp=c1&key=k', '#verify?cert=X', '#discover', '#passport?id=1', '#competition?comp=c1', '#guardian?comp=c1']) {
+    assert.equal(hostSurface('mizan-quran.web.app', '/', h), 'app', h);
+    assert.equal(hostSurface('mizan.dr-alfailakawi.com', '/', h), 'app', h);
+  }
+  assert.equal(hostSurface('mizan-quran.web.app', '/', ''), 'marketing');
+  assert.equal(hostSurface('mizan-quran.web.app', '/', '#pricing'), 'marketing');
+  assert.equal(hostSurface('mizan-quran.web.app', '/administrators', '#register'), 'app');
+});

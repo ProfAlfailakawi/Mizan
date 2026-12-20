@@ -163,3 +163,15 @@ test('state survives a restart, so a quorum cannot be reset by reopening the app
   reopened.approveQuorum(HEAD,q.id);
   assert.equal(new IntegrityAuthorityRepository(d).listQuorum(HEAD,'c1')[0].approvals.length,1);
 });
+
+test('the live-draw seed is issued once per participant: asking again cannot re-roll it',()=>{
+  const r=new IntegrityAuthorityRepository(dir());
+  const a=r.issueLiveDrawSeed(ADMIN,{competitionId:'c1',participantId:'p1'});
+  const b=r.issueLiveDrawSeed(HEAD,{competitionId:'c1',participantId:'p1'});
+  assert.equal(a.reused,false);assert.equal(b.reused,true);
+  assert.equal(a.seed,b.seed);
+  assert.equal(a.seedCommitmentHash,`SHA256:${crypto.createHash('sha256').update(a.seed).digest('hex')}`);
+  assert.notEqual(r.issueLiveDrawSeed(ADMIN,{competitionId:'c1',participantId:'p2'}).seed,a.seed);
+  const listed=r.listLiveDrawSeedCommitments(ADMIN,'c1');
+  assert.equal(listed.length,2);assert.equal(JSON.stringify(listed).includes(a.seed),false,'the listing never leaks a seed');
+});

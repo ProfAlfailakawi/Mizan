@@ -173,6 +173,10 @@ export interface FairDrawCommitmentView {
 export function commitFairDraw(input: {competitionId: string; participantId: string; constraintHash: string}) {
   return call<FairDrawCommitmentView>('/api/integrity/fairdraw/commit', {method: 'POST', body: input});
 }
+/** بذرة السحب الحيّ من الخادم: مرة لكل متسابق، والتكرار يعيد البذرة نفسها. */
+export function issueLiveDrawSeed(input: {competitionId: string; participantId: string}) {
+  return call<{seed: string; seedCommitmentHash: string; issuedAt: string; reused: boolean}>('/api/integrity/fairdraw/live-seed', {method: 'POST', body: input});
+}
 export function listFairDrawCommitments(competitionId: string) {
   return call<{commitments: FairDrawCommitmentView[]}>(`/api/integrity/fairdraw/commitments?competitionId=${encodeURIComponent(competitionId)}`);
 }

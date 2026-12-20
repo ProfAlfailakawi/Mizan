@@ -11,7 +11,7 @@ import { computePanelScore, panelPenaltyCount, rankResults, specialtyScoresOf, b
 import { normalizeAwardPolicy, resolveAwards, type AwardPlace } from './award-places';
 import { tieDecision, type TieDecision, type TieGroup } from './tie-resolution';
 import { enableDemoAuthority } from './demo-authority';
-import { sealResultOnServer, publishResultsOnServer, attestPolicyChangeOnServer, attestScoreCorrectionOnServer, attestReadingChangeOnServer, requestQuorum, approveQuorum, succeeded, authorityFailureText, type SealedResultView } from './integrity-authority-client';
+import { sealResultOnServer, publishResultsOnServer, attestPolicyChangeOnServer, attestScoreCorrectionOnServer, attestReadingChangeOnServer, requestQuorum, approveQuorum, succeeded, issueLiveDrawSeed, authorityFailureText, type SealedResultView } from './integrity-authority-client';
 import { isRetiredSeedResidue, isLaunchDeployment, toLaunchState } from './launch-state';
 import { uiToken, capabilityLabel, bilingualName } from './ui-language';
 import { canWriteSyncedCollection, classifyCloudError, exceedsSafeDocumentSize, watchPlanFor, ownValueFor, CONFIG_WRITER_ROLES, type CloudSyncErrorCode, type OwnField, type WatchedCollection } from './cloud-sync';
@@ -3723,7 +3723,14 @@ const prepareJourneyAccessBatch=async()=>{
     let sourceMode:'CERTIFIED_SOURCE'|'DELIVERY_MUSHAF'=source&&content&&pool.length?'CERTIFIED_SOURCE':'DELIVERY_MUSHAF';
     /* البذرة السرّية تُولَّد الآن، لحظةَ السحب، وتدخل أساسَ البنك والمحرّك معًا: لا يُحسب
        ما يُسحب للمتسابق من معرّفه قبل السحب. وتُكشف في الإيصال فيبقى السحب قابلًا للتحقّق. */
-    const drawSecret=newDrawSecret();
+    /* بذرة الإنتاج يلتزم بها الخادم ولا يعيد إصدار غيرها لهذا المتسابق: المشغّل لا يعيد القرعة حتى تُعجبه.
+       الجهاز يولّد بذرته المحلية فقط في العرض التجريبي أو عند انقطاع الاتصال، ويُوسَم السحب بذلك. */
+    let drawSecret=newDrawSecret();let drawSeedSource:'server_committed'|'client_local'='client_local';
+    if(!IS_DEMO_SESSION&&!globalState.isOffline){
+      const issued=await issueLiveDrawSeed({competitionId:globalState.competition.id,participantId:participant.id});
+      if(succeeded(issued)&&issued.value.seed&&`SHA256:${await sha256(issued.value.seed)}`===issued.value.seedCommitmentHash){drawSecret=issued.value.seed;drawSeedSource='server_committed'}
+      else if(!succeeded(issued)&&issued.failure!=='UNREACHABLE'&&issued.failure!=='NOT_CONFIGURED'){return failSessionStart('SESSION_START_DRAW_SEED_REFUSED')}
+    }
     const drawSeedBase=liveDrawSeedBase({competitionId:globalState.competition.id,participantId:participant.id,drawSeedScheme:FAIRDRAW_SEED_SCHEME_V2,seedReveal:drawSecret});
     if(sourceMode==='DELIVERY_MUSHAF'){
       /* No certified vault mounted. Rather than drawing from a handful of fixtures whose text is a
@@ -3790,7 +3797,7 @@ const prepareJourneyAccessBatch=async()=>{
     try {
       const selection = await generateFairDraw({ pool, participant, policy:effPolicy, seed:drawSecret, poolVersion:sourceMode==='CERTIFIED_SOURCE'?source!.packageHash:undefined,quranSourceManifestId:sourceMode==='CERTIFIED_SOURCE'?source!.id:undefined,qiraah:reading?.qiraah,rawi:reading?.rawi,tariq:source?.tariq,variantLocusVersion:sourceMode==='CERTIFIED_SOURCE'?'SOURCE_BOUND':undefined,difficultyMetadataVersion:sourceMode==='CERTIFIED_SOURCE'?`QG:${source!.packageHash}`:'DELIVERY_MUSHAF',
         scoped:{ scope:effectiveScope, participantScopeVersion:scopeResolution.version, slots:allocation.slots, engine:drawEngine, reading:readingContextOf({riwaya:participant.riwaya}), sequencePosition:globalState.questionModels.length, hallId:committee.id, preGenerated, excludedLocusKeys:heldElsewhere } });
-      selection.drawSeedScheme=FAIRDRAW_SEED_SCHEME_V2;
+      selection.drawSeedScheme=FAIRDRAW_SEED_SCHEME_V2;selection.seedSource=drawSeedSource;
       selection.sourceMode=sourceMode;selection.quranSourceVersion=source?.sourceVersion||source?.version;selection.quranSourcePackageHash=source?.packageHash;
       const sessionId=newId('sess');
       /* نموذج المتسابق يُحفظ كيانًا مستقلًا: عليه تقوم العدالة والتدقيق وإبطال ما بُني على نطاق قديم. */

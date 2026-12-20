@@ -61,7 +61,8 @@ export interface FairDrawCommitment {
   status: 'COMMITTED' | 'REVEALED';
 }
 
-interface State { version: 1; quorum: QuorumRecord[]; commitments: FairDrawCommitment[]; seeds: Record<string, string> }
+export interface LiveDrawSeedRecord { seed: string; seedCommitmentHash: string; issuedAt: string; issuedBy: string; competitionId: string; participantId: string }
+interface State { version: 1; quorum: QuorumRecord[]; commitments: FairDrawCommitment[]; seeds: Record<string, string>; liveDrawSeeds?: Record<string, LiveDrawSeedRecord> }
 
 export interface AuthorityAuditRow {
   sequence: number; timestamp: string; organizationId: string;
@@ -108,7 +109,7 @@ export class IntegrityAuthorityRepository {
   private read(): State {
     try {
       const s = JSON.parse(fs.readFileSync(this.file, 'utf8')) as State;
-      return { version: 1, quorum: s.quorum || [], commitments: s.commitments || [], seeds: s.seeds || {} };
+      return { version: 1, quorum: s.quorum || [], commitments: s.commitments || [], seeds: s.seeds || {}, liveDrawSeeds: s.liveDrawSeeds || {} };
     } catch { throw new Error('INTEGRITY_AUTHORITY_CORRUPT') }
   }
   /*
@@ -277,6 +278,31 @@ export class IntegrityAuthorityRepository {
     this.write(s);
     this.appendAudit(actor, 'FAIRDRAW_COMMITTED', 'FairDrawCommitment', commitment.id, commitment.seedCommitmentHash);
     return commitment;
+  }
+
+  /**
+   * بذرة القرعة الحيّة: يولّدها الخادم لكل (مسابقة، متسابق) مرة واحدة ويحتفظ بها.
+   * الطلب الثاني يعيد البذرة نفسها — فلا يستطيع المشغّل إعادة السحب حتى تُعجبه النتيجة.
+   * وبصمتها تبقى في الدفتر فيُطابقها المدقّق بما في إيصال القرعة (`seedCommitmentHash`).
+   */
+  issueLiveDrawSeed(actor: ServerIdentity, input: { competitionId: string; participantId: string }): LiveDrawSeedRecord & { reused: boolean } {
+    const s = this.read();
+    const key = `${actor.organizationId}|${input.competitionId}|${input.participantId}`;
+    const existing = (s.liveDrawSeeds || {})[key];
+    if (existing) return { ...existing, reused: true };
+    const seed = crypto.randomBytes(32).toString('hex');
+    const rec: LiveDrawSeedRecord = { seed, seedCommitmentHash: `SHA256:${hash(seed)}`, issuedAt: new Date().toISOString(), issuedBy: actor.uid, competitionId: input.competitionId, participantId: input.participantId };
+    s.liveDrawSeeds = { ...(s.liveDrawSeeds || {}), [key]: rec };
+    this.write(s);
+    this.appendAudit(actor, 'FAIRDRAW_LIVE_SEED_ISSUED', 'FairDrawLiveSeed', key, rec.seedCommitmentHash);
+    return { ...rec, reused: false };
+  }
+
+  /** المدقّق: بصمات البذور الصادرة لمسابقة (بلا البذور نفسها). */
+  listLiveDrawSeedCommitments(actor: ServerIdentity, competitionId: string): Omit<LiveDrawSeedRecord, 'seed'>[] {
+    return Object.entries(this.read().liveDrawSeeds || {})
+      .filter(([k]) => k.startsWith(`${actor.organizationId}|${competitionId}|`))
+      .map(([, { seed: _seed, ...rest }]) => rest);
   }
 
   listCommitments(actor: ServerIdentity, competitionId: string): FairDrawCommitment[] {

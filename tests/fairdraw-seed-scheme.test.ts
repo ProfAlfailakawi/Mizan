@@ -25,7 +25,9 @@ test('the live draw no longer seeds the delivery pool or the engine from the ids
     'the delivery-Mushaf pool seed must not be computable before the draw');
   assert.equal(/seed:`\$\{globalState\.competition\.id\}:\$\{participant\.id\}`/.test(STORE), false,
     'the allocation engine seed must not be computable before the draw');
-  assert.match(STORE, /const drawSecret=newDrawSecret\(\);/);
+  assert.match(STORE, /let drawSecret=newDrawSecret\(\);/);
+  assert.match(STORE, /issueLiveDrawSeed\(\{competitionId:globalState\.competition\.id,participantId:participant\.id\}\)/, 'production seed comes from the server ledger');
+  assert.match(STORE, /selection\.seedSource=drawSeedSource;/);
   assert.match(STORE, /seedBase:drawSeedBase,/);
   assert.match(STORE, /seed:drawSeedBase,/);
   assert.match(STORE, /generateFairDraw\(\{ pool, participant, policy:effPolicy, seed:drawSecret,/,

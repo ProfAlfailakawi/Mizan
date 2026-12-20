@@ -90,6 +90,39 @@ test('firestore rules: الدرجات والتحكيم والتظلمات وال
     }
   });
 
+  await t.test('محكّمٌ لا يقرأ أحداث زميله ولا يكتب حدثًا باسمه', async () => {
+    const ev = (uid: string, id: string) => stamped(uid, { id, sessionId: 's1', judgeId: 'usr-x', type: 'x', penalty: 1 });
+    await assertFails(setDoc(doc(ctx('judge', 'uid-judge-1'), at('judge_events', 'sc-ev-f')), ev('uid-judge-2', 'sc-ev-f')));
+    await assertFails(setDoc(doc(ctx('judge', 'uid-judge-1'), at('judge_events', 'sc-ev-id')), ev('uid-judge-1', 'sc-ev-other')));
+    await assertSucceeds(setDoc(doc(ctx('judge', 'uid-judge-1'), at('judge_events', 'sc-ev-1')), ev('uid-judge-1', 'sc-ev-1')));
+    await asGod(db => setDoc(doc(db, at('judge_events', 'sc-ev-2')), ev('uid-judge-2', 'sc-ev-2')));
+    await assertSucceeds(getDoc(doc(ctx('judge', 'uid-judge-1'), at('judge_events', 'sc-ev-1'))));
+    await assertFails(getDoc(doc(ctx('judge', 'uid-judge-1'), at('judge_events', 'sc-ev-2'))));
+    for (const role of ['head_judge', 'auditor', 'comp_admin']) await assertSucceeds(getDoc(doc(ctx(role, `uid-${role}`), at('judge_events', 'sc-ev-2'))));
+  });
+
+  await t.test('الإرسال المقفل لا يُعدَّل بعد القفل إلا بإلحاق بصمة الاستقلال مرة واحدة', async () => {
+    const db = ctx('judge', 'uid-judge-1');
+    await asGod(g => setDoc(doc(g, at('judge_submissions', 'sub-lock')), stamped('uid-judge-1', { locked: true, totalScore: 90 })));
+    await assertFails(updateDoc(doc(db, at('judge_submissions', 'sub-lock')), { totalScore: 100 }));
+    await assertFails(updateDoc(doc(db, at('judge_submissions', 'sub-lock')), { locked: false }));
+    await assertSucceeds(updateDoc(doc(db, at('judge_submissions', 'sub-lock')), { independenceCommitmentHash: 'h1', independenceCommittedAt: 't', independenceCommitmentVersion: 'MIZAN-JUDGE-INDEPENDENCE-v1', independenceCommitmentAssurance: 'client_sha256_commitment', updatedAt: 'now' }));
+    await assertFails(updateDoc(doc(db, at('judge_submissions', 'sub-lock')), { independenceCommitmentHash: 'h2' }));
+    await asGod(g => setDoc(doc(g, at('judge_submissions', 'sub-open')), stamped('uid-judge-1', { locked: false, totalScore: 10 })));
+    await assertSucceeds(updateDoc(doc(db, at('judge_submissions', 'sub-open')), { totalScore: 20 }));
+  });
+
+  await t.test('قرار التعادل: يُوقَّع بهوية صاحبه ويُعلَّل ولا يُعدَّل', async () => {
+    const tie = (uid: string, id: string, extra: Record<string, unknown> = {}) => stamped(uid, { id, outcome: 'ordered', orderedParticipantIds: ['a', 'b'], reason: 'لائحة المسابقة تفضّل الأعلى في التجويد', decidedBy: { userId: 'usr-1', role: 'comp_admin' }, ...extra });
+    const adm = ctx('comp_admin', 'uid-ca');
+    await assertFails(setDoc(doc(adm, at('tie_decisions', 't1')), tie('uid-other', 't1')));
+    await assertFails(setDoc(doc(adm, at('tie_decisions', 't2')), tie('uid-ca', 't2', { reason: 'قصير' })));
+    await assertFails(setDoc(doc(adm, at('tie_decisions', 't3')), tie('uid-ca', 't3', { orderedParticipantIds: [] })));
+    await assertFails(setDoc(doc(ctx('judge', 'uid-judge-1'), at('tie_decisions', 't4')), tie('uid-judge-1', 't4')));
+    await assertSucceeds(setDoc(doc(adm, at('tie_decisions', 't5')), tie('uid-ca', 't5')));
+    await assertFails(updateDoc(doc(adm, at('tie_decisions', 't5')), { reason: 'تغيير بعد الإعلان لا يجوز' }));
+  });
+
   await t.test('متسابقٌ لا يقرأ أوراق التحكيم أصلًا', async () => {
     await assertFails(getDoc(doc(ctx('participant', 'uid-p1'), at('judge_submissions', 'sub-1'))));
   });
@@ -171,33 +204,33 @@ test('firestore rules: الدرجات والتحكيم والتظلمات وال
   await t.test('السجلُّ يُكتب فيه باسم كاتبه لا باسم سواه', async () => {
     const db = ctx('ops_manager', 'uid-ops');
     await assertFails(setDoc(doc(db, at('audit', 'ev-forged')), stamped('uid-someone-else', { action: 'انتحال' })));
-    await assertSucceeds(setDoc(doc(db, at('audit', 'ev-1')), stamped('uid-ops', { action: 'فتح قاعة' })));
+    await assertSucceeds(setDoc(doc(db, at('audit', 'sc-ev-1')), stamped('uid-ops', { action: 'فتح قاعة' })));
   });
 
   await t.test('ولا يُعدَّل حدثٌ كُتب — وإلا فليس سجلًّا', async () => {
     for (const role of ['ops_manager', 'comp_admin', 'head_judge', 'super_admin', 'auditor']) {
-      await assertFails(updateDoc(doc(ctx(role, `uid-${role}`), at('audit', 'ev-1')), { action: 'شيء آخر' }));
+      await assertFails(updateDoc(doc(ctx(role, `uid-${role}`), at('audit', 'sc-ev-1')), { action: 'شيء آخر' }));
     }
     /* والنصّ يبقى كما كُتب أول مرة. */
     await asGod(async god => {
-      const snapshot = await getDoc(doc(god, at('audit', 'ev-1')));
+      const snapshot = await getDoc(doc(god, at('audit', 'sc-ev-1')));
       assert.equal(snapshot.data()?.action, 'فتح قاعة', 'حدث السجلّ تغيّر رغم رفض القاعدة');
     });
   });
 
   await t.test('ولا يُحذف — ولا من مالك المنصة', async () => {
     for (const role of ['super_admin', 'org_admin', 'comp_admin', 'auditor']) {
-      await assertFails(deleteDoc(doc(ctx(role, `uid-${role}`), at('audit', 'ev-1'))));
+      await assertFails(deleteDoc(doc(ctx(role, `uid-${role}`), at('audit', 'sc-ev-1'))));
     }
     await asGod(async god => {
-      const snapshot = await getDoc(doc(god, at('audit', 'ev-1')));
+      const snapshot = await getDoc(doc(god, at('audit', 'sc-ev-1')));
       assert.equal(snapshot.exists(), true, 'حدث السجلّ اختفى رغم رفض القاعدة');
     });
   });
 
   await t.test('ومن لا شأن له بالسجلّ لا يقرؤه', async () => {
     for (const role of ['participant', 'guardian', 'judge', 'broadcast_operator']) {
-      await assertFails(getDoc(doc(ctx(role, `uid-r-${role}`), at('audit', 'ev-1'))));
+      await assertFails(getDoc(doc(ctx(role, `uid-r-${role}`), at('audit', 'sc-ev-1'))));
     }
   });
 
