@@ -3725,13 +3725,13 @@ const prepareJourneyAccessBatch=async()=>{
        ما يُسحب للمتسابق من معرّفه قبل السحب. وتُكشف في الإيصال فيبقى السحب قابلًا للتحقّق. */
     /* بذرة الإنتاج يلتزم بها الخادم ولا يعيد إصدار غيرها لهذا المتسابق: المشغّل لا يعيد القرعة حتى تُعجبه.
        الجهاز يولّد بذرته المحلية فقط في العرض التجريبي أو عند انقطاع الاتصال، ويُوسَم السحب بذلك. */
-    let drawSecret=newDrawSecret();let drawSeedSource:'server_committed'|'client_local'='client_local';
+    let drawEntropyHex=newDrawSecret();let drawSeedSource:'server_committed'|'client_local'='client_local';
     if(!IS_DEMO_SESSION&&!globalState.isOffline){
       const issued=await issueLiveDrawSeed({competitionId:globalState.competition.id,participantId:participant.id});
-      if(succeeded(issued)&&issued.value.liveSeedHex&&`SHA256:${await sha256(issued.value.liveSeedHex)}`===issued.value.seedCommitmentHash){drawSecret=issued.value.liveSeedHex;drawSeedSource='server_committed'}
+      if(succeeded(issued)&&issued.value.liveSeedHex&&`SHA256:${await sha256(issued.value.liveSeedHex)}`===issued.value.seedCommitmentHash){drawEntropyHex=issued.value.liveSeedHex;drawSeedSource='server_committed'}
       else if(!succeeded(issued)&&issued.failure!=='UNREACHABLE'&&issued.failure!=='NOT_CONFIGURED'){return failSessionStart('SESSION_START_DRAW_SEED_REFUSED')}
     }
-    const drawSeedBase=liveDrawSeedBase({competitionId:globalState.competition.id,participantId:participant.id,drawSeedScheme:FAIRDRAW_SEED_SCHEME_V2,seedReveal:drawSecret});
+    const drawSeedBase=liveDrawSeedBase({competitionId:globalState.competition.id,participantId:participant.id,drawSeedScheme:FAIRDRAW_SEED_SCHEME_V2,seedReveal:drawEntropyHex});
     if(sourceMode==='DELIVERY_MUSHAF'){
       /* No certified vault mounted. Rather than drawing from a handful of fixtures whose text is a
          placeholder sentence, generate the pool from the delivery Mushaf for this exact narration:
@@ -3795,7 +3795,7 @@ const prepareJourneyAccessBatch=async()=>{
       }
     }
     try {
-      const selection = await generateFairDraw({ pool, participant, policy:effPolicy, seed:drawSecret, poolVersion:sourceMode==='CERTIFIED_SOURCE'?source!.packageHash:undefined,quranSourceManifestId:sourceMode==='CERTIFIED_SOURCE'?source!.id:undefined,qiraah:reading?.qiraah,rawi:reading?.rawi,tariq:source?.tariq,variantLocusVersion:sourceMode==='CERTIFIED_SOURCE'?'SOURCE_BOUND':undefined,difficultyMetadataVersion:sourceMode==='CERTIFIED_SOURCE'?`QG:${source!.packageHash}`:'DELIVERY_MUSHAF',
+      const selection = await generateFairDraw({ pool, participant, policy:effPolicy, seed:drawEntropyHex, poolVersion:sourceMode==='CERTIFIED_SOURCE'?source!.packageHash:undefined,quranSourceManifestId:sourceMode==='CERTIFIED_SOURCE'?source!.id:undefined,qiraah:reading?.qiraah,rawi:reading?.rawi,tariq:source?.tariq,variantLocusVersion:sourceMode==='CERTIFIED_SOURCE'?'SOURCE_BOUND':undefined,difficultyMetadataVersion:sourceMode==='CERTIFIED_SOURCE'?`QG:${source!.packageHash}`:'DELIVERY_MUSHAF',
         scoped:{ scope:effectiveScope, participantScopeVersion:scopeResolution.version, slots:allocation.slots, engine:drawEngine, reading:readingContextOf({riwaya:participant.riwaya}), sequencePosition:globalState.questionModels.length, hallId:committee.id, preGenerated, excludedLocusKeys:heldElsewhere } });
       selection.drawSeedScheme=FAIRDRAW_SEED_SCHEME_V2;selection.seedSource=drawSeedSource;
       selection.sourceMode=sourceMode;selection.quranSourceVersion=source?.sourceVersion||source?.version;selection.quranSourcePackageHash=source?.packageHash;
