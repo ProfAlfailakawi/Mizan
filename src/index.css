@@ -1031,6 +1031,21 @@ html[lang="ar"] .mizan-wordmark-name{ font-family:var(--font-arabic); }
   .mizan-judge-finish,.mizan-judge-undo{ min-height:48px }
   .mizan-judge-undo{ width:48px }
 }
+/* هاتفٌ عاديّ (390×844 وأمثاله): اللوحة كانت تأخذ ٤٦٪ من الارتفاع فيبقى للمصحف شريطٌ رفيع تحت الترويسة.
+   نفس ضغط الهاتف القصير: ثلاثة مفاتيح في الصف، واللوحة لا تتجاوز ٣٨٪، والورقة تُمرَّر وفيها نصّ المصحف كاملًا. */
+@media (max-width:599.98px) and (min-height:721px) and (max-height:960px){
+  .mizan-judge-pad{ grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .mizan-judge-pad > :last-child:nth-child(odd){ grid-column:auto }
+  .mizan-judge-pad > :last-child:nth-child(3n+1){ grid-column:1 / -1 }
+  .mizan-judge-action{ padding-inline:.6rem; min-height:52px }
+  .mizan-judge-deck{ gap:.4rem; padding-block:.55rem calc(.55rem + env(safe-area-inset-bottom)); max-height:38dvh }
+  .mizan-judge-hud{ padding-bottom:.35rem }
+  .mizan-judge-hud b{ font-size:calc(22px * var(--mizan-text-scale)) }
+  .mizan-judge-finish,.mizan-judge-undo{ min-height:48px }
+  .mizan-judge-undo{ width:48px }
+  .mizan-judge-paper{ overflow-y:auto; overscroll-behavior:contain }
+  .mizan-judge-quran{ min-height:19rem }
+}
 @media (max-width:1023px) and (max-height:720px){
   .mizan-judge-paper{ overflow-y:auto; overscroll-behavior:contain; padding:.7rem .85rem .85rem }
   .mizan-judge-quran{ min-height:19rem }

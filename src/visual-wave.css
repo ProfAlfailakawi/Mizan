@@ -246,3 +246,38 @@ html[data-mizan-theme="mihrab"] .mizan-receipt-sheet{
   --surface:#fffefb; --surface-soft:#f1efe8; --ink:#171b18; --muted:#656b66; --line:#dfded7;
   --emerald-soft:#e7eee9; --amber-soft:#f2eadc; --danger:#a34d43; --danger-soft:#f4e6e3;
 }
+
+/* الوضع الليلي: بطاقات الأرقام وأيقوناتها كانت تحتفظ بتدرّجٍ نهاريّ أبيض فتظهر مربّعاتٍ فارغة
+   (لوحة المشغّل) وبطاقاتٍ رماديةً فاتحة (طابور المحكّم). تُستبدل بتدرّجٍ داكنٍ من لون الموضع نفسه. */
+html[data-mizan-theme="mihrab"] .mz-bp-metric-icon.is-green{
+  background-image:linear-gradient(145deg,#2b4e42,#1c362e) !important;
+  color:#a9dcc2 !important;
+  box-shadow:inset 0 0 0 1px rgba(134,198,168,.28), 0 8px 14px -10px rgba(0,0,0,.6);
+}
+html[data-mizan-theme="mihrab"] .mz-bp-metric-icon.is-amber{
+  background-image:linear-gradient(145deg,#4d3f25,#34290f) !important;
+  color:#ecd29a !important;
+  box-shadow:inset 0 0 0 1px rgba(232,203,147,.3), 0 8px 14px -10px rgba(0,0,0,.6);
+}
+html[data-mizan-theme="mihrab"] .mz-bp-stat{
+  background-image:linear-gradient(165deg,rgba(255,255,255,.06),rgba(255,255,255,0) 70%) !important;
+  background-color:var(--surface-soft) !important;
+  color:var(--ink) !important;
+  box-shadow:inset 0 0 0 1px rgba(134,198,168,.18), 0 14px 24px -20px rgba(0,0,0,.7);
+}
+html[data-mizan-theme="mihrab"] .mz-bp-stat.bg-\[var\(--emerald-soft\)\]{ background-color:#1f3b32 !important; color:#a9dcc2 !important }
+html[data-mizan-theme="mihrab"] .mz-bp-stat > svg{
+  background:rgba(255,255,255,.08) !important;
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.12) !important;
+}
+
+/* زر «وضع المحكّم» في شاشة الانتظار: كان أبيض ناصعًا على الخلفية الليلية. */
+html[data-mizan-theme="mihrab"] .mizan-judge-modectl.is-light .mizan-judge-modebtn{
+  background:var(--surface-soft) !important; color:#a9dcc2 !important; border-color:rgba(134,198,168,.3) !important;
+}
+
+/* هاتفٌ عمودي: شريط البيئة التجريبية في آخر الصفحة والتبويبات العائمة ثابتةٌ فوقه، فكانت تغطّيه
+   وتغطّي أزراره. يُرفع عنها بقدر ارتفاع التبويبات فيبقى مقروءًا وقابلًا للّمس. */
+@media (max-width:639.98px){
+  html[data-demo-bar="on"] .mizan-demo-bar{ margin-bottom:5.25rem }
+}
