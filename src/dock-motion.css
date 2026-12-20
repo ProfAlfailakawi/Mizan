@@ -116,7 +116,7 @@ html[data-mizan-motion="reduced"] body .mz-leaf-b > .mizan-tabs[data-dm-ready] >
   html:not([data-device="duo"]) .mizan-shell-main .mz-leaf-b > .mizan-tabs > .mizan-tab > span.rounded-full{
     position:absolute; top:2px; inset-inline-start:calc(50% + 8px); margin:0; padding:0 .35rem; font-size:12px; line-height:1.35;
   }
-  html:not([data-device="duo"]) .mz-glassbar .lg-tab[aria-selected="false"] .lg-tab-label{ opacity:0 }
+  html:not([data-device="duo"]) .mz-glassbar .lg-tab[aria-selected="false"] .lg-tab-label{ opacity:.82; font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100% }
   /* أقسام المسابقة: ما زاد عن الخمسة تحت «المزيد». */
   html:not([data-device="duo"]) .mizan-shell-main nav.mz-el-mnav button.mz-mnav-over{ display:none }
   html:not([data-device="duo"]) .mizan-shell-main nav.mz-el-mnav button.mz-mnav-more{ display:flex }
