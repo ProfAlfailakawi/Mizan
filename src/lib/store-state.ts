@@ -80,6 +80,11 @@ export interface TieDecisionRecord extends TieDecision {
   competitionId: string;
   categoryId: string;
   decidedByName: string;
+  /** غيابُه يعني قرارًا قديمًا نافذًا. `proposed` اقتراحٌ بتوقيعٍ واحد لا يُعمل به حتى يوقّع ثانٍ. */
+  status?: 'proposed' | 'final';
+  signerUids?: string[];
+  signatures?: { userId: string; name: string; role: string; at: string }[];
+  updatedAt?: string;
 }
 
 export interface AppStoreState {

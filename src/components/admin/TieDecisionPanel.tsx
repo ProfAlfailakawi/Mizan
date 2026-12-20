@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Scale } from 'lucide-react';
 
 import { useAppStore } from '../../lib/store';
-import { TIE_DECISION_ROLES, TIE_REASON_MIN_LENGTH, describeTie } from '../../lib/tie-resolution';
+import { TIE_COSIGN_ROLES, TIE_DECISION_ROLES, TIE_REASON_MIN_LENGTH, describeTie } from '../../lib/tie-resolution';
 
 /*
  * المركز الموقوف على تعادل — وهذه هي اليد التي تفصل فيه.
@@ -27,6 +27,8 @@ export const TieDecisionPanel: React.FC<{ ar: boolean }> = ({ ar }) => {
   const settled = ties.filter(t => t.decision);
 
   const mayDecide = (TIE_DECISION_ROLES as readonly string[]).includes(store.currentUser.role);
+  const mayCosign = (TIE_COSIGN_ROLES as readonly string[]).includes(store.currentUser.role);
+  const proposalFor = (key: string) => store.tieDecisions.find(d => d.key === key && d.status === 'proposed') || null;
 
   const [activeKey, setActiveKey] = useState('');
   const [mode, setMode] = useState<'shared' | 'ordered'>('shared');
@@ -47,6 +49,11 @@ export const TieDecisionPanel: React.FC<{ ar: boolean }> = ({ ar }) => {
     if (to < 0 || to >= next.length) return;
     [next[index], next[to]] = [next[to], next[index]];
     setOrder(next);
+  };
+
+  const cosign = (recordId: string) => {
+    const out = store.cosignTie(recordId);
+    setNote(out.ok === true ? '' : (ar ? out.messageArabic : out.messageEnglish));
   };
 
   const submit = (key: string) => {
@@ -83,14 +90,32 @@ export const TieDecisionPanel: React.FC<{ ar: boolean }> = ({ ar }) => {
           {tie.group.participants.map(p => <li key={p.participantId} className="rounded-lg bg-[#F3F1EB] px-2.5 py-1 text-[13px] font-bold text-[#4f5752]">{p.participantCode}</li>)}
         </ul>
 
-        {mayDecide && activeKey !== tie.group.key && <div className="mt-3 flex justify-end">
+        {proposalFor(tie.group.key) && (() => {
+          const pr = proposalFor(tie.group.key)!;
+          const mine = (pr.signatures || []).some(x => x.userId === store.currentUser.id);
+          return <div className="mt-3 rounded-xl bg-[var(--amber-soft)] px-3.5 py-3 text-[13px] leading-6 text-[#725630]" data-testid="tie-proposal">
+            <div className="font-black">{ar ? 'اقتراح بانتظار التوقيع الثاني' : 'Proposal awaiting the second signature'}</div>
+            <p className="mt-1">{pr.outcome === 'shared' ? (ar ? 'يُشرَّك المركز بين المتعادلين.' : 'The place is shared between the tied.') : (ar ? 'ترتيب: ' : 'Order: ') + (pr.orderedParticipantIds || []).map(id => tie.group.participants.find(p => p.participantId === id)?.participantCode || id).join(' › ')}</p>
+            <p className="mt-1">{ar ? 'السبب: ' : 'Reason: '}{pr.reason}</p>
+            <p className="mt-1 text-xs font-bold">{ar ? 'وقّع: ' : 'Signed by: '}{(pr.signatures || []).map(x => x.name).join('، ')}</p>
+            {mayCosign && !mine && <div className="mt-2 flex justify-end">
+              <button type="button" onClick={() => cosign(pr.id)} className="rounded-lg bg-[var(--emerald)] px-3 py-2 text-[13px] font-black text-white">
+                {ar ? 'توقيع ثانٍ وإنفاذ القرار' : 'Co-sign and put into force'}
+              </button>
+            </div>}
+            {mine && <p className="mt-2 text-xs font-bold">{ar ? 'اقتراحك — يلزم توقيع شخص آخر.' : 'Your proposal — someone else must sign.'}</p>}
+            {note && <div role="alert" className="mt-2 font-bold text-[#7A2E2E]">{note}</div>}
+          </div>;
+        })()}
+
+        {mayDecide && !proposalFor(tie.group.key) && activeKey !== tie.group.key && <div className="mt-3 flex justify-end">
           <button type="button" onClick={() => start(tie.group.key, tie.group.participants.map(p => p.participantId))}
             className="rounded-lg bg-[var(--emerald)] px-3 py-2 text-[13px] font-black text-white">
-            {ar ? 'تسجيل قرار الإدارة' : 'Record the decision'}
+            {ar ? 'اقتراح قرار الإدارة' : 'Propose the decision'}
           </button>
         </div>}
 
-        {mayDecide && activeKey === tie.group.key && <div className="mt-3 space-y-3 border-t border-[#ece9e1] pt-3">
+        {mayDecide && !proposalFor(tie.group.key) && activeKey === tie.group.key && <div className="mt-3 space-y-3 border-t border-[#ece9e1] pt-3">
           <div className="flex flex-wrap gap-2" role="group" aria-label={ar ? 'نوع القرار' : 'Decision type'}>
             <button type="button" aria-pressed={mode === 'shared'} onClick={() => setMode('shared')}
               className={`rounded-lg px-3 py-2 text-[13px] font-black ${mode === 'shared' ? 'bg-[var(--emerald)] text-white' : 'bg-[#F3F1EB] text-[#4f5752]'}`}>
@@ -137,7 +162,7 @@ export const TieDecisionPanel: React.FC<{ ar: boolean }> = ({ ar }) => {
               {ar ? 'إلغاء' : 'Cancel'}
             </button>
             <button type="button" onClick={() => submit(tie.group.key)} className="rounded-lg bg-[var(--emerald)] px-3 py-2 text-[13px] font-black text-white">
-              {ar ? 'تسجيل القرار' : 'Record decision'}
+              {ar ? 'اقتراح القرار (يلزم توقيع ثانٍ)' : 'Propose the decision (needs a second signature)'}
             </button>
           </div>
 

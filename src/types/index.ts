@@ -736,6 +736,8 @@ export type JudgeEventType = string;
 
 export interface JudgeEvent {
   id: string;
+  /** لجنة الجلسة؛ تُقارَن في القواعد بلجان مطالبات المحكّم. */
+  committeeId?: string;
   sessionId: string;
   questionIndex: number;
   judgeId: string;
@@ -758,6 +760,7 @@ export interface JudgeEvent {
 }
 
 export interface JudgeSubmission {
+  committeeId?: string;
   participantId?: string;
   judgeId: string;
   judgeName: string;

@@ -112,15 +112,38 @@ test('firestore rules: الدرجات والتحكيم والتظلمات وال
     await assertSucceeds(updateDoc(doc(db, at('judge_submissions', 'sub-open')), { totalScore: 20 }));
   });
 
-  await t.test('قرار التعادل: يُوقَّع بهوية صاحبه ويُعلَّل ولا يُعدَّل', async () => {
-    const tie = (uid: string, id: string, extra: Record<string, unknown> = {}) => stamped(uid, { id, outcome: 'ordered', orderedParticipantIds: ['a', 'b'], reason: 'لائحة المسابقة تفضّل الأعلى في التجويد', decidedBy: { userId: 'usr-1', role: 'comp_admin' }, ...extra });
+  await t.test('ربط المحكّم بلجنته: حدثٌ بلجنة غير لجانه يُرفض، وبلا مطالبة لجان يمرّ (ترحيل)', async () => {
+    const ev = (id: string, committeeId?: string) => stamped('uid-cj', { id, sessionId: 's1', judgeId: 'usr-j', type: 'x', penalty: 1, ...(committeeId ? { committeeId } : {}) });
+    const bound = env!.authenticatedContext('uid-cj', { role: 'judge', org_id: ORG, competition_id: COMP, committee_ids: ['c1'] }).firestore() as unknown as Firestore;
+    await assertSucceeds(setDoc(doc(bound, at('judge_events', 'cj-ok')), ev('cj-ok', 'c1')));
+    await assertFails(setDoc(doc(bound, at('judge_events', 'cj-other')), ev('cj-other', 'c2')));
+    await assertFails(setDoc(doc(bound, at('judge_events', 'cj-none')), ev('cj-none')));
+    await assertFails(setDoc(doc(bound, at('judge_submissions', 'cj-sub')), stamped('uid-cj', { committeeId: 'c2', locked: false })));
+    await assertSucceeds(setDoc(doc(bound, at('judge_submissions', 'cj-sub2')), stamped('uid-cj', { committeeId: 'c1', locked: false })));
+    const legacy = env!.authenticatedContext('uid-cj', { role: 'judge', org_id: ORG, competition_id: COMP }).firestore() as unknown as Firestore;
+    await assertSucceeds(setDoc(doc(legacy, at('judge_events', 'cj-legacy')), ev('cj-legacy')));
+  });
+
+  await t.test('قرار التعادل: مقترح موقَّع ومعلَّل، ولا ينفذ إلا بتوقيع ثانٍ من هوية أخرى', async () => {
+    const tie = (uid: string, id: string, extra: Record<string, unknown> = {}) => stamped(uid, { id, outcome: 'ordered', orderedParticipantIds: ['a', 'b'], reason: 'لائحة المسابقة تفضّل الأعلى في التجويد', decidedBy: { userId: 'usr-1', role: 'comp_admin' }, status: 'proposed', signerUids: [uid], ...extra });
     const adm = ctx('comp_admin', 'uid-ca');
     await assertFails(setDoc(doc(adm, at('tie_decisions', 't1')), tie('uid-other', 't1')));
     await assertFails(setDoc(doc(adm, at('tie_decisions', 't2')), tie('uid-ca', 't2', { reason: 'قصير' })));
     await assertFails(setDoc(doc(adm, at('tie_decisions', 't3')), tie('uid-ca', 't3', { orderedParticipantIds: [] })));
     await assertFails(setDoc(doc(ctx('judge', 'uid-judge-1'), at('tie_decisions', 't4')), tie('uid-judge-1', 't4')));
+    await assertFails(setDoc(doc(adm, at('tie_decisions', 't6')), tie('uid-ca', 't6', { status: 'final' })));
+    await assertFails(setDoc(doc(adm, at('tie_decisions', 't7')), tie('uid-ca', 't7', { signerUids: ['uid-ca', 'uid-x'] })));
     await assertSucceeds(setDoc(doc(adm, at('tie_decisions', 't5')), tie('uid-ca', 't5')));
-    await assertFails(updateDoc(doc(adm, at('tie_decisions', 't5')), { reason: 'تغيير بعد الإعلان لا يجوز' }));
+    await assertFails(updateDoc(doc(adm, at('tie_decisions', 't5')), { reason: 'تغيير بعد الاقتراح لا يجوز' }));
+    // لا يوقّع صاحبُ الاقتراح مرتين، ولا يوقّع قاضٍ عادي، ولا يُعدَّل المضمون مع التوقيع
+    const sign = (uid: string, extra: Record<string, unknown> = {}) => ({ uploaderUid: uid, signerUids: ['uid-ca', uid], status: 'final', signatures: [{ userId: uid }], updatedAt: 'now', ...extra });
+    await assertFails(updateDoc(doc(adm, at('tie_decisions', 't5')), { ...sign('uid-ca'), signerUids: ['uid-ca', 'uid-ca'] }));
+    await assertFails(updateDoc(doc(ctx('judge', 'uid-judge-1'), at('tie_decisions', 't5')), sign('uid-judge-1')));
+    await assertFails(updateDoc(doc(ctx('head_judge', 'uid-hj'), at('tie_decisions', 't5')), sign('uid-hj', { reason: 'تغيير خفي مع التوقيع' })));
+    await assertFails(updateDoc(doc(ctx('head_judge', 'uid-hj'), at('tie_decisions', 't5')), sign('uid-hj', { status: 'proposed' })));
+    await assertSucceeds(updateDoc(doc(ctx('head_judge', 'uid-hj'), at('tie_decisions', 't5')), sign('uid-hj')));
+    // بعد النفاذ لا تعديل ولا توقيع ثالث
+    await assertFails(updateDoc(doc(ctx('org_admin', 'uid-oa'), at('tie_decisions', 't5')), sign('uid-oa')));
   });
 
   await t.test('متسابقٌ لا يقرأ أوراق التحكيم أصلًا', async () => {

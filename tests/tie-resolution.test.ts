@@ -314,3 +314,16 @@ test('the decision is recorded as a document and in the audit log, not only in m
     'a key that matches no open tie must not get a decision');
   assert.match(store, /TIE_DECISION_ALREADY_RECORDED/, 'and a decided tie is not decided twice');
 });
+
+test('tie quorum: a decision is proposed with one signature and only a second, different signer puts it in force', () => {
+  const store = fs.readFileSync('src/lib/store.ts', 'utf8');
+  const panel = fs.readFileSync('src/components/admin/TieDecisionPanel.tsx', 'utf8');
+  const rules = fs.readFileSync('firestore.rules', 'utf8');
+  assert.match(store, /status: 'proposed'/, 'new decisions start as proposals');
+  assert.match(store, /d\.status !== 'proposed'/, 'proposals never count toward results');
+  assert.match(store, /const cosignTie = /);
+  assert.match(store, /TIE_COSIGN_SAME_PERSON/, 'the proposer cannot sign twice');
+  assert.match(store, /contestedTies, decideTie, cosignTie,/);
+  assert.match(panel, /store\.cosignTie\(/);
+  assert.match(rules, /signerUids == resource\.data\.signerUids\.concat\(\[request\.auth\.uid\]\)/, 'rules enforce the second distinct signer');
+});

@@ -9,7 +9,7 @@
 import { useState, useEffect } from 'react';
 import { computePanelScore, panelPenaltyCount, rankResults, specialtyScoresOf, breakTie as coreBreakTie } from './scoring-core';
 import { normalizeAwardPolicy, resolveAwards, type AwardPlace } from './award-places';
-import { tieDecision, type TieDecision, type TieGroup } from './tie-resolution';
+import { tieDecision, TIE_COSIGN_ROLES, type TieDecision, type TieGroup } from './tie-resolution';
 import { enableDemoAuthority } from './demo-authority';
 import { sealResultOnServer, publishResultsOnServer, attestPolicyChangeOnServer, attestScoreCorrectionOnServer, attestReadingChangeOnServer, requestQuorum, approveQuorum, succeeded, issueLiveDrawSeed, authorityFailureText, type SealedResultView } from './integrity-authority-client';
 import { isRetiredSeedResidue, isLaunchDeployment, toLaunchState } from './launch-state';
@@ -1875,6 +1875,7 @@ export function useAppStore() {
       questionIndex: globalState.activeSession.currentQuestionIndex,
       judgeId: globalState.currentUser.id,
       judgeName: globalState.currentUser.name,
+      ...(globalState.activeSession.committee?.id ? { committeeId: globalState.activeSession.committee.id } : {}),
       timestamp: new Date().toISOString(),
       relativeSeconds: sessionElapsedSeconds(),
       type,
@@ -1946,6 +1947,7 @@ export function useAppStore() {
     const submission: JudgeSubmission = {
       participantId: globalState.activeSession.participant?.id,
       judgeId: globalState.currentUser.id, judgeName: globalState.currentUser.name, sessionId: globalState.activeSession.sessionId,
+      ...(globalState.activeSession.committee?.id ? { committeeId: globalState.activeSession.committee.id } : {}),
       criterionScores, totalScore: judgeScore, eventsCount: globalState.activeSession.events.length, submittedAt: new Date().toISOString(), locked: true,
       scoredCriterionIds: scoredCriteria.map(c => c.id),
       /* الجدول الذي قُيِّم به هذا الإرسال، فيُجمَع به مهما تغيّر بعده. */
@@ -2687,7 +2689,7 @@ export function useAppStore() {
       const outcome = resolveAwards({
         policy: normalizeAwardPolicy(getCompetitionPolicy(globalState.competition).results.awards),
         tieBreakRules: ruleSet.tieBreakRules as readonly string[],
-        tieDecisions: globalState.tieDecisions.filter(d => d.competitionId === competitionId && d.categoryId === category.id),
+        tieDecisions: globalState.tieDecisions.filter(d => d.competitionId === competitionId && d.categoryId === category.id && d.status !== 'proposed'),
         candidates: members.map(r => ({
           participantId: r.participantId, participantCode: r.participantCode, finalScore: r.finalScore, maxScore,
           criterionScores: r.criterionScores, specialtyScores: r.specialtyScores, penaltyCount: r.penaltyCount,
@@ -2709,6 +2711,7 @@ export function useAppStore() {
   const decideTie = (input: { key: string; outcome: 'ordered' | 'shared'; orderedParticipantIds?: string[]; reason: string }) => {
     const open = contestedTies().find(x => x.group.key === input.key);
     if (!open) return { ok: false as const, code: 'TIE_DECISION_NO_TIE' as const, messageArabic: 'لا تعادل قائم بهذا المفتاح.', messageEnglish: 'No open tie carries this key.' };
+    if (globalState.tieDecisions.some(d => d.key === input.key && d.status === 'proposed')) return { ok: false as const, code: 'TIE_DECISION_PROPOSAL_EXISTS' as const, messageArabic: 'يوجد اقتراح بانتظار التوقيع الثاني.', messageEnglish: 'A proposal is already waiting for its second signature.' };
     if (open.decision) return { ok: false as const, code: 'TIE_DECISION_ALREADY_RECORDED' as const, messageArabic: 'فُصل في هذا التعادل من قبل.', messageEnglish: 'This tie has already been decided.' };
     const verdict = tieDecision({
       group: open.group, outcome: input.outcome, orderedParticipantIds: input.orderedParticipantIds,
@@ -2721,12 +2724,43 @@ export function useAppStore() {
       competitionId: globalState.competition.id,
       categoryId: open.categoryId,
       decidedByName: globalState.currentUser.name,
+      status: 'proposed',
+      signerUids: [auth.currentUser?.uid || globalState.currentUser.id],
+      signatures: [{ userId: globalState.currentUser.id, name: globalState.currentUser.name, role: globalState.currentUser.role, at: new Date().toISOString() }],
     };
     globalState.tieDecisions = [record, ...globalState.tieDecisions];
     void persistScopedDocument('tie_decisions', record.id, record as unknown as Record<string, unknown>);
     globalState.auditLogs=[{id:newId('aud'),timestamp:new Date().toISOString(),organizationId:globalState.competition.organizationId,competitionId:globalState.competition.id,actorId:globalState.currentUser.id,actorName:globalState.currentUser.name,actorRole:globalState.currentUser.role,action:'TIE_DECIDED',entityType:'AwardPlace',entityId:record.id,humanSummaryArabic:`فصلت الإدارة في تعادل ${open.place.titleArabic} بين ${arPlural(open.group.participants.length, AR_NOUNS.participant, true)} — ${record.outcome==='shared'?'تشريك المركز':'ترتيب معلن'} · ${record.reason}`,humanSummaryEnglish:`Administration decided the ${open.place.titleEnglish} tie among ${open.group.participants.length} participants — ${record.outcome==='shared'?'place shared':'explicit ordering'} · ${record.reason}`,currentStateHash:`PENDING:${newId('audit')}`},...globalState.auditLogs];
     notify();
     return { ok: true as const, decision: record };
+  };
+
+  /*
+   * التوقيع الثاني: يحوّل الاقتراح إلى قرارٍ نافذ. من اقترح لا يوقّع ثانيةً، وقاضٍ عاديٌّ لا يوقّع؛
+   * والقواعد تفرض الشيء نفسه على الخادم، فلا يُلتفّ عليه بتعديل الواجهة.
+   */
+  const cosignTie = (recordId: string) => {
+    const record = globalState.tieDecisions.find(d => d.id === recordId);
+    const refuse = (code: string, ar: string, en: string) => ({ ok: false as const, code, messageArabic: ar, messageEnglish: en });
+    if (!record || record.status !== 'proposed') return refuse('TIE_COSIGN_NOT_PENDING', 'لا اقتراح بانتظار التوقيع.', 'No proposal is waiting for a signature.');
+    if (!(TIE_COSIGN_ROLES as readonly string[]).includes(globalState.currentUser.role)) return refuse('TIE_COSIGN_ROLE_FORBIDDEN', 'هذا الدور لا يوقّع على قرار التعادل.', 'This role may not co-sign a tie decision.');
+    const me = auth.currentUser?.uid || globalState.currentUser.id;
+    const signers = record.signerUids || [];
+    if (signers.includes(me) || (record.signatures || []).some(x => x.userId === globalState.currentUser.id)) return refuse('TIE_COSIGN_SAME_PERSON', 'صاحب الاقتراح لا يوقّع مرتين؛ يلزم توقيع شخصٍ آخر.', 'The proposer cannot sign twice; a different person must sign.');
+    const now = new Date().toISOString();
+    const nextSigners = [...signers, me];
+    const next: TieDecisionRecord = {
+      ...record,
+      signerUids: nextSigners,
+      signatures: [...(record.signatures || []), { userId: globalState.currentUser.id, name: globalState.currentUser.name, role: globalState.currentUser.role, at: now }],
+      status: nextSigners.length >= 2 ? 'final' : 'proposed',
+      updatedAt: now,
+    };
+    globalState.tieDecisions = globalState.tieDecisions.map(d => d.id === recordId ? next : d);
+    void persistScopedDocument('tie_decisions', next.id, next as unknown as Record<string, unknown>);
+    globalState.auditLogs=[{id:newId('aud'),timestamp:now,organizationId:globalState.competition.organizationId,competitionId:globalState.competition.id,actorId:globalState.currentUser.id,actorName:globalState.currentUser.name,actorRole:globalState.currentUser.role,action:'TIE_DECISION_COSIGNED',entityType:'TieDecision',entityId:next.id,humanSummaryArabic:'توقيع ثانٍ على قرار تعادل — صار نافذًا',humanSummaryEnglish:'Second signature on a tie decision — now in force',currentStateHash:`tie:${next.id}:${next.status}`},...globalState.auditLogs];
+    notify();
+    return { ok: true as const, decision: next };
   };
 
   const updateOrganizationBrand = (patch: Partial<OrganizationBrand>) => { globalState.organization={...globalState.organization,brand:{...globalState.organization.brand,...patch}}; notify(); };
@@ -5052,7 +5086,7 @@ globalState.competition=next;globalState.competitions=globalState.competitions.m
     createCompetition, deleteCompetition,
     submitAppeal,
     resolveAppeal,
-    contestedTies, decideTie,
+    contestedTies, decideTie, cosignTie,
     applyTemplate,
     updateCompetitionPolicy,
     updateRuleSet,
