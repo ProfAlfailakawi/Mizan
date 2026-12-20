@@ -68,6 +68,18 @@ Public routes use the URL hash (for example `#register?comp=<competitionId>`); c
 - **Listening and recognition features are for training only.** Official judging is done by human judges. No recognition engine is certified for any riwaya, and the measured mismatch between Hafs and Warsh in [docs/ASR-ENGINE.md](docs/ASR-ENGINE.md) is the reason each riwaya has its own gate.
 - **External capabilities** (notification providers, identity/document verification, HSM signing, broadcast bridges) stay visibly unconfigured until a real provider exists.
 
+
+### Email / SMS / WhatsApp delivery — what the owner must provide
+
+There is no free option: each channel needs a provider account with an HTTPS endpoint that accepts a JSON `POST` with a bearer token (the request carries an `idempotency-key` header; a 2xx reply with an optional `{ "id": "..." }` body counts as delivered). Set these environment variables on the Cloud Run service `mizan` (store tokens in Secret Manager, never in Git):
+
+| Channel | Endpoint (HTTPS only) | Bearer token | Sender |
+|---|---|---|---|
+| Email | `MIZAN_EMAIL_HTTP_ENDPOINT` | `MIZAN_EMAIL_HTTP_TOKEN` | `MIZAN_EMAIL_FROM` (a verified sender/domain) |
+| SMS | `MIZAN_SMS_HTTP_ENDPOINT` | `MIZAN_SMS_HTTP_TOKEN` | `MIZAN_SMS_FROM` (approved sender id) |
+| WhatsApp | `MIZAN_WHATSAPP_HTTP_ENDPOINT` | `MIZAN_WHATSAPP_HTTP_TOKEN` | `MIZAN_WHATSAPP_FROM` (approved business number) |
+
+A channel is "configured" only when both its endpoint and token are set. In-app notifications and push (APNs/FCM) work today without any of this. Until a channel is configured the owner dashboard reports it as not configured and no delivery is claimed. Paid provider accounts are the owner's decision (no new spending without approval).
 ---
 
 ## Architecture

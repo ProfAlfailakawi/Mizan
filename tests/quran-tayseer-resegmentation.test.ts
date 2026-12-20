@@ -34,10 +34,21 @@ const DOC = parseBoundaryDocument(loadFrozenBoundaryBytes());
 const HAFS = tableOf('hafs.kfgqpc-mirror.json.deflate');
 const BUILDS = buildTayseerResegmentation();
 
+/*
+ * إعادة بناء الحزمة تضغطها بـ deflate، وبايتات الضغط تتبع إصدار zlib المرفق بـ Node. المثبَّت
+ * في package.json هو Node 22 (وعليه يعمل CI). على إصدارٍ آخر قد تختلف البصمة المضغوطة دون أن
+ * يتغيّر حرفٌ واحد من النص، فيُتخطّى هذا التحقق وحده هناك بنصٍّ صريح. أما بايتات الملف
+ * المحفوظ في المستودع، وكل اختبارات النص (الكلمات والترتيب)، فتُفحص دائمًا على أي إصدار،
+ * ولا تُغيَّر أيّ بصمة لنصٍّ قرآني.
+ */
+const PINNED_NODE_MAJOR = 22;
+const buildIsComparable = Number(process.versions.node.split('.')[0]) === PINNED_NODE_MAJOR;
+
 test('the build reproduces every committed artifact byte for byte, and the register pins it', () => {
   for (const build of BUILDS) {
     const r = TAYSEER_RESEGMENTATIONS.find(x => x.rawiId === build.rawiId)!;
-    assert.equal(build.artifactSha256, r.artifactSha256, `${r.rawiId}: build drifted from its pin`);
+    if (buildIsComparable) assert.equal(build.artifactSha256, r.artifactSha256, `${r.rawiId}: build drifted from its pin`);
+    else console.warn(`SKIP rebuild-bytes check for ${r.rawiId}: Node ${process.versions.node} (zlib ${process.versions.zlib}) differs from pinned Node ${PINNED_NODE_MAJOR}; committed bytes and word-level checks still run.`);
     const onDisk = createHash('sha256').update(fs.readFileSync(fileOf(r.artifactFileName))).digest('hex');
     assert.equal(onDisk, r.artifactSha256, `${r.rawiId}: committed bytes drifted`);
     const source = candidateSourceForRawi(r.rawiId)!;
