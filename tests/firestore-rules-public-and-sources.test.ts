@@ -137,7 +137,7 @@ test('firestore rules: الشاشات العامة والمصادر وما لا 
   });
 
   await t.test('وحدثُ المحكّم يُكتب ولا يُعاد فيه النظر', async () => {
-    await assertSucceeds(setDoc(doc(ctx('judge', 'uid-j'), scopedAt('judge_events', 'ev-1')), { organizationId: ORG, competitionId: COMP, kind: 'started' }));
+    await assertSucceeds(setDoc(doc(ctx('judge', 'uid-j'), scopedAt('judge_events', 'ev-1')), { organizationId: ORG, competitionId: COMP, uploaderUid: 'uid-j', id: 'ev-1', sessionId: 's1', judgeId: 'usr-j', type: 'started', penalty: 0 }));
     await assertFails(updateDoc(doc(ctx('judge', 'uid-j'), scopedAt('judge_events', 'ev-1')), { kind: 'never-happened' }));
     await assertFails(deleteDoc(doc(ctx('head_judge', 'uid-hj'), scopedAt('judge_events', 'ev-1'))));
     /* ولا يكتبه غيرُ المحكّم — الحدث شهادةُ من حضر. */

@@ -2378,6 +2378,21 @@ app.delete('/api/competitions/:competitionId',auditRateLimit,requireGovernanceRo
       return res.status(201).json(integrityAuthority.commitFairDraw(actor,{competitionId:String(b.competitionId||actor.competitionId||''),participantId,constraintHash}));
     }catch{return authorityFailed(res,'FAIRDRAW_COMMIT_FAILED')}});
 
+  /* بذرة القرعة الحيّة من الخادم: مرة واحدة لكل متسابق، والتكرار يعيد البذرة نفسها (لا إعادة سحب حتى تُعجب النتيجة). */
+  app.post('/api/integrity/fairdraw/live-seed',auditRateLimit,requireGovernanceRoles(['judge','head_judge','comp_admin','org_admin','ops_manager','exception_host']),(req,res)=>{
+    if(!integrityAuthority)return authorityRequired(res);
+    const actor=(req as any).mizanIdentity as ServerIdentity;const b=req.body||{};
+    const participantId=String(b.participantId||'').slice(0,200);const competitionId=String(b.competitionId||actor.competitionId||'').slice(0,200);
+    if(!participantId||!competitionId)return res.status(400).json({code:'LIVE_SEED_FIELDS_REQUIRED'});
+    try{res.setHeader('Cache-Control','no-store');const rec=integrityAuthority.issueLiveDrawSeed(actor,{competitionId,participantId});return res.json({liveSeedHex:rec.seed,seedCommitmentHash:rec.seedCommitmentHash,issuedAt:rec.issuedAt,reused:rec.reused})}
+    catch{return authorityFailed(res,'FAIRDRAW_LIVE_SEED_FAILED')}});
+
+  app.get('/api/integrity/fairdraw/live-seeds',auditRateLimit,requireGovernanceRoles(['comp_admin','org_admin','head_judge','auditor']),(req,res)=>{
+    if(!integrityAuthority)return authorityRequired(res);
+    const actor=(req as any).mizanIdentity as ServerIdentity;
+    try{res.setHeader('Cache-Control','no-store');return res.json({seeds:integrityAuthority.listLiveDrawSeedCommitments(actor,String(req.query.competitionId||actor.competitionId||''))})}
+    catch{return authorityFailed(res,'FAIRDRAW_LIVE_SEED_LIST_FAILED')}});
+
   app.get('/api/integrity/fairdraw/commitments',requireGovernanceRoles(['comp_admin','org_admin','head_judge','auditor']),(req,res)=>{
     if(!integrityAuthority)return authorityRequired(res);
     const actor=(req as any).mizanIdentity as ServerIdentity;

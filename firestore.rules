@@ -239,8 +239,18 @@ service cloud.firestore {
           allow delete: if false;
         }
         match /judge_events/{eventId} {
-          allow read: if readableScope(orgId,competitionId) && roleIs(['super_admin','org_admin','comp_admin','head_judge','judge','auditor']);
-          allow create: if writeScope(orgId,competitionId) && roleIs(['judge']);
+          // استقلال التحكيم: المحكّم يقرأ أحداثه هو وحده. ملاحظات زملائه تبقى مغلقة عنه قبل
+          // القفل وبعده؛ والعرض المجمَّع لرئيس التحكيم والإدارة والمدقق.
+          allow read: if (readableScope(orgId,competitionId) && roleIs(['super_admin','org_admin','comp_admin','head_judge','auditor']))
+            || (present() && readableScope(orgId,competitionId) && roleIs(['judge']) && resource.data.uploaderUid == request.auth.uid);
+          // الحدث يُنسب إلى رافعه: uploaderUid = هوية الدخول، ومعرّف الوثيقة = معرّف الحدث، والجلسة والمحكّم حاضران.
+          allow create: if writeScope(orgId,competitionId) && roleIs(['judge'])
+            && request.resource.data.uploaderUid == request.auth.uid
+            && request.resource.data.id == eventId
+            && request.resource.data.sessionId is string && request.resource.data.sessionId.size() > 0
+            && request.resource.data.judgeId is string && request.resource.data.judgeId.size() > 0
+            && request.resource.data.type is string
+            && request.resource.data.penalty is number;
           allow update, delete: if false;
         }
         match /judge_submissions/{submissionId} {
@@ -249,9 +259,15 @@ service cloud.firestore {
           allow create: if writeScope(orgId,competitionId) && roleIs(['judge']) && request.resource.data.uploaderUid == request.auth.uid;
           // The client rewrites the same document id when a draft becomes committed,
           // so the owning judge may update their own submission while the competition is open.
+          // بعد القفل لا تتغيّر الدرجات ولا الأحداث. المسموح الوحيد: إلحاق بصمة الاستقلال مرة واحدة
+          // (الحقول independence* وupdatedAt) على إرسالٍ مقفل لم تُلحَق به بصمة بعد.
           allow update: if present() && writeScope(orgId,competitionId) && roleIs(['judge'])
             && resource.data.uploaderUid == request.auth.uid
-            && request.resource.data.uploaderUid == request.auth.uid;
+            && request.resource.data.uploaderUid == request.auth.uid
+            && (resource.data.get('locked', false) != true
+              || (!('independenceCommitmentHash' in resource.data)
+                && request.resource.data.diff(resource.data).affectedKeys()
+                  .hasOnly(['independenceCommitmentHash','independenceCommittedAt','independenceCommitmentVersion','independenceCommitmentAssurance','updatedAt'])));
           allow delete: if false;
         }
         match /checkins/{participantId} {
@@ -355,7 +371,16 @@ service cloud.firestore {
         // المركز أُعلن على أساسه، وتغييرُه بعد ذلك يُعيد كتابة التاريخ.
         match /tie_decisions/{tieDecisionId} {
           allow read: if readableScope(orgId,competitionId) && roleIs(['super_admin','org_admin','comp_admin','head_judge','judge','ops_manager','auditor']);
-          allow create: if writeScope(orgId,competitionId) && roleIs(['super_admin','org_admin','comp_admin']);
+          // القرار موقَّعٌ بهوية صاحبه ومعلَّل: لا يُنشأ بلا سبب مكتوب، ولا بترتيبٍ فارغ في حالة «ordered»،
+          // ومعرّف الوثيقة هو معرّف القرار. لا تعديل ولا حذف.
+          allow create: if writeScope(orgId,competitionId) && roleIs(['super_admin','org_admin','comp_admin'])
+            && request.resource.data.uploaderUid == request.auth.uid
+            && request.resource.data.id == tieDecisionId
+            && request.resource.data.outcome in ['ordered','shared']
+            && request.resource.data.reason is string && request.resource.data.reason.size() >= 12
+            && request.resource.data.decidedBy is map
+            && (request.resource.data.outcome == 'shared'
+              || (request.resource.data.orderedParticipantIds is list && request.resource.data.orderedParticipantIds.size() >= 2));
           allow update, delete: if false;
         }
         // تضارب المصالح: المحكّم يُنشئ إعلانه باسمه، ولا يقرّر فيه؛ القرار لرئيس التحكيم والإدارة.

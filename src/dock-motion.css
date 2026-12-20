@@ -175,3 +175,10 @@ html[data-mizan-theme="mihrab"] .mz-glassbar .lg-tab-bar[data-icons]{ --lg-fill:
 .mz-glassbar .lg-tab-bar[data-icons] :is(.lg-tab, .lg-tab-copy){ font-size:12px; font-weight:800 }
 @media (prefers-reduced-motion:reduce){ .mz-glassbar{ transition:none !important } }
 @media print{ .mz-glassbar{ display:none !important } }
+
+/* تبويبات الهاتف ≤5: كل التبويبات تحمل اسمها لا النشط وحده — أيقونةٌ بلا اسمٍ تُخمَّن (رئيس التحكيم). */
+@media (max-width:639.98px){
+  html:not([data-device="duo"]) .mizan-shell-main .mz-leaf-b > .mizan-tabs:not(:has(> .mizan-tab:nth-of-type(6))) > .mizan-tab:not(.is-active){
+    font-size:10.5px !important; line-height:1.15 !important; color:var(--muted, #6b706c);
+  }
+}
