@@ -75,10 +75,12 @@ export class HttpJsonProvider implements Provider {
   constructor(public channel: Channel, public name: string, private endpoint: string | undefined, private token: string | undefined, private sender?: string, private http: typeof fetch = fetch) {
     this.configured = !!endpoint && /^https:\/\//.test(endpoint) && !!token;
   }
+  /** Resend's REST API (api.resend.com/emails) wants from/to[]/subject/text; the sender must be on a domain verified in Resend. */
+  private isResend() { try { return new URL(this.endpoint!).hostname === 'api.resend.com' && !!this.sender; } catch { return false; } }
   async send(m: OutboxMessage) {
     if (!this.configured) return { ok: false, error: 'PROVIDER_NOT_CONFIGURED' };
     try {
-      const r = await this.http(this.endpoint!, { method: 'POST', headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json', 'idempotency-key': m.dedupeKey }, body: JSON.stringify({ channel: m.channel, to: m.to, from: this.sender, subject: m.subject, body: m.body, locale: m.locale }), signal: AbortSignal.timeout(10_000) });
+      const r = await this.http(this.endpoint!, { method: 'POST', headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json', 'idempotency-key': m.dedupeKey }, body: JSON.stringify(this.isResend() ? { from: this.sender, to: [m.to], subject: m.subject, text: m.body } : { channel: m.channel, to: m.to, from: this.sender, subject: m.subject, body: m.body, locale: m.locale }), signal: AbortSignal.timeout(10_000) });
       const body = await r.json().catch(() => ({}));
       return r.ok ? { ok: true, providerMessageId: String((body as { id?: string }).id || '') || undefined } : { ok: false, error: `HTTP_${r.status}` };
     } catch (err) { return { ok: false, error: err instanceof Error ? err.name : 'PROVIDER_ERROR' }; }

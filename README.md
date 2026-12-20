@@ -79,6 +79,8 @@ There is no free option: each channel needs a provider account with an HTTPS end
 | SMS | `MIZAN_SMS_HTTP_ENDPOINT` | `MIZAN_SMS_HTTP_TOKEN` | `MIZAN_SMS_FROM` (approved sender id) |
 | WhatsApp | `MIZAN_WHATSAPP_HTTP_ENDPOINT` | `MIZAN_WHATSAPP_HTTP_TOKEN` | `MIZAN_WHATSAPP_FROM` (approved business number) |
 
+Resend works out of the box for Email: set `MIZAN_EMAIL_HTTP_ENDPOINT=https://api.resend.com/emails`, the token to the Resend key, and `MIZAN_EMAIL_FROM="Mizan <newsletter@dr-alfailakawi.com>"` (the request is then sent in Resend's `from/to/subject/text` shape).
+
 A channel is "configured" only when both its endpoint and token are set. In-app notifications and push (APNs/FCM) work today without any of this. Until a channel is configured the owner dashboard reports it as not configured and no delivery is claimed. Paid provider accounts are the owner's decision (no new spending without approval).
 ---
 
