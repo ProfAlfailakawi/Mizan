@@ -40,6 +40,9 @@ import type { AwardPlace } from './award-places';
 export const TIE_DECISION_ROLES = ['comp_admin', 'org_admin', 'super_admin'] as const;
 export type TieDecisionRole = (typeof TIE_DECISION_ROLES)[number];
 
+/** من يجوز له التوقيع الثاني على اقتراح تعادل: الإدارة ورئيس التحكيم. لا يوقّع صاحب الاقتراح مرتين. */
+export const TIE_COSIGN_ROLES = ['comp_admin', 'org_admin', 'super_admin', 'head_judge'] as const;
+
 /** أدوار اللجنة. تُذكر باسمها كي يُردّ عليها بسببها لا برفضٍ عامّ. */
 export const TIE_COMMITTEE_ROLES = ['head_judge', 'judge'] as const;
 
