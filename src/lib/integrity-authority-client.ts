@@ -22,9 +22,9 @@ export type AuthorityResult<T> = { ok: true; value: T } | { ok: false; failure: 
 /** حارس نوع صريح: التضييق على راية منطقية لا يعمل خارج الوضع الصارم، والوجود يعمل دائمًا. */
 export const succeeded = <T,>(r: AuthorityResult<T>): r is {ok: true; value: T} => 'value' in r;
 
-async function call<T>(path: string, init?: {method?: string; body?: unknown}): Promise<AuthorityResult<T>> {
+async function call<T>(path: string, init?: {method?: string; body?: unknown; noDemo?: boolean}): Promise<AuthorityResult<T>> {
   /* البيئة التجريبية وحدها (يفعّلها المخزن صراحةً): انظر `demo-authority.ts`. */
-  const demo = demoAuthorityCall(path, init);
+  const demo = init?.noDemo ? null : demoAuthorityCall(path, init);
   if (demo) return demo as AuthorityResult<T>;
   const user = auth.currentUser;
   if (!user) return {ok: false, failure: 'NOT_SIGNED_IN'};
@@ -175,7 +175,7 @@ export function commitFairDraw(input: {competitionId: string; participantId: str
 }
 /** بذرة السحب الحيّ من الخادم: مرة لكل متسابق، والتكرار يعيد البذرة نفسها. */
 export function issueLiveDrawSeed(input: {competitionId: string; participantId: string}) {
-  return call<{seed: string; seedCommitmentHash: string; issuedAt: string; reused: boolean}>('/api/integrity/fairdraw/live-seed', {method: 'POST', body: input});
+  return call<{seed: string; seedCommitmentHash: string; issuedAt: string; reused: boolean}>('/api/integrity/fairdraw/live-seed', {method: 'POST', body: input, noDemo: true});
 }
 export function listFairDrawCommitments(competitionId: string) {
   return call<{commitments: FairDrawCommitmentView[]}>(`/api/integrity/fairdraw/commitments?competitionId=${encodeURIComponent(competitionId)}`);
