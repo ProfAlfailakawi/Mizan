@@ -2379,7 +2379,7 @@ app.delete('/api/competitions/:competitionId',auditRateLimit,requireGovernanceRo
     }catch{return authorityFailed(res,'FAIRDRAW_COMMIT_FAILED')}});
 
   /* بذرة القرعة الحيّة من الخادم: مرة واحدة لكل متسابق، والتكرار يعيد البذرة نفسها (لا إعادة سحب حتى تُعجب النتيجة). */
-  app.post('/api/integrity/fairdraw/live-seed',requireGovernanceRoles(['judge','head_judge','comp_admin','org_admin','ops_manager','exception_host']),(req,res)=>{
+  app.post('/api/integrity/fairdraw/live-seed',requireGovernanceRoles(['judge','head_judge','comp_admin','org_admin','ops_manager','exception_host']),auditRateLimit,(req,res)=>{
     if(!integrityAuthority)return authorityRequired(res);
     const actor=(req as any).mizanIdentity as ServerIdentity;const b=req.body||{};
     const participantId=String(b.participantId||'').slice(0,200);const competitionId=String(b.competitionId||actor.competitionId||'').slice(0,200);
@@ -2387,7 +2387,7 @@ app.delete('/api/competitions/:competitionId',auditRateLimit,requireGovernanceRo
     try{res.setHeader('Cache-Control','no-store');return res.json(integrityAuthority.issueLiveDrawSeed(actor,{competitionId,participantId}))}
     catch{return authorityFailed(res,'FAIRDRAW_LIVE_SEED_FAILED')}});
 
-  app.get('/api/integrity/fairdraw/live-seeds',requireGovernanceRoles(['comp_admin','org_admin','head_judge','auditor']),(req,res)=>{
+  app.get('/api/integrity/fairdraw/live-seeds',requireGovernanceRoles(['comp_admin','org_admin','head_judge','auditor']),auditRateLimit,(req,res)=>{
     if(!integrityAuthority)return authorityRequired(res);
     const actor=(req as any).mizanIdentity as ServerIdentity;
     try{res.setHeader('Cache-Control','no-store');return res.json({seeds:integrityAuthority.listLiveDrawSeedCommitments(actor,String(req.query.competitionId||actor.competitionId||''))})}
