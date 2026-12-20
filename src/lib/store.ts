@@ -3728,7 +3728,7 @@ const prepareJourneyAccessBatch=async()=>{
     let drawSecret=newDrawSecret();let drawSeedSource:'server_committed'|'client_local'='client_local';
     if(!IS_DEMO_SESSION&&!globalState.isOffline){
       const issued=await issueLiveDrawSeed({competitionId:globalState.competition.id,participantId:participant.id});
-      if(succeeded(issued)&&issued.value.seed&&`SHA256:${await sha256(issued.value.seed)}`===issued.value.seedCommitmentHash){drawSecret=issued.value.seed;drawSeedSource='server_committed'}
+      if(succeeded(issued)&&issued.value.liveSeedHex&&`SHA256:${await sha256(issued.value.liveSeedHex)}`===issued.value.seedCommitmentHash){drawSecret=issued.value.liveSeedHex;drawSeedSource='server_committed'}
       else if(!succeeded(issued)&&issued.failure!=='UNREACHABLE'&&issued.failure!=='NOT_CONFIGURED'){return failSessionStart('SESSION_START_DRAW_SEED_REFUSED')}
     }
     const drawSeedBase=liveDrawSeedBase({competitionId:globalState.competition.id,participantId:participant.id,drawSeedScheme:FAIRDRAW_SEED_SCHEME_V2,seedReveal:drawSecret});
