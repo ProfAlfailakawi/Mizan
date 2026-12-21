@@ -80,7 +80,7 @@ export class HttpJsonProvider implements Provider {
   async send(m: OutboxMessage) {
     if (!this.configured) return { ok: false, error: 'PROVIDER_NOT_CONFIGURED' };
     try {
-      const r = await this.http(this.endpoint!, { method: 'POST', headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json', 'idempotency-key': m.dedupeKey }, body: JSON.stringify(this.isResend() ? { from: this.sender, to: [m.to], subject: m.subject, text: m.body } : { channel: m.channel, to: m.to, from: this.sender, subject: m.subject, body: m.body, locale: m.locale }), signal: AbortSignal.timeout(10_000) });
+      const r = await this.http(this.endpoint!, { method: 'POST', headers: { authorization: `Bearer ${this.token}`, 'content-type': 'application/json', 'idempotency-key': m.dedupeKey }, body: JSON.stringify(this.isResend() ? { from: this.sender, to: [m.to], reply_to: process.env.MIZAN_EMAIL_REPLY_TO || 'info@skygateeducation.com', subject: m.subject, text: m.body } : { channel: m.channel, to: m.to, from: this.sender, subject: m.subject, body: m.body, locale: m.locale }), signal: AbortSignal.timeout(10_000) });
       const body = await r.json().catch(() => ({}));
       return r.ok ? { ok: true, providerMessageId: String((body as { id?: string }).id || '') || undefined } : { ok: false, error: `HTTP_${r.status}` };
     } catch (err) { return { ok: false, error: err instanceof Error ? err.name : 'PROVIDER_ERROR' }; }
