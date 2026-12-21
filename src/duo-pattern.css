@@ -574,8 +574,9 @@ html[data-device="duo"][data-duo-stand] .mizan-judge-label{ font-size:calc(20px 
     grid-template-columns:minmax(0,1fr); column-gap:0; padding-inline:0;
   }
   html[data-device="duo"][data-native-shell] .mz-spread-index[data-mz-view] > :not(nav.mz-el-mnav) {
-    grid-column:1 / -1; grid-row:auto; min-width:0; margin-inline:0;
+    grid-column:1 / -1; grid-row:auto; min-width:0;
   }
+  html[data-device="duo"][data-native-shell] .mz-spread-index[data-mz-view] > :is(.mz-ov,.mz-mnav-sheet) { margin-inline:0; }
   html[data-device="duo"][data-native-shell] .mz-spread-index[data-mz-view] > nav.mz-el-mnav {
     display:none !important;
   }
@@ -585,4 +586,11 @@ html[data-device="duo"][data-duo-stand] .mizan-judge-label{ font-size:calc(20px 
   html[data-device="duo"][data-native-shell] .mz-spread-index[data-mz-view] > :not(nav,.mz-ov,.mz-mnav-sheet) {
     margin-inline:var(--duo-gutter);
   }
+  /* القائمة هنا نصف شاشة: صفّ المتسابق الواحد كان يبتر الفئة والدولة. الاسم سطر كامل، والحالة والأدوات تحته، كما في الهاتف. */
+  html[data-device="duo"][data-native-shell] .mz-spread-index[data-mz-view="participants"] .mz-ov .sm\:flex-nowrap { flex-wrap:wrap; }
+  html[data-device="duo"][data-native-shell] .mz-spread-index[data-mz-view="participants"] .mz-ov .sm\:flex-nowrap > .flex.w-full { width:100%; justify-content:space-between; }
+  html[data-device="duo"][data-native-shell] .mz-spread-index[data-mz-view="participants"] .mz-ov .sm\:truncate { white-space:normal; overflow:visible; }
+  /* أرقام التدفّق: التسمية تحت الرقم بلا بتر. */
+  html[data-device="duo"][data-native-shell] .mz-spread-index[data-mz-view="participants"] .mz-ov ol li > .flex { flex-wrap:wrap; }
+  html[data-device="duo"][data-native-shell] .mz-spread-index[data-mz-view="participants"] .mz-ov ol .truncate { flex-basis:100%; white-space:normal; overflow:visible; }
 }
