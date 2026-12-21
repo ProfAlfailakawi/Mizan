@@ -566,3 +566,23 @@ html[data-device="duo"][data-duo-stand] .mizan-judge-os:has(.mizan-judge-gate) .
 html[data-device="duo"][data-duo-stand] .mizan-judge-pad{ grid-template-columns:repeat(3,minmax(0,1fr)); grid-auto-rows:minmax(64px,1fr) }
 html[data-device="duo"][data-duo-stand] .mizan-judge-pad > :last-child:nth-child(odd){ grid-column:auto }
 html[data-device="duo"][data-duo-stand] .mizan-judge-label{ font-size:calc(20px * var(--mizan-text-scale)) }
+
+/* A native navigation rail replaces the web section index. Remove its
+   grid track in every competition section, including participants. */
+@media screen and (min-width:721px) and (max-width:1000px) and (min-height:520px) and (max-height:960px) and (orientation:landscape) {
+  html[data-device="duo"][data-native-shell] .mz-spread-index[data-mz-view] {
+    grid-template-columns:minmax(0,1fr); column-gap:0; padding-inline:0;
+  }
+  html[data-device="duo"][data-native-shell] .mz-spread-index[data-mz-view] > :not(nav.mz-el-mnav) {
+    grid-column:1 / -1; grid-row:auto; min-width:0; margin-inline:0;
+  }
+  html[data-device="duo"][data-native-shell] .mz-spread-index[data-mz-view] > nav.mz-el-mnav {
+    display:none !important;
+  }
+  html[data-device="duo"][data-native-shell] .mz-spread-index[data-mz-view] > .mz-ov {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  html[data-device="duo"][data-native-shell] .mz-spread-index[data-mz-view] > :not(nav,.mz-ov,.mz-mnav-sheet) {
+    margin-inline:var(--duo-gutter);
+  }
+}
