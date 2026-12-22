@@ -219,7 +219,7 @@ export const JourneyAccess: React.FC<{ audience: Audience }> = ({ audience }) =>
         <div className="mx-auto w-20 h-20 rounded-3xl bg-[var(--emerald-soft)] text-[color:var(--emerald)] grid place-items-center">{audience === 'guardian' ? <UsersRound className="w-10 h-10" /> : <UserRound className="w-10 h-10" />}</div>
         <div className="mizan-kicker mt-5">{audience === 'guardian' ? (pl('دخول ولي الأمر', 'GUARDIAN ACCESS')) : (pl('رحلة المتسابق', 'PARTICIPANT JOURNEY'))}</div>
         <h1 className="font-display text-2xl sm:text-3xl font-black leading-snug mt-2">{audience === 'guardian' ? (pl('تابع ابنك بلا حساب وكلمة مرور', 'Follow the journey without an account')) : (pl('تابع رحلتك في المسابقة', 'Follow your competition journey'))}</h1>
-        <p className="text-base text-[color:var(--muted)] leading-7 mt-3">{pl('اكتب الرمز الذي أرسلته الجهة. بلا حساب ولا كلمة مرور.', 'Use the private journey code sent by the organizer. This device remembers it after the first use; no account or password is required.')}</p>
+        <p className="text-base text-[color:var(--muted)] leading-7 mt-3">{audience === 'guardian' ? pl('ترى هنا خطوة ابنك وموعده ومكانه ورقم دوره، ثم نتيجته وشهادته بعد نشرهما. للمتابعة فقط، فلا يُطلب منك شيء آخر.', 'See your child’s step, time, place and queue number, then the result and certificate once published. This page is for following only; nothing else is asked of you.') : pl('اكتب الرمز الذي أرسلته الجهة. بلا حساب ولا كلمة مرور.', 'Use the private journey code sent by the organizer. This device remembers it after the first use; no account or password is required.')}</p>
         {/*
           * «من أين آتي بالرمز؟» سؤالٌ كان بلا جواب في الشاشة.
           *

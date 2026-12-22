@@ -1053,6 +1053,17 @@ html[lang="ar"] .mizan-wordmark-name{ font-family:var(--font-arabic); }
   .mizan-judge-os .mizan-mushaf-tools{ min-height:40px; padding-block:.3rem }
 }
 
+/* الهاتف: صفحةُ المصحف بعرض الشاشة (OfficialMushafSurface يضع data-phone-pages)، فتطول الورقةُ وتُمرَّر
+   وحدها؛ ولوحةُ التسجيل صفٌّ مستقلٌّ تحتها يبقى في مكانه. */
+@media (max-width:599.98px), (max-width:1023px) and (max-height:720px){
+  .mizan-judge-paper:has([data-phone-pages]){ overflow-y:auto; overscroll-behavior:contain; padding-inline:.5rem }
+  .mizan-judge-os .mizan-judge-paper .mizan-judge-quran:has([data-phone-pages]){ flex:0 0 auto }
+  .mizan-judge-os [data-phone-pages] .mizan-mushaf-body{ padding:.25rem 0 }
+  /* سقفُ الارتفاع في mushaf-participant-polish.css يصغّر الصورةَ داخل إطارها فتنزاح علامةُ الموضع عنها. */
+  .mizan-judge-os [data-phone-pages] :is(figure, figure > div.relative, .mizan-mushaf-page){ max-height:none !important }
+  .mizan-judge-os [data-phone-pages] .mizan-mushaf-sheet .font-quran{ font-size:1.5rem }
+}
+
 /* بوابات الاستقبال (ميكروفون/حضور/موافقة): محتواها قد يزيد على الارتفاع المتاح في المطويّ (٣٨٢×٥٨٠).
    `place-content:center` وحدها تُخرج الفائض فوق وتحت معًا فتركب الأيقونةُ على مسار البوابات؛
    `safe` تُبقي المحتوى من أعلاه وتترك الفائض يُمرَّر. */

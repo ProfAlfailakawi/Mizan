@@ -15,6 +15,7 @@ import {qiraahLabel,rawiLabel,tariqLabel} from '../../lib/arabic-labels';
 import {bandsFromInkProfile,bandSpan,inkProfileFromImage,type LineBand} from '../../lib/mushaf-line-bands';
 import {layoutTokenWords,pageLineSlots,type WordBox} from '../../lib/mushaf-word-boxes';
 import {usePageGeometry,type LiveWord} from '../participant/LiveMushafPage';
+import {JUDGE_PHONE_QUERY,lineScrollDelta} from '../../lib/judge-phone-page';
 import {REFERENCE_AUDIO_BUTTON_AR,REFERENCE_AUDIO_BUTTON_EN,referenceAudioPolicy} from '../../lib/reference-audio-policy';
 import {getQuranAudioUrl,isValidAyahRef,QURAN_AUDIO_RECITATION_AR,QURAN_AUDIO_RECITER_EN} from '../../lib/quran-audio';
 
@@ -160,27 +161,49 @@ export const OfficialMushafSurface:React.FC<{question:MushafSurfaceQuestion;ar:b
  const bodyRef=useRef<HTMLDivElement|null>(null);
  const [fitBox,setFitBox]=useState<{w:number;h:number}|null>(null);
  useEffect(()=>{const el=bodyRef.current;if(!el||typeof ResizeObserver==='undefined'||!el.closest('.mizan-judge-os')){setFitBox(null);return}
-  const measure=()=>setFitBox(b=>{const w=Math.floor(el.clientWidth),h=Math.floor(el.clientHeight);return b&&b.w===w&&b.h===h?b:{w,h}});
+  /* حشوةُ الوعاء ليست من عرض الصفحة: لو حُسبت منه خرجت الصفحةُ عنه وقُصّت حافّتُها. */
+  const measure=()=>setFitBox(b=>{const cs=getComputedStyle(el);const w=Math.floor(el.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)),h=Math.floor(el.clientHeight);return b&&b.w===w&&b.h===h?b:{w,h}});
   measure();const ro=new ResizeObserver(measure);ro.observe(el);return()=>ro.disconnect()});
  const [pages,setPages]=useState<Record<number,string>>({});const [checked,setChecked]=useState(false);const [officialFont,setOfficialFont]=useState(false);
  /* عرضُ النصّ في القمرة يأخذ قدرَ الوجه نفسه: نسبةَ صورة الصفحة إن وُجدت، وإلا نسبةَ مصحف المدينة. */
  const surfaceRef=useRef<HTMLDivElement|null>(null);const [inCockpit,setInCockpit]=useState(false);
  useEffect(()=>{setInCockpit(!!surfaceRef.current?.closest('.mizan-judge-os'))},[]);
+ /*
+  * الهاتف: الصفحةُ بعرض الشاشة لا بارتفاع ما بقي منها.
+  *
+  * القمرةُ على الهاتف ورقةٌ فوق لوحة التسجيل، فما يبقى للورقة ارتفاعٌ قصير؛ ولو دخلت فيه الصفحةُ
+  * كاملةً صارت طابعًا لا يُقرأ. فتأخذ العرضَ كلَّه، صفحةً تحت صفحة، وتُمرَّر الورقةُ وحدها —
+  * ولوحةُ التسجيل ثابتةٌ تحتها. والحدُّ هو حدُّ التكدّس نفسُه في index.css.
+  */
+ const [phoneWidth,setPhoneWidth]=useState(false);
+ useEffect(()=>{if(typeof window==='undefined'||!window.matchMedia)return;const mq=window.matchMedia(JUDGE_PHONE_QUERY),html=document.documentElement;/* «وضع الوقفة» في الدوو: شاشةٌ تُقرأ من بُعد ولا تُلمس، فتبقى الصفحةُ كاملة. */const sync=()=>setPhoneWidth(mq.matches&&!html.hasAttribute('data-duo-stand'));sync();mq.addEventListener?.('change',sync);const stand=typeof MutationObserver==='undefined'?null:new MutationObserver(sync);stand?.observe(html,{attributes:true,attributeFilter:['data-duo-stand']});return()=>{mq.removeEventListener?.('change',sync);stand?.disconnect()}},[]);
+ const phonePages=inCockpit&&phoneWidth;
  const [pageAspect,setPageAspect]=useState(0.64);
  const firstPageUrl=Object.values(pages)[0];
  useEffect(()=>{if(!firstPageUrl||typeof Image==='undefined')return;let live=true;const img=new Image();img.onload=()=>{if(live&&img.naturalWidth&&img.naturalHeight)setPageAspect(img.naturalWidth/img.naturalHeight)};img.src=firstPageUrl;return()=>{live=false}},[firstPageUrl]);
  useEffect(()=>{let live=true;const urls:string[]=[];setPages({});setChecked(false);if(!packageId||!loci.length){setChecked(true);return}void Promise.all(loci.map(async locus=>{const url=await fetchOfficialMushafPage(packageId,locus.page);if(url)urls.push(url);return [locus.page,url] as const})).then(results=>{if(!live){urls.forEach(URL.revokeObjectURL);return}setPages(Object.fromEntries(results.filter((x):x is readonly [number,string]=>!!x[1])));setChecked(true)});return()=>{live=false;urls.forEach(URL.revokeObjectURL)}},[packageId,loci.map(x=>`${x.page}:${x.lineStart}:${x.lineEnd}`).join('|')]);
  useEffect(()=>{let live=true;if(!isKfgqpcPackage){setOfficialFont(false);return()=>{live=false}}void loadKfgqpcOfficialQuranFont(packageId||'primary').then(ok=>{if(live)setOfficialFont(ok)});return()=>{live=false}},[packageId,isKfgqpcPackage]);
  const loadedLoci=loci.filter(x=>!!pages[x.page]);const hasOfficialPage=loadedLoci.length>0;const trackingLost=tracking?.alignmentState==='LOST'||tracking?.alignmentState==='REACQUIRING';
- return <div ref={surfaceRef} className="mizan-mushaf-surface relative overflow-hidden rounded-[30px] border border-[#dad7cd] bg-[#fdfbf5] shadow-[0_18px_55px_rgba(25,39,33,.055)]">
+ /* يبدأ الهاتفُ من أوّل سطرٍ في الموضع، لا من رأس الصفحة: وقد يكون الموضعُ في نصفها الأسفل. */
+ const firstLocus=loci.find(x=>!!pages[x.page]);
+ const firstLocusKey=firstLocus?`${firstLocus.page}:${firstLocus.lineStart}`:'';
+ useEffect(()=>{
+  const root=surfaceRef.current,paper=root?.closest<HTMLElement>('.mizan-judge-paper');
+  if(!phonePages||textView||!fitBox?.w||!firstLocus||!root||!paper)return;
+  const frame=root.querySelector('.mizan-official-page__frame');if(!frame)return;
+  const page=frame.getBoundingClientRect(),view=paper.getBoundingClientRect();
+  const delta=lineScrollDelta({pageTop:page.top,pageHeight:page.height,line:firstLocus.lineStart,lineCount:firstLocus.lineCount||15,viewTop:view.top,viewBottom:view.bottom});
+  if(delta)paper.scrollTop+=delta;
+ },[phonePages,firstLocusKey,textView,fitBox?.w,pageAspect]);
+ return <div ref={surfaceRef} data-phone-pages={phonePages?'true':undefined} className="mizan-mushaf-surface relative overflow-hidden rounded-[30px] border border-[#dad7cd] bg-[#fdfbf5] shadow-[0_18px_55px_rgba(25,39,33,.055)]">
   <div className="mizan-mushaf-bar flex items-center justify-between gap-3 px-4 sm:px-5 py-3 border-b border-[#e5e1d7] bg-[#f7f4ec]"><div className="flex items-center gap-2 min-w-0"><span className="w-8 h-8 rounded-xl bg-[var(--emerald-soft)] text-[color:var(--emerald)] grid place-items-center"><FileCheck2 className="w-4 h-4"/></span><div className="min-w-0"><div className="text-[11px] font-black truncate">{ar?'سطح المصحف':'MUSHAF SURFACE'}</div><div className="text-[11px] text-[#656a66] truncate">{readingText||'—'}</div></div></div><div className="flex items-center gap-2">{loci.length>1?<Badge variant="neutral">{ar?`${loci.length} صفحات`:`${loci.length} pages`}</Badge>:loci[0]&&<span className="text-[11px] font-black tabular-nums text-[#59615c]">{ar?'ص':'p.'} {loci[0].page}</span>}</div></div>
-  {hasOfficialPage&&!textView?<div ref={bodyRef} className="mizan-mushaf-body relative bg-[#efede6] p-2 sm:p-3 overflow-hidden"><div className={`mizan-mushaf-pages mx-auto grid items-start gap-4 ${loadedLoci.length>1?(fitBox?'grid-cols-2':'lg:grid-cols-2'):'grid-cols-1'}`}>{loci.map(locus=>pages[locus.page]?<OfficialPage key={locus.page} url={pages[locus.page]} locus={locus} ar={ar} tracking={tracking} trackSpot={trackSpot?.page===locus.page?trackSpot:null} fit={fitBox?{w:(fitBox.w-(loadedLoci.length>1?16:0))/Math.max(1,loadedLoci.length>1?2:1),h:fitBox.h}:null} audioFocus={activeDeliveryAyah&&activeDeliveryAyah.page===locus.page?activeDeliveryAyah:null} audioSpot={audioSpot?.page===locus.page?audioSpot:null} layout={layouts[locus.page]} wordLevel={readingKey==='hafs'}/>:<MissingPage key={locus.page} page={locus.page} ar={ar}/>)}</div>{tracking&&<div className="mizan-mushaf-trackchip mt-3 flex items-center justify-end gap-3"><div className={`rounded-xl px-3 py-2 text-[11px] font-black flex items-center gap-2 ${trackingLost?'bg-[var(--amber-soft)] text-[#725630]':'bg-[var(--emerald-soft)] text-[color:var(--emerald)]'}`}><MapPin className="w-3.5 h-3.5"/>{trackingLost?(ar?'جارٍ إعادة تحديد الموضع — المؤشر ثابت':'Reacquiring — pointer held'):(ar?`القارئ عند الآية ${tracking.ayah||'—'}`:`Reciter at ayah ${tracking.ayah||'—'}`)}</div></div>}</div>:(IS_DEMO_SESSION&&!delivery&&checked)?null:<MushafSheet ar={ar} surahName={q.surahNameArabic||q.surahNameEnglish} startAyah={q.startAyah} endAyah={q.endAyah}
+  {hasOfficialPage&&!textView?<div ref={bodyRef} className="mizan-mushaf-body relative bg-[#efede6] p-2 sm:p-3 overflow-hidden"><div className={`mizan-mushaf-pages mx-auto grid items-start gap-4 ${loadedLoci.length>1&&!phonePages?(fitBox?'grid-cols-2':'lg:grid-cols-2'):'grid-cols-1'}`}>{loci.map(locus=>pages[locus.page]?<OfficialPage key={locus.page} url={pages[locus.page]} locus={locus} ar={ar} tracking={tracking} trackSpot={trackSpot?.page===locus.page?trackSpot:null} fit={fitBox?(phonePages?{w:fitBox.w,h:Number.POSITIVE_INFINITY}:{w:(fitBox.w-(loadedLoci.length>1?16:0))/Math.max(1,loadedLoci.length>1?2:1),h:fitBox.h}):null} audioFocus={activeDeliveryAyah&&activeDeliveryAyah.page===locus.page?activeDeliveryAyah:null} audioSpot={audioSpot?.page===locus.page?audioSpot:null} layout={layouts[locus.page]} wordLevel={readingKey==='hafs'}/>:<MissingPage key={locus.page} page={locus.page} ar={ar}/>)}</div>{tracking&&<div className="mizan-mushaf-trackchip mt-3 flex items-center justify-end gap-3"><div className={`rounded-xl px-3 py-2 text-[11px] font-black flex items-center gap-2 ${trackingLost?'bg-[var(--amber-soft)] text-[#725630]':'bg-[var(--emerald-soft)] text-[color:var(--emerald)]'}`}><MapPin className="w-3.5 h-3.5"/>{trackingLost?(ar?'جارٍ إعادة تحديد الموضع — المؤشر ثابت':'Reacquiring — pointer held'):(ar?`القارئ عند الآية ${tracking.ayah||'—'}`:`Reciter at ayah ${tracking.ayah||'—'}`)}</div></div>}</div>:(IS_DEMO_SESSION&&!delivery&&checked)?null:<MushafSheet ar={ar} surahName={q.surahNameArabic||q.surahNameEnglish} startAyah={q.startAyah} endAyah={q.endAyah}
     loci={loci.map(x=>({page:x.page,lineStart:x.lineStart,lineEnd:x.lineEnd}))}
     ayat={delivery?delivery.ayat:undefined} fallbackText={displayText} officialFont={officialFont}
     activeAyah={sheetFocus?.ayah??null} activeWords={activeWords} activeWordIndex={sheetFocus?.word??-1} tone={sheetFocus?.tone}
     tajweedOn={tajweedOn} onToggleTajweed={()=>setTajweedOn(v=>!v)} tajweedScopeNote={delivery?.tajweedScopeNote}
     sourceLabel={surfaceAuthorityLabel} loaded={checked}
-    frame={inCockpit?{pageAspect,pages:Math.max(1,loadedLoci.length||loci.length)}:null}
+    frame={inCockpit&&!phonePages?{pageAspect,pages:Math.max(1,loadedLoci.length||loci.length)}:null}
     surah={delivery?.surah} onWordLongPress={onWordLongPress} wordMarks={wordMarks}/>}
   {!delivery&&!hasOfficialPage&&checked&&<DemoQuranNotice ar={ar} what="page" className="!my-2 !py-3"/>}
   {delivery&&audioOpen&&<div className="mizan-mushaf-drawer"><PassageAudio reading={readingKey} ayat={delivery.ayat} ar={ar} onActive={setActive}/></div>}
