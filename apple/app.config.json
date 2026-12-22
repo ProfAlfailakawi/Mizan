@@ -6,9 +6,7 @@
   "displayName": "ميزان",
   "url": "https://mizan-quran.web.app",
   "allowNavigation": [
-    "mizan-f2ce3.firebaseapp.com",
-    "*.googleapis.com",
-    "everyayah.com"
+    "mizan-f2ce3.firebaseapp.com"
   ],
   "icon": "public/brand/mizan-icon-maskable.svg",
   "background": "#F7F5EF",
