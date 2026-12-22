@@ -45,6 +45,19 @@ state: dict = {"model": None, "version": None, "error": None, "started": time.ti
 infer_lock = threading.Lock()
 
 
+def bridge_transformers():
+    """يعيد لمكتبة quran-muaalem 0.2.2 ثابتًا تستورده من transformers وقد حُذف في السلسلة 5.
+
+    المكتبةُ تستورد `_HIDDEN_STATES_START_POSITION` من نموذج wav2vec2_bert (قيمتُه 2 في
+    transformers 4)، فيسقط استيرادُها كلُّه بدونه. وأثرُه مقصورٌ على ما يُرفق بعد المخرج الأوّل
+    حين تُطلب الحالاتُ المخفيّة — ولا نطلبها — فلا يغيّر ما يسمعه النموذج.
+    """
+    from transformers.models.wav2vec2_bert import modeling_wav2vec2_bert as w2v
+
+    if not hasattr(w2v, "_HIDDEN_STATES_START_POSITION"):
+        w2v._HIDDEN_STATES_START_POSITION = 2
+
+
 def harden_config_class():
     """يحصّن صنفَ إعداد النموذج من عيبين في المكتبة (quran-muaalem 0.2.2) قبل التحميل.
 
@@ -56,6 +69,7 @@ def harden_config_class():
     وأوزانُ الخسارة لا أثرَ لها في الاستدلال (تُستعمل في التدريب وحده)، فتُنسخ ويُطبَّع ما زاد
     على الواحد بفارقٍ عائم — ولا يُمسّ شيءٌ يغيّر ما يسمعه النموذج.
     """
+    bridge_transformers()
     from quran_muaalem.modeling import configuration_multi_level_ctc as cm
 
     cls = cm.Wav2Vec2BertForMultilevelCTCConfig

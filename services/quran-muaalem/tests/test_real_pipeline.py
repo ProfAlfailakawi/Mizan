@@ -11,6 +11,7 @@
 يُتخطّى حيث لا torch (بيئة CI لميزان)، ويجري في بناء صورة الخدمة.
 """
 import base64
+import importlib.util
 import json
 import os
 import sys
@@ -21,23 +22,20 @@ import unittest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-try:
-    import torch  # noqa: F401
-    import quran_muaalem  # noqa: F401
-    HAVE_STACK = True
-except Exception:  # pragma: no cover
-    HAVE_STACK = False
+# يُتخطّى حيث لم تُركَّب المكتبات وحدَه. فإن رُكّبت ولم تُستورَد سقط الاختبارُ ولم يُتخطَّ:
+# هكذا مرّت ترقيةُ transformers 5 الأولى من هنا «ناجحةً» والنموذجُ الحقيقيُّ لا يُحمَّل.
+HAVE_STACK = all(importlib.util.find_spec(m) for m in ("torch", "quran_muaalem"))
 
 
 def build_tiny_model(directory: str):
+    import app as service
+
+    service.harden_config_class()
     from quran_muaalem.modeling.configuration_multi_level_ctc import Wav2Vec2BertForMultilevelCTCConfig
     from quran_muaalem.modeling.modeling_multi_level_ctc import Wav2Vec2BertForMultilevelCTC
     from quran_muaalem.modeling.vocab import build_quran_phoneme_script_vocab
     from transformers import SeamlessM4TFeatureExtractor
 
-    import app as service
-
-    service.harden_config_class()
     Wav2Vec2BertForMultilevelCTCConfig.has_no_defaults_at_init = True
     build_quran_phoneme_script_vocab(os.path.join(directory, "vocab.json"))
     vocab = json.load(open(os.path.join(directory, "vocab.json"), encoding="utf-8"))
