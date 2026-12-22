@@ -7,9 +7,7 @@
     "errorPath": "offline.html",
     "allowNavigation": [
       "mizan-quran.web.app",
-      "mizan-f2ce3.firebaseapp.com",
-      "*.googleapis.com",
-      "everyayah.com"
+      "mizan-f2ce3.firebaseapp.com"
     ]
   },
   "ios": {
