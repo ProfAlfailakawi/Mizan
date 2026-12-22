@@ -26,6 +26,7 @@ import { DurableAuditLedger } from './server/durable-audit-ledger';
 import { FirestoreAuditStore } from './server/firestore-audit-store';
 import { isServerAuthoredAuditAction } from './server/audit-authority';
 import { FileSealRegistryStore, ResultSealRegistry } from './server/result-seal-registry';
+import { checkCertificateSeal } from './server/certificate-seal';
 import { FilePublicationStore, publicationDecision, type PublicationRecord } from './server/result-publication';
 import { policyChangeDecision, scoreCorrectionDecision, readingChangeDecision } from './server/governance-attestation';
 import { CONSENT_BACKED_DOCUMENTS, isPublished, isResolved, legalConfigFromEnv, legalDocumentState, resolveLegalDocument, type LegalChainLink, type LegalDocumentKind } from './src/lib/legal-documents';
@@ -3065,11 +3066,20 @@ app.delete('/api/competitions/:competitionId',auditRateLimit,requireGovernanceRo
   const CERTIFICATE_NUMBER_RE=/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/;
 
   /* سجل الشهادات العام: من يمسك شهادة مطبوعة يتحقق منها بنفسه، بلا حساب وبلا وصول لبيانات المسابقة. */
-  app.post('/api/certificates/publish',certificatePublishRateLimit,requireGovernanceRoles(['super_admin','org_admin','comp_admin']),(req,res)=>{
+  app.post('/api/certificates/publish',certificatePublishRateLimit,requireGovernanceRoles(['super_admin','org_admin','comp_admin']),async(req,res)=>{
     if(!certificateRegistry)return res.status(503).json({code:'CERTIFICATE_REGISTRY_NOT_CONFIGURED'});
     const identity=(req as any).mizanIdentity;const body=req.body||{};
     if(String(body.organizationId||'')!==identity.organizationId)return res.status(403).json({code:'CERTIFICATE_TENANT_MISMATCH'});
     if(competitionScopeMismatch(identity,String(body.competitionId||'')))return res.status(403).json({code:'COMPETITION_SCOPE_MISMATCH'});
+    /* لا شهادةَ «أصيلة» بلا نتيجةٍ ختمها الخادم، ولمتسابقها هو. */
+    if(!resultSealRegistry||!firestoreRepository)return res.status(503).json({code:'RESULT_SEAL_REGISTRY_NOT_CONFIGURED'});
+    let sealCheck:ReturnType<typeof checkCertificateSeal>;
+    try{sealCheck=checkCertificateSeal(resultSealRegistry,body)}catch{return res.status(502).json({code:'CERTIFICATE_SEAL_UNREADABLE'})}
+    if('code' in sealCheck)return res.status(422).json({code:sealCheck.code});
+    try{
+      const holder=await firestoreRepository.get(`organizations/${identity.organizationId}/competitions/${sealCheck.seal.competitionId}/participants/${sealCheck.seal.participantId}`) as any;
+      if(!holder||String(holder.code||'')!==String(body.disclosed?.participantCode||''))return res.status(422).json({code:'CERTIFICATE_PARTICIPANT_MISMATCH'});
+    }catch{return res.status(502).json({code:'CERTIFICATE_PARTICIPANT_UNREADABLE'})}
     try{return res.status(201).json({certificate:certificateRegistry.publish(body)})}catch(err){const code=err instanceof Error?err.message:'CERTIFICATE_PUBLISH_FAILED';return res.status(code==='CERTIFICATE_TENANT_MISMATCH'?403:400).json({code})}
   });
   app.post('/api/certificates/:number/revoke',certificatePublishRateLimit,requireGovernanceRoles(['super_admin','org_admin','comp_admin']),(req,res)=>{
