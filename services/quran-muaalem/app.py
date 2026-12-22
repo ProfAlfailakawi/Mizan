@@ -33,8 +33,13 @@ from analysis import (
     ANALYSIS_VERSION, ReferenceError, SegmentVerdict, build_reference, drop_pausal, heard_confidence, judge, parse_segment, settle,
 )
 
-MODEL_ID = os.getenv("MIZAN_MUAALEM_MODEL", "obadx/muaalem-model-v3_2").strip()
-MODEL_REVISION = os.getenv("MIZAN_MUAALEM_REVISION", "").strip() or None
+DEFAULT_MODEL = "obadx/muaalem-model-v3_2"
+# لقطةٌ بعينها لا «آخرُ ما نُشر»: بدونها كان كلُّ بناءٍ يسحب ما في المستودع يومَها بلا قياس.
+# هذه هي التي قيست في ٢٠٢٦-١٠-١٨، ورخصتُها MIT. وفي ٢٠٢٦-١٢-١١ أُضيفت لقطةٌ بالأوزان نفسها
+# (البصمةُ واحدة) لكن برخصةٍ أخرى (QML 1.0) لها شروطٌ زائدة — فلا يُنتقل إليها إلا بقرار.
+PINNED_REVISION = "01a1ef9fbe40d144ef845101e89ff924aed3fef5"
+MODEL_ID = os.getenv("MIZAN_MUAALEM_MODEL", DEFAULT_MODEL).strip()
+MODEL_REVISION = os.getenv("MIZAN_MUAALEM_REVISION", "").strip() or (PINNED_REVISION if MODEL_ID == DEFAULT_MODEL else None)
 DTYPE_NAME = os.getenv("MIZAN_MUAALEM_DTYPE", "float32").strip()
 BATCH = max(1, int(os.getenv("MIZAN_MUAALEM_BATCH", "4")))
 MAX_BODY = 12_000_000

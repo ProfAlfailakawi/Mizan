@@ -4,11 +4,9 @@
 النموذجُ نحو ٦٦٠ مليون معامل. إن نزل في البناء أقلعت الخدمةُ بعد كل نومٍ لـCloud Run دون
 أن تُنزّله من جديد. وإن تعثّر لم يسقط البناء (ولا نشرُ ميزان)، ويُنزَّل عند الإقلاع في app.py.
 """
-import os
 import sys
 
-MODEL_ID = os.getenv("MIZAN_MUAALEM_MODEL", "obadx/muaalem-model-v3_2").strip()
-REVISION = os.getenv("MIZAN_MUAALEM_REVISION", "").strip() or None
+from app import MODEL_ID, MODEL_REVISION as REVISION  # اللقطةُ نفسُها التي ستطلبها الخدمة
 
 try:
     from huggingface_hub import snapshot_download
