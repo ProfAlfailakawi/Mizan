@@ -106,6 +106,12 @@ export class ResultSealRegistry {
       .at(-1);
   }
 
+  /** الختمُ صاحبُ هذه البصمة في هذه المسابقة، أو `undefined` — به تُربط الشهادةُ بنتيجةٍ ختمها الخادم فعلًا. */
+  findBySeal(organizationId: string, competitionId: string, sealSha256: string): SealRegistryRecord | undefined {
+    if (!sealSha256) return undefined;
+    return this.store.read(organizationId, competitionId).find(r => r.sealSha256 === sealSha256);
+  }
+
   /** من ختم في هذه المسابقة — مجموعةٌ تُقرأ عند فحص فصل المهامّ على الخادم. */
   sealersOf(organizationId: string, competitionId: string): Set<string> {
     return new Set(this.store.read(organizationId, competitionId).map(r => r.sealedBy));
