@@ -78,7 +78,7 @@ html[data-mizan-motion="reduced"] body .mz-leaf-b > .mizan-tabs[data-dm-ready] >
 /* ==========================================================================
    كبسولة تنقّل زجاجية عائمة على الهاتف (خارج الدوو، فللدوو قسمه في duo-pattern.css).
    الشريطين هما أقسام المسابقة وتبويبات الصفحة الرئيسة. لا زرّ يُحذف ولا يُقصّ: أقسام
-   المسابقة خمسة و«المزيد»، وتظهر تسمية الوجهة النشطة وحدها بينما تبقى بقية التسميات متاحة قارئًا.
+   المسابقة خمسة و«المزيد»، وكلٌّ يحمل اسمه: أيقونةٌ بلا اسمٍ تُخمَّن.
    ========================================================================== */
 @media (max-width:639.98px){
   html:not([data-device="duo"]) body:has(.mizan-shell-main nav.mz-el-mnav),
@@ -100,9 +100,6 @@ html[data-mizan-motion="reduced"] body .mz-leaf-b > .mizan-tabs[data-dm-ready] >
   html:not([data-device="duo"]) body .mizan-shell-main nav.mz-el-mnav button[type="button"]:not(.mz-x){
     flex:1 1 0; min-width:0; min-height:50px; padding:4px 2px; gap:2px;
     background:transparent !important; border-color:transparent !important; box-shadow:none !important;
-  }
-  html:not([data-device="duo"]) .mizan-shell-main nav.mz-el-mnav button:not([aria-current="page"]):not([aria-expanded="true"]) > span:not(.rounded-full){
-    position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0;
   }
   html:not([data-device="duo"]) .mizan-shell-main nav.mz-el-mnav button:not([aria-current="page"]){ color:var(--muted, #6b706c) !important }
   html:not([data-device="duo"]) .mizan-shell-main nav.mz-el-mnav button span{ font-size:11px; line-height:1.15 }
@@ -180,5 +177,10 @@ html[data-mizan-theme="mihrab"] .mz-glassbar .lg-tab-bar[data-icons]{ --lg-fill:
 @media (max-width:639.98px){
   html:not([data-device="duo"]) .mizan-shell-main .mz-leaf-b > .mizan-tabs:not(:has(> .mizan-tab:nth-of-type(6))) > .mizan-tab:not(.is-active){
     font-size:10.5px !important; line-height:1.15 !important; color:var(--muted, #6b706c);
+  }
+  /* الزجاج شفّاف فيختلط ما تحته بأسمائه (كان يطمس اسم المتسابق): الصفحة تتلاشى إلى لون الأرضية قبله. */
+  html:not([data-device="duo"]) .mizan-shell-main .mz-glassbar::before{
+    content:""; position:absolute; inset:-20px 0 0; z-index:-1;
+    background:linear-gradient(to top, var(--canvas) 70%, transparent);
   }
 }

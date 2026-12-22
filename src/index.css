@@ -875,7 +875,9 @@ html[lang="ar"] .mizan-wordmark-name{ font-family:var(--font-arabic); }
 .mizan-judge-page{
   position:relative; min-width:0; min-height:0; overflow:hidden; color:var(--jc-paper-ink);
   background:radial-gradient(ellipse at 50% 42%, rgba(255,255,255,.24), transparent 58%), var(--jc-paper);
+  --muted:#4f5651; --danger:#88473f; /* الورقة أدكن من سطح الصفحة، فالرمزان العامّان عليها دون 4.5:1 */
 }
+.mizan-judge-page :is([class*="text-[#656a66]"],[class*="text-[#676c68]"]){ color:var(--muted) }
 /* ظلٌّ عند الدرز: الورقة تبدو منحنيةً نحو كعبها لا مقصوصةً بخط */
 .mizan-judge-page::after{
   content:""; position:absolute; inset:0; pointer-events:none; z-index:2;
@@ -1051,6 +1053,17 @@ html[lang="ar"] .mizan-wordmark-name{ font-family:var(--font-arabic); }
   .mizan-judge-quran{ min-height:19rem }
   .mizan-judge-os .mizan-mushaf-bar{ padding-block:.5rem }
   .mizan-judge-os .mizan-mushaf-tools{ min-height:40px; padding-block:.3rem }
+}
+
+/* الهاتف: صفحةُ المصحف بعرض الشاشة (OfficialMushafSurface يضع data-phone-pages)، فتطول الورقةُ وتُمرَّر
+   وحدها؛ ولوحةُ التسجيل صفٌّ مستقلٌّ تحتها يبقى في مكانه. */
+@media (max-width:599.98px), (max-width:1023px) and (max-height:720px){
+  .mizan-judge-paper:has([data-phone-pages]){ overflow-y:auto; overscroll-behavior:contain; padding-inline:.5rem }
+  .mizan-judge-os .mizan-judge-paper .mizan-judge-quran:has([data-phone-pages]){ flex:0 0 auto }
+  .mizan-judge-os [data-phone-pages] .mizan-mushaf-body{ padding:.25rem 0 }
+  /* سقفُ الارتفاع في mushaf-participant-polish.css يصغّر الصورةَ داخل إطارها فتنزاح علامةُ الموضع عنها. */
+  .mizan-judge-os [data-phone-pages] :is(figure, figure > div.relative, .mizan-mushaf-page){ max-height:none !important }
+  .mizan-judge-os [data-phone-pages] .mizan-mushaf-sheet .font-quran{ font-size:1.5rem }
 }
 
 /* بوابات الاستقبال (ميكروفون/حضور/موافقة): محتواها قد يزيد على الارتفاع المتاح في المطويّ (٣٨٢×٥٨٠).
