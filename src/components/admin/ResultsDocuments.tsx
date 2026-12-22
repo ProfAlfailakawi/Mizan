@@ -54,7 +54,7 @@ export function downloadFile(name: string, content: string, type: string): void 
 }
 
 export function documentShell(title: string, body: string, ar: boolean, landscape = false): string {
-  return `<!doctype html><html lang="${ar ? 'ar' : 'en'}" dir="${ar ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title>`
+  return `<!doctype html><html lang="${ar ? 'ar' : 'en'}" dir="${ar ? 'rtl' : 'ltr'}"><head><meta charset="utf-8"><meta name="color-scheme" content="only light"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title>`
     + `<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Noto+Naskh+Arabic:wght@400;600;700&display=swap" rel="stylesheet">`
     + `<style>@page{size:A4 ${landscape ? 'landscape' : 'portrait'};margin:${landscape ? '0' : '14mm'}}*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;background:${landscape ? PAPER : '#fff'};color:${INK};font-family:${FONT}}table{page-break-inside:auto}tr{page-break-inside:avoid}thead{display:table-header-group}.mz-break{page-break-before:always}</style>`
     + `</head><body>${body}</body></html>`;

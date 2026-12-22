@@ -276,5 +276,7 @@ html[data-mizan-motion="reduced"] .mz-el-header::after { animation: none; }
 /* أصغر خط مقروء: 12px (البند 4 من النظام الموحد). */
 :where(body) :is([class~="text-[10px]"], [class~="text-[11px]"]){ font-size:12px }
 /* الجوال: اسم الجهة في الترويسة سطرٌ واحد يُقتطع بأناقة. والوضع الداكن: الاسم بلون الحبر الفاتح لا الأخضر الداكن. */
-.mz-el-header .mizan-header-logo .mizan-wordmark-name{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:52vw }
+.mz-el-header .mizan-header-logo .mizan-wordmark-name{ white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:52vw; padding-block:2px }
+/* النص الصغير المقتطع: سطرٌ بارتفاع 16 كان يقصّ نقطتي الياء («فى القاعة»). */
+html[lang="ar"] .text-xs:is(.truncate, .sm\:truncate){ line-height:1.5 }
 html[data-mizan-theme="mihrab"] .mizan-wordmark:not(.is-inverse) .mizan-wordmark-name{ color:var(--ink, #ece6d6) }

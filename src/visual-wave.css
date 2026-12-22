@@ -211,7 +211,7 @@ html[data-mizan-theme="mihrab"] :is([class*="bg-[var(--emerald)]"], [class*="bg-
 
 /* ما يُطبع يبقى ورقًا أبيض. */
 @media print{
-  :root:root[data-mizan-theme="mihrab"]{ color-scheme:light; --canvas:#f7f5ef; --surface:#fffefb; --surface-soft:#f1efe8; --ink:#171b18; --muted:#656b66; --line:#dfded7 }
+  :root:root[data-mizan-theme="mihrab"]{ color-scheme:only light; --canvas:#f7f5ef; --surface:#fffefb; --surface-soft:#f1efe8; --ink:#171b18; --muted:#656b66; --line:#dfded7 }
 }
 html[data-mizan-theme="mihrab"] .mizan-journey{ background:var(--surface); border-color:var(--line) }
 html[data-mizan-theme="mihrab"] .mz-vw-viewtoggle button[aria-pressed="true"]{ color:#e8cb93; background:rgba(232,203,147,.12) }
@@ -242,7 +242,7 @@ html[data-mizan-theme="mihrab"] .mzo-tile{ background:var(--surface-soft) !impor
 html[data-mizan-theme="mihrab"] .mizan-surface:not(:is(.mizan-venue, .mizan-venue-2, .mizan-venue-deep, .mizan-judge-os) *){ background-color:var(--surface) !important; background-image:none !important }
 /* إيصال النزاهة ورقةٌ تُقرأ وتُطبع: تبقى ورقًا فاتحًا داخل المحراب. */
 html[data-mizan-theme="mihrab"] .mizan-receipt-sheet{
-  color-scheme:light; color:#171b18;
+  color-scheme:only light; color:#171b18;
   --surface:#fffefb; --surface-soft:#f1efe8; --ink:#171b18; --muted:#656b66; --line:#dfded7;
   --emerald-soft:#e7eee9; --amber-soft:#f2eadc; --danger:#a34d43; --danger-soft:#f4e6e3;
 }
