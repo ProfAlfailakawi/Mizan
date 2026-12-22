@@ -88,11 +88,9 @@ export function useBrandName(): { ar: string; en: string; logoUrl?: string } {
  * MIZAN brand mark — vector translation of the approved lockup
  * (public/brand/mizan-logo-approved.png).
  *
- * The previous MizanMark drew an unrelated pair of scale pans, so the product and the
- * approved identity disagreed on every screen. This is the approved mark rebuilt as
- * geometry: a balance beam, an open muṣḥaf, the gold qalam rising through the spine,
- * and the diamond finial. It carries the double reading the name asks for — the qalam is
- * the axis of a balance, the two pages its pans. No dome, mihrab or crescent (brand rule).
+ * The approved mark (Dec 22 2026) as geometry, the same drawing as the app icon: a balance
+ * whose two pans are the pages of an open muṣḥaf, and the gold qalam as its upright. No dome,
+ * mihrab or crescent (brand rule).
  *
  * Parts are individually classed (mz-arch, mz-page…) so motion lives in CSS
  * (see "MIZAN brand motion" in src/index.css) and this file stays pure geometry.
@@ -101,21 +99,21 @@ export function useBrandName(): { ar: string; en: string; logoUrl?: string } {
 export type MizanTone = 'brand' | 'inverse' | 'mono';
 
 const PATHS = {
-  // Finial diamond with its stem: the upper end of the balance axis.
-  finial: 'M60 2.5 64.6 8.6 60.9 13.2V34h-1.8V13.2L55.4 8.6Z',
-  // Balance beam (was a dome-like arch; the brand has no mosque or crescent motif).
-  arch: 'M22 41H98',
-  // Fine suspension lines from the beam ends down to the two pages (the pans).
-  chains: 'M22 41 21 60.5M22 41 44 64.5M98 41 99 60.5M98 41 76 64.5',
-  pageRight: 'M60 71c13.5-9.5 27-13.5 40-11.5-2 8.5-2 19 0 27.5-13.5-2-28 .5-40 9Z',
-  pageLeft: 'M60 71c-13.5-9.5-27-13.5-40-11.5 2 8.5 2 19 0 27.5 13.5-2 28 .5 40 9Z',
-  // Leaf creases: the second page under the top one. Fades out on its own at icon sizes.
-  leafRight: 'M60 80c11-7.6 22.6-10.6 33.6-9.6',
-  leafLeft: 'M60 80c-11-7.6-22.6-10.6-33.6-9.6',
-  coverRight: 'M60 96c12-8.5 26.5-11 40-9 .5 6-4 11.5-11.5 13.5-13.5 0-22.5 2-28.5 5.5Z',
-  coverLeft: 'M60 96c-12-8.5-26.5-11-40-9-.5 6 4 11.5 11.5 13.5 13.5 0 22.5 2 28.5 5.5Z',
-  qalam:
-    'M60 43c.85 0 1.35 2.2 1.5 9.4l.55 33.6c.08 6.2-.7 11.4-2.05 15.5-1.35-4.1-2.13-9.3-2.05-15.5l.55-33.6c.15-7.2.65-9.4 1.5-9.4Z',
+  // Finial diamond: the upper end of the balance axis.
+  finial: 'M60 13.56L65.44 21.96L60 30.36L54.57 21.96Z',
+  // The balance beam.
+  arch: 'M20.98 40.98C37.53 32.58 48.64 32.58 60 37.28C71.36 32.58 82.48 32.58 99.03 40.98',
+  // The two short links that carry the pages (the pans).
+  chains: 'M22.95 39.99V55.31M97.05 39.99V55.31',
+  pageRight: 'M62.72 96.8C72.6 88.4 86.18 86.18 101.99 88.9V58.02C86.18 55.31 72.6 58.02 62.72 66.42Z',
+  pageLeft: 'M57.29 96.8C47.41 88.4 33.82 86.18 18.01 88.9V58.02C33.82 55.31 47.41 58.02 57.29 66.42Z',
+  // The written lines.
+  leafRight: 'M95.08 69.38C86.18 68.64 77.54 70.62 70.13 75.07M95.08 78.77C86.18 78.03 77.54 80.01 70.13 84.45',
+  leafLeft: 'M24.93 69.38C33.82 68.64 42.47 70.62 49.88 75.07M24.93 78.77C33.82 78.03 42.47 80.01 49.88 84.45',
+  // The gold edge under each page.
+  coverRight: 'M101.99 91.86C86.18 89.14 72.6 91.37 62.72 99.77V96.8C72.6 88.4 86.18 86.18 101.99 88.9Z',
+  coverLeft: 'M18.01 91.86C33.82 89.14 47.41 91.37 57.29 99.77V96.8C47.41 88.4 33.82 86.18 18.01 88.9Z',
+  qalam: 'M58.03 33.57H61.98L63.46 101.49L60 106.43L56.54 101.49Z',
 } as const;
 
 interface MarkProps {
@@ -135,16 +133,14 @@ export const MizanMark: React.FC<MarkProps> = ({
   const mono = tone === 'mono';
   const inverse = tone === 'inverse';
 
-  // Emerald reads as warm parchment on dark venue screens so the mark keeps its
-  // silhouette on the Ceremony / Waiting Hall backgrounds instead of vanishing.
-  const archFrom = mono ? 'currentColor' : inverse ? '#F2ECDD' : '#123F35';
-  const archTo = mono ? 'currentColor' : inverse ? '#CFE0D6' : '#2C6656';
-  const goldFrom = mono ? 'currentColor' : '#E8CB93';
-  const goldTo = mono ? 'currentColor' : '#B98B4E';
-  const pageFrom = mono ? 'none' : inverse ? 'rgba(255,253,246,.94)' : '#FFFDF6';
-  const pageTo = mono ? 'none' : inverse ? 'rgba(238,228,206,.86)' : '#F3E8D2';
-  const pageStroke = mono ? 'currentColor' : inverse ? 'rgba(216,177,114,.9)' : '#D8B172';
-  const coverFill = mono ? 'currentColor' : inverse ? '#B7CCC1' : `url(#mzArch${uid})`;
+  // On light paper the pages are emerald with gold lines, so the mark keeps its silhouette;
+  // on dark venue screens (inverse) they are parchment, exactly as in the app icon.
+  const goldFrom = mono ? 'currentColor' : inverse ? '#F6DC9C' : '#DDB163';
+  const goldTo = mono ? 'currentColor' : inverse ? '#C8963F' : '#B4823A';
+  const beam = mono ? 'currentColor' : inverse ? '#ECCB84' : '#CC9C4C';
+  const pageFrom = inverse ? '#FFFDF5' : '#2C7A62';
+  const pageTo = inverse ? '#F0E4C6' : '#0F3A2F';
+  const line = inverse ? '#CDB98A' : '#E3C88F';
 
   return (
     <svg
@@ -158,73 +154,35 @@ export const MizanMark: React.FC<MarkProps> = ({
     >
       {!mono && (
         <defs>
-          <linearGradient id={`mzArch${uid}`} x1="26" y1="30" x2="94" y2="96" gradientUnits="userSpaceOnUse">
-            <stop stopColor={archFrom} />
-            <stop offset="1" stopColor={archTo} />
-          </linearGradient>
-          <linearGradient id={`mzGold${uid}`} x1="60" y1="30" x2="60" y2="104" gradientUnits="userSpaceOnUse">
+          <linearGradient id={`mzGold${uid}`} x1="60" y1="13" x2="60" y2="107" gradientUnits="userSpaceOnUse">
             <stop stopColor={goldFrom} />
-            <stop offset=".55" stopColor={goldTo} />
-            <stop offset="1" stopColor={goldFrom} />
+            <stop offset="1" stopColor={goldTo} />
           </linearGradient>
-          <linearGradient id={`mzPage${uid}`} x1="60" y1="58" x2="78" y2="98" gradientUnits="userSpaceOnUse">
+          <linearGradient id={`mzPage${uid}`} x1="60" y1="55" x2="60" y2="97" gradientUnits="userSpaceOnUse">
             <stop stopColor={pageFrom} />
             <stop offset="1" stopColor={pageTo} />
           </linearGradient>
         </defs>
       )}
 
-      <g transform="translate(0 3)">
-        <path className="mz-finial" d={PATHS.finial} fill={mono ? 'currentColor' : `url(#mzGold${uid})`} />
-
-        {/* pathLength normalises the draw-on animation regardless of stroke geometry */}
-        <path
-          className="mz-arch"
-          d={PATHS.arch}
-          pathLength={100}
-          stroke={mono ? 'currentColor' : `url(#mzArch${uid})`}
-          strokeWidth={4.6}
-          strokeLinecap="round"
-        />
-        <path
-          className="mz-chains"
-          d={PATHS.chains}
-          stroke={mono ? 'currentColor' : `url(#mzArch${uid})`}
-          strokeWidth={1.8}
-          strokeLinecap="round"
-        />
-
-        <g className="mz-book">
-          <path className="mz-cover mz-cover-l" d={PATHS.coverLeft} fill={coverFill} />
-          <path className="mz-cover mz-cover-r" d={PATHS.coverRight} fill={coverFill} />
-          <path
-            className="mz-page mz-page-l"
-            d={PATHS.pageLeft}
-            fill={mono ? 'none' : `url(#mzPage${uid})`}
-            stroke={pageStroke}
-            strokeWidth={1.5}
-            strokeLinejoin="round"
-          />
-          <path
-            className="mz-page mz-page-r"
-            d={PATHS.pageRight}
-            fill={mono ? 'none' : `url(#mzPage${uid})`}
-            stroke={pageStroke}
-            strokeWidth={1.5}
-            strokeLinejoin="round"
-          />
-          <g className="mz-leaves" opacity={mono ? 0 : 0.5}>
-            <path d={PATHS.leafLeft} stroke={pageStroke} strokeWidth={1} strokeLinecap="round" />
-            <path d={PATHS.leafRight} stroke={pageStroke} strokeWidth={1} strokeLinecap="round" />
+      <g className="mz-book">
+        <path className="mz-cover mz-cover-l" d={PATHS.coverLeft} fill={mono ? 'currentColor' : `url(#mzGold${uid})`} />
+        <path className="mz-cover mz-cover-r" d={PATHS.coverRight} fill={mono ? 'currentColor' : `url(#mzGold${uid})`} />
+        <path className="mz-page mz-page-l" d={PATHS.pageLeft} fill={mono ? 'currentColor' : `url(#mzPage${uid})`} />
+        <path className="mz-page mz-page-r" d={PATHS.pageRight} fill={mono ? 'currentColor' : `url(#mzPage${uid})`} />
+        {!mono && (
+          <g className="mz-leaves" stroke={line} strokeWidth={1.98} strokeLinecap="round">
+            <path d={PATHS.leafLeft} />
+            <path d={PATHS.leafRight} />
           </g>
-        </g>
-
-        <path className="mz-qalam" d={PATHS.qalam} fill={mono ? 'currentColor' : `url(#mzGold${uid})`} />
-        <g className="mz-orb">
-          <circle cx="60" cy="39" r="5.4" fill={mono ? 'currentColor' : `url(#mzGold${uid})`} />
-          {!mono && <circle cx="58.3" cy="37.2" r="1.9" fill="#FFF6E4" opacity=".55" />}
-        </g>
+        )}
       </g>
+      <path className="mz-chains" d={PATHS.chains} stroke={beam} strokeWidth={2.72} strokeLinecap="round" />
+      {/* pathLength normalises the draw-on animation regardless of stroke geometry */}
+      <path className="mz-arch" d={PATHS.arch} pathLength={100} stroke={beam} strokeWidth={5.43} strokeLinecap="round" />
+      <path className="mz-qalam" d={PATHS.qalam} fill={mono ? 'currentColor' : `url(#mzGold${uid})`} />
+      <path className="mz-finial" d={PATHS.finial} fill={mono ? 'currentColor' : `url(#mzGold${uid})`} />
+      <circle className="mz-orb" cx="60" cy="37.28" r="5.68" fill={mono ? 'currentColor' : goldFrom} />
     </svg>
   );
 };
