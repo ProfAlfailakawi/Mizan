@@ -259,11 +259,11 @@ export const JudgeOS: React.FC = () => {
   * تُلمس مقبضه. وتثبيته بضغطةٍ عليه لمن أراده مفتوحًا.
   */
  const [peek,setPeek]=useState(true);
- /* ارتفاع شريط البيانات كما رُسم، لتنزاح البوابة تحته بقدره (iPhone Duo وحده؛ غيره على القيمة الثابتة في CSS). */
+ /* ارتفاع شريط البيانات كما رُسم، لتنزاح البوابة تحته بقدره: على الهاتف يلتفّ أسطرًا، والقيمة الثابتة في CSS أقصر منه. */
  const stripWatch=useRef<ResizeObserver|null>(null);
  const measureStrip=useCallback((el:HTMLElement|null)=>{
   stripWatch.current?.disconnect();stripWatch.current=null;
-  if(!el||typeof ResizeObserver==='undefined'||document.documentElement.dataset.device!=='duo')return;
+  if(!el||typeof ResizeObserver==='undefined')return;
   stripWatch.current=new ResizeObserver(()=>{if(!document.documentElement.hasAttribute('data-duo-stand'))el.parentElement?.style.setProperty('--mizan-js-h',`${el.offsetHeight}px`)});
   stripWatch.current.observe(el);
  },[]);
@@ -609,7 +609,6 @@ export const JudgeOS: React.FC = () => {
     {maskParticipantForJudge(p,blindness,ar).displayName!==p.code&&<span className="font-mono text-xs font-black text-[color:var(--muted)]" dir="ltr">{p.code}</span>}
     <span className="min-w-[5.5rem] flex-1 truncate text-base font-black" dir="auto">{maskParticipantForJudge(p,blindness,ar).displayName}</span>
     <span className="shrink-0 text-xs font-black text-[#5f6663]">{turn?(ar?'صاحب الدور':'Next'):(ar?PARTICIPANT_WAIT_LABEL[p.status]||'ينتظر':'')}</span>
-    <Button size="sm" variant={turn?'primary':'outline'} className={turn?undefined:'!opacity-0 pointer-events-none max-sm:hidden'} disabled={!turn||!!startingId} title={turn?undefined:(ar?'الترتيب مُلزم: يُنادى صاحب الدور أولًا. تأخُّر متسابقٍ يُعالَج من غرفة العمليات.':'Order is binding: the next in line is called first.')} onClick={()=>void callParticipant(p.id)}>{startingId===p.id?(ar?'جارٍ التجهيز…':'Preparing…'):(ar?'ابدأ جلسته':'Start')}</Button>
    </li>})}
   </ul>
   <p className="mt-3 text-xs leading-6 text-[color:var(--muted)]">{ar?'الترتيب مُلزم — لا تخطّي. المتأخر يُستقبل من غرفة العمليات.':'Order is binding here and cannot be skipped. Admitting a late arrival happens in operations, not on this screen.'}</p>

@@ -21,11 +21,11 @@ test('the judge screen shows its panel queue in order — and nothing else to st
   assert.doesNotMatch(judge, /checkInParticipant\(/, 'and must not check anyone in');
   assert.doesNotMatch(judge, /releaseStrandedSession/, 'nor release a stranded session by itself');
 
-  /* والبدء لصاحب الدور وحده: الصفّ الأول فعّال وما بعده معطّل بسببٍ مكتوب. */
-  assert.match(judge, /committeeQueue\.slice\(0,24\)\.map\(\(p,i\)=>\{const turn=i===0;/, 'only the head of the queue is actionable');
-  /* `!turn` قد يُعطف عليه شرطٌ أشدّ (قفلٌ أثناء التجهيز مثلًا)، وذلك لا يُضعف القاعدة.
-     والحارسُ يسقط كما كان لو سقط `!turn` نفسُه. */
-  assert.match(judge, /disabled=\{!turn(\}|\|\|)/, 'every other row is disabled');
+  /* والبدء لصاحب الدور وحده: زرٌّ واحد فوق القائمة لأوّلها، ولا زرّ في الصفوف نفسها. */
+  assert.match(judge, /committeeQueue\.slice\(0,24\)\.map\(\(p,i\)=>\{const turn=i===0;/, 'the head of the queue is marked');
+  assert.match(judge, /const nextQueued=committeeQueue\[0\];/, 'the button starts the head of the queue');
+  assert.doesNotMatch(judge, /callParticipant\(p\.id\)/, 'no row can start its own participant');
+  for (const call of judge.match(/callParticipant\([^)]*\)/g) ?? []) assert.equal(call, 'callParticipant(nextQueued.id)');
   assert.match(judge, /الترتيب مُلزم/, 'and the rule is stated on the screen');
 });
 

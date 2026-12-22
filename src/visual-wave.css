@@ -205,6 +205,7 @@ html[data-mizan-theme="mihrab"] :is([class*="text-[#87"], [class*="text-[#88"], 
 html[data-mizan-theme="mihrab"] [data-testid="demo-entry"] button[class*="text-[#6b5314]"]{ color:#6b5314 !important }
 html[data-mizan-theme="mihrab"] :is([class*="text-[color:var(--emerald"], [class*="text-[var(--emerald"]):not(:is(.mizan-venue, .mizan-venue-2, .mizan-venue-deep, .mizan-judge-os, .mizan-demo-bar, [class*="mizan-mushaf"], .mizan-receipt-sheet) *){ color:#86c6a8 !important }
 html[data-mizan-theme="mihrab"] :is([class*="border-[#"], [class*="border-[var(--line)"]):not(:is(.mizan-venue, .mizan-venue-2, .mizan-venue-deep, .mizan-judge-os, .mizan-demo-bar, [class*="mizan-mushaf"], .mizan-receipt-sheet) *){ border-color:var(--line) !important }
+html[data-mizan-theme="mihrab"] [class*="divide-[#"]:not(:is(.mizan-venue, .mizan-venue-2, .mizan-venue-deep, .mizan-judge-os, .mizan-demo-bar, [class*="mizan-mushaf"], .mizan-receipt-sheet) *) > *{ border-color:var(--line) !important }
 html[data-mizan-theme="mihrab"] :is([class*="hover:bg-[#"]):not(:is(.mizan-venue, .mizan-venue-2, .mizan-venue-deep, .mizan-judge-os) *):hover{ background-color:rgba(255,255,255,.06) !important }
 /* العناصر الممتلئة بالزمرّدي تبقى بنصّها الأبيض. */
 html[data-mizan-theme="mihrab"] :is([class*="bg-[var(--emerald)]"], [class*="bg-[#214C40]"], [class*="bg-[#214c40]"], [class*="bg-[#202924]"]){ color:#fff }
@@ -246,6 +247,17 @@ html[data-mizan-theme="mihrab"] .mizan-receipt-sheet{
   --surface:#fffefb; --surface-soft:#f1efe8; --ink:#171b18; --muted:#656b66; --line:#dfded7;
   --emerald-soft:#e7eee9; --amber-soft:#f2eadc; --danger:#a34d43; --danger-soft:#f4e6e3;
 }
+/* ورقة المحكّم كذلك: تبقى ورقًا فاتحًا، فتعود رموزها وزرّها الثانوي إلى قيم النهار. بغير ذلك كان
+   «إعادة الفحص» أبيض على ورقٍ فاتح، وسطر الإرشاد باهتًا لا يُقرأ. */
+html[data-mizan-theme="mihrab"] .mizan-judge-page{
+  color-scheme:only light;
+  --surface:#fdfcf7; --surface-soft:#ebeae0; --ink:#171b18; --line:#d8d7cb; --brass-text:#7b5a1c;
+  --emerald-soft:#e7eee9; --amber:#9b7542; --amber-soft:#f2eadc; --danger-soft:#f4e6e3;
+  --blue:#496477; --blue-soft:#e8eef1; --dna-accent:var(--emerald); --dna-on-accent:var(--surface);
+}
+html[data-mizan-theme="mihrab"] .mizan-judge-page .mizan-btn-outline{ background:var(--surface); border-color:#cfcec2; color:#303733 }
+/* رقم الوصول: الزمرّدي العميق يضيع على الداكن، فيأخذ الزمرّدي المُضاء. */
+html[data-mizan-theme="mihrab"] .mizan-code{ color:#86c6a8 }
 
 /* الوضع الليلي: بطاقات الأرقام وأيقوناتها كانت تحتفظ بتدرّجٍ نهاريّ أبيض فتظهر مربّعاتٍ فارغة
    (لوحة المشغّل) وبطاقاتٍ رماديةً فاتحة (طابور المحكّم). تُستبدل بتدرّجٍ داكنٍ من لون الموضع نفسه. */

@@ -875,7 +875,9 @@ html[lang="ar"] .mizan-wordmark-name{ font-family:var(--font-arabic); }
 .mizan-judge-page{
   position:relative; min-width:0; min-height:0; overflow:hidden; color:var(--jc-paper-ink);
   background:radial-gradient(ellipse at 50% 42%, rgba(255,255,255,.24), transparent 58%), var(--jc-paper);
+  --muted:#4f5651; --danger:#88473f; /* الورقة أدكن من سطح الصفحة، فالرمزان العامّان عليها دون 4.5:1 */
 }
+.mizan-judge-page :is([class*="text-[#656a66]"],[class*="text-[#676c68]"]){ color:var(--muted) }
 /* ظلٌّ عند الدرز: الورقة تبدو منحنيةً نحو كعبها لا مقصوصةً بخط */
 .mizan-judge-page::after{
   content:""; position:absolute; inset:0; pointer-events:none; z-index:2;
