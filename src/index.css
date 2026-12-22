@@ -2459,10 +2459,11 @@ label:has(> input[type="checkbox"]:not(.mizan-chip-input)){ min-height:44px; min
    (390/402/430) ونوافذ iPad والحاسوب الضيقة: ترويسةٌ بارتفاع ~300px وشريطٌ فارغ يمينها. على iPhone Duo تُحجز المنطقة
    في src/duo-pattern.css بما يبلغه iOS نفسه (`env(safe-area-inset-*)`)، فلا حجز ثابت خارجه. المتغيّرات تبقى 0
    خارج الدوو (التعريف في أول الملف)، والقيم المضمّنة التي يكتبها التطبيق الأصلي من مناطق النظام الحقيقية تبقى غالبة. */
-/* الطولي من 640: البحث والشرح ينتقلان إلى قائمة «المزيد» كما في الكتاب، ليتّسع الشعار لاسم الجهة. */
-@media screen and (min-width:640px) and (max-width:700px) and (orientation:portrait){
-  :where(html:not([data-device="duo"])) .mz-el-header .mz-hd-wide{ display:none }
-  :where(html:not([data-device="duo"])) .mz-el-header .mizan-more{ display:block }
+/* من 640 إلى 700: البحث والشرح ينتقلان إلى قائمة «المزيد» كما في الكتاب، ليتّسع الشعار لاسم الجهة. يُستثنى تطبيق Duo
+   وحده لأن الغلاف يقدّم «المزيد»؛ متصفّح Duo يحتاجها. */
+@media screen and (min-width:640px) and (max-width:700px){
+  :where(html:not([data-device="duo"][data-native-shell])) .mz-el-header .mz-hd-wide{ display:none }
+  :where(html:not([data-device="duo"][data-native-shell])) .mz-el-header .mizan-more{ display:block }
 }
 
 /* الطولي على الشاشة الداخلية (669×867) صفحةٌ واحدة، لكن جدولًا عريضًا داخل حاوية تمرير (`min-w-[720px]`) كان يمدّ
