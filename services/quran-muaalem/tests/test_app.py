@@ -150,6 +150,12 @@ class Service(unittest.TestCase):
 
 
 
+class ModelPin(unittest.TestCase):
+    def test_the_default_model_is_one_fixed_snapshot(self):
+        """بناءُ الغد يسحب ما قيس اليوم: لقطةٌ بعينها، لا اسمُ فرعٍ يتغيّر تحته النموذج."""
+        self.assertRegex(service.PINNED_REVISION, r"^[0-9a-f]{40}$")
+
+
 class Startup(unittest.TestCase):
     """النموذجُ المخبوز يجهز قبل أوّل طلب؛ وغيرُ المخبوز يُنزَّل في الخلفية والصحّةُ تقول «أُحمّل»."""
 

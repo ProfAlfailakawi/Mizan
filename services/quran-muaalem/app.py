@@ -33,8 +33,13 @@ from analysis import (
     ANALYSIS_VERSION, ReferenceError, SegmentVerdict, build_reference, drop_pausal, heard_confidence, judge, parse_segment, settle,
 )
 
-MODEL_ID = os.getenv("MIZAN_MUAALEM_MODEL", "obadx/muaalem-model-v3_2").strip()
-MODEL_REVISION = os.getenv("MIZAN_MUAALEM_REVISION", "").strip() or None
+DEFAULT_MODEL = "obadx/muaalem-model-v3_2"
+# لقطةٌ بعينها لا «آخرُ ما نُشر»: بدونها كان كلُّ بناءٍ يسحب ما في المستودع يومَها بلا قياس.
+# هذه هي التي قيست في ٢٠٢٦-١٠-١٨، ورخصتُها MIT. وفي ٢٠٢٦-١٢-١١ أُضيفت لقطةٌ بالأوزان نفسها
+# (البصمةُ واحدة) لكن برخصةٍ أخرى (QML 1.0) لها شروطٌ زائدة — فلا يُنتقل إليها إلا بقرار.
+PINNED_REVISION = "01a1ef9fbe40d144ef845101e89ff924aed3fef5"
+MODEL_ID = os.getenv("MIZAN_MUAALEM_MODEL", DEFAULT_MODEL).strip()
+MODEL_REVISION = os.getenv("MIZAN_MUAALEM_REVISION", "").strip() or (PINNED_REVISION if MODEL_ID == DEFAULT_MODEL else None)
 DTYPE_NAME = os.getenv("MIZAN_MUAALEM_DTYPE", "float32").strip()
 BATCH = max(1, int(os.getenv("MIZAN_MUAALEM_BATCH", "4")))
 MAX_BODY = 12_000_000
@@ -43,6 +48,19 @@ SAMPLE_RATE = 16_000
 
 state: dict = {"model": None, "version": None, "error": None, "started": time.time()}
 infer_lock = threading.Lock()
+
+
+def bridge_transformers():
+    """يعيد لمكتبة quran-muaalem 0.2.2 ثابتًا تستورده من transformers وقد حُذف في السلسلة 5.
+
+    المكتبةُ تستورد `_HIDDEN_STATES_START_POSITION` من نموذج wav2vec2_bert (قيمتُه 2 في
+    transformers 4)، فيسقط استيرادُها كلُّه بدونه. وأثرُه مقصورٌ على ما يُرفق بعد المخرج الأوّل
+    حين تُطلب الحالاتُ المخفيّة — ولا نطلبها — فلا يغيّر ما يسمعه النموذج.
+    """
+    from transformers.models.wav2vec2_bert import modeling_wav2vec2_bert as w2v
+
+    if not hasattr(w2v, "_HIDDEN_STATES_START_POSITION"):
+        w2v._HIDDEN_STATES_START_POSITION = 2
 
 
 def harden_config_class():
@@ -56,6 +74,7 @@ def harden_config_class():
     وأوزانُ الخسارة لا أثرَ لها في الاستدلال (تُستعمل في التدريب وحده)، فتُنسخ ويُطبَّع ما زاد
     على الواحد بفارقٍ عائم — ولا يُمسّ شيءٌ يغيّر ما يسمعه النموذج.
     """
+    bridge_transformers()
     from quran_muaalem.modeling import configuration_multi_level_ctc as cm
 
     cls = cm.Wav2Vec2BertForMultilevelCTCConfig
