@@ -254,7 +254,7 @@ export const MarketingSite: React.FC = () => {
             <h1 className="font-display font-black mt-4 leading-[1.12] text-[clamp(32px,6.4vw,58px)] mizan-title">
               مسابقات القرآن،
               <br />
-              <span style={{ color: 'var(--gold)' }}>موزونةً كما ينبغي.</span>
+              <span style={{ color: 'var(--brass-text)' }}>موزونةً كما ينبغي.</span>
             </h1>
             <p className="mt-5 text-[15px] leading-8 mizan-muted max-w-[46ch]">
               منصّةٌ واحدة تُدير المسابقة من التسجيل إلى الحفل — بتحكيمٍ عادل، وسجلٍّ لا يُغيَّر، ونطاقٍ خاص لكل جهة.

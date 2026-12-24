@@ -85,8 +85,28 @@
     <link rel="apple-touch-startup-image" media="screen and (device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" href="/launch/launch-2048x2732.png" />
     <link rel="apple-touch-startup-image" media="screen and (device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: landscape)" href="/launch/launch-2732x2048.png" />
     <script src="/native-polish.js" defer></script>
+  <!-- الافتتاحية: علامة ميزان بلا مربّعها داخل نجمة ثُمانية ذهبية تُرسم حولها، بلون النهار أو الليل.
+         SplashExperience.tsx يكملها على الأرض نفسها وفي الموضع نفسه، فتُقرأ لحظةً واحدة. -->
+    <style>
+      #splash{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;overflow:hidden;background:radial-gradient(circle at 50% 44%,rgba(236,203,132,.16) 0,transparent min(64vmin,330px)),#123d31;transition:opacity .45s ease,visibility .45s ease;animation:splash-bail 1ms 12s forwards}
+      #splash.out{opacity:0;visibility:hidden}
+      /* إن لم تصل الحزمة أصلًا فلا تبقى الشاشة محبوسة خلف الافتتاحية. */
+      @keyframes splash-bail{to{visibility:hidden}}
+      html[data-mizan-theme="mihrab"] #splash{background-color:#0f1a16}
+      #splash div{display:grid;place-items:center;width:min(240px,46vh);aspect-ratio:1}
+      #splash svg{grid-area:1/1}
+      #splash .star{width:100%;height:100%;fill:none;stroke:#d9ad5c;stroke-width:1.5;stroke-linecap:round}
+      #splash .star path{stroke-dasharray:1;animation:splash-draw 1.25s cubic-bezier(.5,.1,.2,1) both}
+      #splash .star path+path{animation-delay:.12s}
+      #splash .mark{width:60%;height:60%;animation:splash-in .8s .1s cubic-bezier(.2,.8,.2,1) both}
+      @keyframes splash-draw{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+      @keyframes splash-in{from{opacity:0;transform:translateY(10px)}}
+      @media(prefers-reduced-motion:reduce){#splash .star path,#splash .mark{animation:none}#splash{transition:none}}
+    </style>
   </head>
   <body class="bg-[#F7F5EF] text-[#171b18] antialiased min-h-screen">
+    <div id="splash" aria-hidden="true"><div><svg class="star" viewBox="0 0 240 240"><path pathLength="1" d="M42 42H198V198H42Z"/><path pathLength="1" d="M120 10L230 120L120 230L10 120Z"/></svg><svg class="mark" viewBox="0 0 1024 1024"><defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f6b55"/><stop offset="1" stop-color="#0a2d25"/></linearGradient><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f6dc9c"/><stop offset="1" stop-color="#c8963f"/></linearGradient><linearGradient id="g2" gradientUnits="userSpaceOnUse" x1="0" y1="330" x2="0" y2="500"><stop stop-color="#f6dc9c"/><stop offset="1" stop-color="#d9ad5c"/></linearGradient><linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffdf5"/><stop offset="1" stop-color="#f0e4c6"/></linearGradient></defs><path d="M172 772C300 750 410 768 490 836V812C410 744 300 726 172 748Z" fill="url(#g)"/><path d="M490 812C410 744 300 726 172 748V498C300 476 410 498 490 566Z" fill="url(#p)"/><path d="M228 590C300 584 370 600 430 636M228 666C300 660 370 676 430 712" stroke="#cdb98a" stroke-width="16" fill="none" stroke-linecap="round"/><path d="M212 352V476" stroke="url(#g2)" stroke-width="22" stroke-linecap="round"/><g transform="translate(1024)scale(-1 1)"><path d="M172 772C300 750 410 768 490 836V812C410 744 300 726 172 748Z" fill="url(#g)"/><path d="M490 812C410 744 300 726 172 748V498C300 476 410 498 490 566Z" fill="url(#p)"/><path d="M228 590C300 584 370 600 430 636M228 666C300 660 370 676 430 712" stroke="#cdb98a" stroke-width="16" fill="none" stroke-linecap="round"/><path d="M212 352V476" stroke="url(#g2)" stroke-width="22" stroke-linecap="round"/></g><path d="M196 360C330 292 420 292 512 330C604 292 694 292 828 360" fill="none" stroke="#eccb84" stroke-width="44" stroke-linecap="round"/><path d="M496 300H528L540 850L512 890L484 850Z" fill="url(#g)"/><path d="M512 138L556 206L512 274L468 206Z" fill="url(#g)"/><circle cx="512" cy="330" r="46" fill="#f6dc9c"/></svg></div></div>
+    <!-- /splash -->
     <div id="root"></div>
     <!-- حارس الإقلاع. صفحة بيضاء تعني أن حزمة التطبيق نفسها لم تُحمَّل (غلاف قديم يسمّي
          حزمًا حذفها نشرٌ لاحق)، وكل طبقات التعافي داخل الحزمة لا تعمل حين لا تعمل الحزمة.

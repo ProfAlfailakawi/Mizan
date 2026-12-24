@@ -142,6 +142,8 @@ html[dir="rtl"] .mizan-title {
 
 /* ── التبويبات ───────────────────────────────────────────────────────── */
 .mizan-tabs { background: var(--surface-soft); border-color: rgba(14, 44, 47, 0.1); border-radius: 14px; }
+/* The tabs that stand on the dark hall keep its ground by day too: on the day surface their light words vanished. */
+.mizan-tabs-dark { background: rgba(255, 255, 255, .05); border-color: var(--venue-line); }
 .mizan-tab { border-radius: 10px; color: #4d5753; }
 .mizan-tab:hover { background: rgba(14, 44, 47, 0.06); }
 .mizan-tab.is-active {

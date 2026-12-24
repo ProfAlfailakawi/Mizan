@@ -18,7 +18,7 @@
 .mz-mk .mk-f-lbl{font-size:12px;color:var(--muted);line-height:1.7}
 .mz-mk .mk-f-lbl b{display:block;font-size:16px;color:var(--ink);margin-bottom:4px}
 .mz-mk .mk-f-num{font-size:52px;font-weight:700;line-height:1.05;margin:4px 0;text-align:right;letter-spacing:-1px}
-.mz-mk .mk-f-num small{font-size:18px;color:var(--gold)}
+.mz-mk .mk-f-num small{font-size:18px;color:var(--brass-text)}
 .mz-mk .mk-dots{display:flex;gap:5px;margin-bottom:6px}.mz-mk .mk-dots i{width:20px;height:6px;border-radius:3px;background:var(--emerald)}.mz-mk .mk-dots i:last-child{background:#e0dccf}
 .mz-mk .mk-f-agree{bottom:56px;right:16px;width:290px;display:flex;gap:14px;align-items:center}
 .mz-mk .mk-gauge{width:88px;height:88px;flex:none}

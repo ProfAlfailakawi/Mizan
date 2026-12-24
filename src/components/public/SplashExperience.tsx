@@ -8,13 +8,12 @@ import {MizanMark, MizanWordmark} from '../design-system/MizanLogo';
  * viewport showed a portrait plate with visible seams, and its Arabic subtitle —
  * "نظام المسايقات القرآئية" — was misspelled into the pixels where nobody could fix it.
  *
- * Now: the brand mark assembles as vector geometry (arch → muṣḥaf → qalam → orb →
- * finial), the wordmark lifts in behind it, and the tagline is real, correctable text.
- * Nothing to download, sharp at any density, and the whole sequence collapses to a
- * static frame under prefers-reduced-motion.
+ * Now: index.html paints the mark inside its gold eight-point star before any bundle arrives; this screen
+ * takes over on the same ground, at the same place and size, and only adds the name and the tagline. One
+ * moment, not two: nothing is redrawn. Vector only, and a static frame under prefers-reduced-motion.
  */
 
-const HOLD_MS = 3100;
+const HOLD_MS = 2300;
 const EXIT_MS = 340;
 // Reduced motion gets a finished still frame, not a shortened one: it must be held long
 // enough to read as a deliberate title card rather than a flash between routes.
@@ -24,13 +23,8 @@ const SEEN_KEY = 'mizan_splash_seen';
 /**
  * Has the splash already played in this browser session?
  *
- * App.tsx uses this to decide whether to mount the splash at all. A previous pass tried
- * to serve repeat loads a shortened "courtesy frame" instead, but the assembly
- * choreography runs on fixed CSS delays (orb .96s, finial 1.06s, wordmark 1.16s, gold
- * rule 1.34s, tagline 1.46s) and nothing shortened those, so an 800ms hold tore the
- * screen away mid-assembly — half a mark, no wordmark, no tagline. A brand moment
- * already seen this session cannot be compressed; for a venue tool whose staff reopen
- * the app all day it is pure delay, so repeat loads now go straight to the app.
+ * App.tsx uses this to decide whether to mount the splash at all: for a venue tool whose staff reopen the
+ * app all day the title card is pure delay, so repeat loads go straight from the opening frame to the app.
  */
 export const splashWasSeen = (): boolean => {
   try { return sessionStorage.getItem(SEEN_KEY) === '1'; } catch { return false; }
@@ -78,13 +72,11 @@ export const SplashExperience: React.FC<{onDone: () => void}> = ({onDone}) => {
       aria-label="جاري فتح ميزان"
       onPointerDown={skipOnPointer}
     >
-      <div className="mizan-splash-field" aria-hidden="true" />
-      <div className="mizan-splash-halo" aria-hidden="true" />
-
       <div className="mizan-splash-stage">
-        <MizanMark className="mizan-mark is-animated mizan-splash-mark" decorative />
+        <svg className="mizan-splash-star" viewBox="0 0 240 240" aria-hidden="true"><path d="M42 42H198V198H42Z" /><path d="M120 10L230 120L120 230L10 120Z" /></svg>
+        <MizanMark className="mizan-splash-mark" tone="inverse" decorative />
         <div className="mizan-splash-word">
-          <MizanWordmark language="ar" tagline="نظام المسابقات القرآنية" className="is-stacked" />
+          <MizanWordmark language="ar" tone="inverse" tagline="نظام المسابقات القرآنية" className="is-stacked" />
         </div>
       </div>
 

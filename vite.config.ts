@@ -2,6 +2,8 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import {defineConfig} from 'vite';
+// @ts-ignore -- إضافة بلا أنواع: الافتتاحية تُرسم قبل ملفات التنسيق
+import { splashFirst } from './scripts/splash-first.mjs';
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore -- إضافة بلا أنواع: تحقن بصمة البناء وتطبعها في dist/build-id.json و sw.js
 import {buildStamp} from './scripts/build-stamp.mjs';
@@ -23,7 +25,7 @@ for (const [key, value] of Object.entries(DEFAULT_FIREBASE_WEB_CONFIG)) {
 
 export default defineConfig(() => {
   return {
-    plugins: [react(), tailwindcss(), buildStamp()],
+    plugins: [react(), tailwindcss(), buildStamp(), splashFirst()],
     build: {
       rollupOptions: {
         output: {

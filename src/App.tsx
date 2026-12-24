@@ -119,7 +119,7 @@ function warmViews() {
 }
 
 const ViewFallback: React.FC = () => (
-  <div className="min-h-screen grid place-items-center bg-[var(--canvas)]" role="status" aria-live="polite">
+  <div className="min-h-screen grid place-items-center bg-[var(--canvas)]" data-splash-hold role="status" aria-live="polite">
     <MizanLogo language="ar" compact/>
     <span className="sr-only">جارٍ التحميل</span>
   </div>
