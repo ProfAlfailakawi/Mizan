@@ -27,6 +27,7 @@ import {installAppUpdate} from './lib/app-update';
 import {installInputNormalization} from './lib/input-validation';
 import { loadHostBrand } from './lib/host-brand';
 import {installUpdatingWatch} from './lib/updating-notice';
+import { releaseSplash } from './lib/splash';
 /* أثناء النشر تجيب المنصّةُ /api بصفحة خطأ HTML: شريطٌ هادئ «نُحدّث البرنامج» بدل حيرةٍ في الشاشات.
    يُركَّب قبل أي طلب، ويراقب فقط ولا يغيّر جوابًا. */
 installUpdatingWatch();
@@ -59,6 +60,8 @@ createRoot(document.getElementById('root')!).render(
     </AppErrorBoundary>
   </StrictMode>,
 );
+
+releaseSplash();
 
 /* حركة أشرطة التنقّل (بصرية فقط): مؤشّرٌ منزلق وضغطةٌ فورية، على الهاتف والدوو والحاسوب.
    إعداد «حركة أقلّ» داخل ميزان يعمل كتفضيل النظام. */

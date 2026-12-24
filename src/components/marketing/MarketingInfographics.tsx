@@ -253,7 +253,7 @@ export const InteractiveEvolutionFlow: React.FC = () => {
                   : 'bg-[var(--canvas)] text-[var(--muted)] hover:bg-[var(--emerald-soft)]'
               }`}
             >
-              <span className={`text-[11px] tabular-nums px-2 py-0.5 rounded-full ${isSelected ? 'bg-white/20 text-[var(--gold-light)]' : 'bg-black/5 text-[var(--muted)]'}`}>
+              <span className={`text-[11px] tabular-nums px-2 py-0.5 rounded-full ${isSelected ? 'bg-black/20 text-[var(--gold-light)]' : 'bg-black/5 text-[var(--muted)]'}`}>
                 المرحلة 0{idx + 1}
               </span>
               <span className="text-xs font-extrabold">{s.title}</span>
@@ -384,7 +384,7 @@ export const SecurityAndArchitectureInfographic: React.FC = () => {
               <div className="text-base font-black text-[var(--venue-ink)]">{org.name}</div>
               <div className="text-xs text-[var(--venue-muted)] mt-2">{org.db}</div>
 
-              <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-[11px] text-[var(--venue-faint)]">
+              <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-[11px] text-[var(--venue-muted)]">
                 <span>عزل كامل 100%</span>
                 <span>لا وصول بين الجهات</span>
               </div>

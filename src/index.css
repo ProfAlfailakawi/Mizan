@@ -472,70 +472,38 @@ html[lang="ar"] .mizan-wordmark-name{ font-family:var(--font-arabic); }
    raster poster into every viewport (visible seams on any landscape screen)
    and burned its Arabic subtitle into the pixels, typos included.
    ═══════════════════════════════════════════════════════════════════════════ */
+/* The ground, the star and the mark are the ones index.html has already painted (and the app's launch screen before it). */
 .mizan-splash{
   position:fixed; inset:0; z-index:9999; display:grid; place-items:center; overflow:hidden;
-  background:var(--canvas); isolation:isolate;
-  opacity:1; transition:opacity .34s ease, filter .34s ease;
+  background:radial-gradient(circle at 50% 44%,rgba(236,203,132,.16) 0,transparent min(64vmin,330px)),#123d31;
+  opacity:1; transition:opacity .34s ease;
 }
-.mizan-splash-leaving{ opacity:0; filter:blur(2px); }
-
-/* Ambient light: a warm horizon behind the mark, plus two slow drifting veils. */
-.mizan-splash-field{ position:absolute; inset:0; z-index:-1; pointer-events:none; }
-.mizan-splash-field::before,.mizan-splash-field::after{
-  content:""; position:absolute; border-radius:999px; filter:blur(28px);
+:root[data-mizan-theme="mihrab"] .mizan-splash{ background-color:#0f1a16; }
+.mizan-splash-leaving{ opacity:0; }
+.mizan-splash-stage{ position:relative; display:grid; place-items:center; width:min(240px,46vh); aspect-ratio:1; }
+.mizan-splash-star,.mizan-splash-mark{ grid-area:1/1; }
+.mizan-splash-star{ width:100%; height:100%; fill:none; stroke:#d9ad5c; stroke-width:1.5; stroke-linecap:round; }
+.mizan-splash-mark{ width:60%; height:60%; }
+/* The name hangs under the star, so the star itself never moves when it arrives. */
+.mizan-splash-word{
+  position:absolute; top:calc(100% + clamp(.4rem,2.4vh,1.6rem)); left:50%; width:max-content; max-width:92vw;
+  transform:translateX(-50%);
 }
-.mizan-splash-field::before{
-  width:min(86vw,900px); aspect-ratio:1; top:-28%; inset-inline-end:-16%;
-  background:radial-gradient(circle,rgba(255,255,255,.95),rgba(255,255,255,0) 66%);
-  animation:mzHalo 9s ease-in-out infinite;
-}
-.mizan-splash-field::after{
-  width:min(78vw,820px); aspect-ratio:1; bottom:-32%; inset-inline-start:-14%;
-  background:radial-gradient(circle,rgba(233,222,199,.8),rgba(233,222,199,0) 68%);
-  animation:mzHalo 11s ease-in-out infinite reverse;
-}
-.mizan-splash-halo{
-  position:absolute; width:min(74vmin,560px); aspect-ratio:1; border-radius:999px; z-index:-1;
-  background:radial-gradient(circle,rgba(255,255,255,.92),rgba(255,255,255,.22) 52%,transparent 70%);
-  animation:mzHalo 6.5s ease-in-out infinite;
-}
-
-.mizan-splash-stage{
-  position:relative; display:flex; flex-direction:column; align-items:center;
-  gap:clamp(1.4rem,4vh,2.6rem); padding:2rem 1.5rem;
-}
-.mizan-splash-mark{
-  width:clamp(132px,26vmin,208px); height:auto;
-  filter:drop-shadow(0 22px 44px rgba(18,63,53,.13));
-  animation:mzBreathe 6s ease-in-out 1.5s infinite;
-}
-/* The wordmark, gold rule and tagline are webfont text loaded from Google Fonts with
-   font-display:swap, so on a cold first load they paint in a fallback face and then swap.
-   `swap` is right here — `optional` would leave the very first impression permanently in
-   a system face on any slow connection, which is worse for a brand moment than a swap —
-   but the swap must not move anything. Reserving each line's box on the em-independent
-   side (fixed line-height plus a min-height derived from it) means the substituted face
-   changes glyph shapes only; the lockup stays put. */
-.mizan-splash-word{ animation:mzLift .72s var(--ease-brand) 1.0s both; }
 .mizan-splash-word .mizan-wordmark-name{
-  line-height:1.05; min-height:calc(1.05em); font-synthesis-weight:none;
+  font-size:clamp(32px,min(8vw,7vh),54px); line-height:1.05; min-height:calc(1.05em); font-synthesis-weight:none;
+  animation:mzLift .6s var(--ease-brand) .12s both;
 }
-.mizan-splash-word .mizan-wordmark-rule{ min-height:1.4em; }
-/* The subtitle used to finish fading in at ~2.06s and the splash left at 2.45s, so it was
-   mid-fade or gone for most of the hold, and at 12px grey it never read as a deliberate line.
-   It now arrives earlier (the hold below is lengthened too), is larger and darker. */
 .mizan-splash-word .mizan-wordmark-tagline{
   line-height:1.6; min-height:1.6em;
-  font-size:clamp(15px,calc(13px + .9vmin),19px); font-weight:600; letter-spacing:.02em; color:#3d4741;
+  font-size:clamp(15px,calc(13px + .9vmin),19px); font-weight:600; letter-spacing:.02em; color:#dfe6dd;
+  animation:mzLift .6s var(--ease-brand) .34s both;
 }
-.mizan-splash-word .mizan-wordmark-rule{ animation:mzLift .6s var(--ease-brand) 1.2s both; }
-.mizan-splash-word .mizan-wordmark-tagline{ animation:mzLift .6s var(--ease-brand) 1.3s both; }
 
 /* Progress hairline — the only chrome on the screen. */
 .mizan-splash-track{
   position:absolute; left:50%; bottom:calc(30px + env(safe-area-inset-bottom,0px));
   transform:translateX(-50%); width:56px; height:2px; border-radius:999px;
-  background:rgba(18,63,53,.1); overflow:hidden;
+  background:rgba(236,203,132,.18); overflow:hidden;
 }
 .mizan-splash-track span{
   display:block; width:100%; height:100%; border-radius:999px; transform-origin:left center;
@@ -556,8 +524,7 @@ html[lang="ar"] .mizan-wordmark-name{ font-family:var(--font-arabic); }
   .mizan-mark.is-animated .mz-page-r,.mizan-mark.is-animated .mz-cover-r,
   .mizan-mark.is-animated .mz-qalam,.mizan-mark.is-animated .mz-orb,
   .mizan-mark.is-animated .mz-finial{ opacity:1; transform:none; }
-  .mizan-splash-word,
-  .mizan-splash-word .mizan-wordmark-rule,
+  .mizan-splash-word .mizan-wordmark-name,
   .mizan-splash-word .mizan-wordmark-tagline{ opacity:1; transform:none; }
   .mizan-splash-track span{ transform:none; }
 }

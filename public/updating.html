@@ -36,14 +36,14 @@
   --emerald:#214c40;--emerald-2:#2f6555;--gold:#b98b4e;--gold-2:#9b7542;
   --frame:#214c40;--frame-soft:#2f6555;--pan:#fffefb;--pan-line:#d8b172;
   --star:rgb(155 117 66 / .14);--rule:rgb(185 139 78 / .55);
-  --btn:#214c40;--btn-ink:#fffefb;--btn-hover:#1a3d33;--focus:#9b7542;
+  --btn:#214c40;--btn-ink:#fffefb;--btn-hover:#1a3d33;--gold-ink:#7e5b2c;--focus:#9b7542;
   --shade:rgb(18 63 53 / .10);
   color-scheme:only light;
 }
 @media (prefers-color-scheme:dark){
   :root{
     --bg:#101a16;--bg-2:#16241f;--ink:#f4f1e8;--muted:#a9b6ae;
-    --emerald:#8fbfae;--emerald-2:#8fbfae;--gold:#e8cb93;--gold-2:#d8b172;
+    --emerald:#8fbfae;--emerald-2:#8fbfae;--gold:#e8cb93;--gold-2:#d8b172;--gold-ink:#d8b172;
     --frame:#d8b172;--frame-soft:#8fbfae;--pan:#16241f;--pan-line:#e8cb93;
     --star:rgb(232 203 147 / .10);--rule:rgb(232 203 147 / .45);
     --btn:#e8cb93;--btn-ink:#101a16;--btn-hover:#f1dbb0;--focus:#e8cb93;
@@ -112,7 +112,7 @@ main{
   margin:4px 0 0;margin-inline-start:clamp(4px,5vw,44px);
   padding-inline-start:18px;border-inline-start:2px solid var(--rule);
 }
-.kicker{margin:0 0 6px;font-size:13px;font-weight:600;line-height:1.6;color:var(--gold-2)}
+.kicker{margin:0 0 6px;font-size:13px;font-weight:600;line-height:1.6;color:var(--gold-ink)}
 h1{margin:0;font-family:"Mizan Display","Mizan Plex",-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans Arabic",Tahoma,sans-serif;font-size:clamp(28px,8vw,40px);font-weight:600;line-height:1.35;letter-spacing:0;color:var(--emerald)}
 .lead{margin:10px 0 0;font-size:16px;line-height:1.85;color:var(--ink)}
 .act{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-top:22px}
@@ -132,11 +132,6 @@ button:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
 }
 @media (prefers-reduced-motion:reduce){
   .scale .beam,.scale .hang.r,.scale .hang.l{animation:none}
-}
-/* ركن الودجت (iPhone Duo): نفس شرط وقيم src/index.css «ركن الودجت» — لا شيء مهمّ تحت عنصر النظام في أعلى اليمين. */
-@media screen and (orientation:portrait) and (max-width:700px) and (min-height:360px),
-       screen and (orientation:landscape) and (min-width:540px) and (max-width:1000px) and (min-height:300px) and (max-height:800px){
-  .page, body > main, main{ padding-top:max(28px, clamp(64px,31vh,270px)) }
 }
 </style>
 </head>
@@ -191,7 +186,7 @@ button:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
     </g>
   </svg>
   <section class="words">
-    <p class="kicker">ميزان · تحديث</p>
+    <p class="kicker" id="kicker">ميزان · تحديث</p>
     <h1 id="title">نضبط الميزان</h1>
     <p class="lead" id="lead">يجري على ميزان تحديثٌ قصير، وتعود الصفحة التي طلبتها وحدها حين يستقرّ.</p>
     <div class="act">
@@ -231,6 +226,8 @@ button:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
   }
 
   function describe() {
+    var kicker = document.getElementById("kicker");
+    if (kicker) kicker.textContent = navigator.onLine === false ? "ميزان · لا اتصال" : "ميزان · تحديث";
     if (navigator.onLine === false) {
       title.textContent = "الجهاز غير متّصل بالشبكة";
       lead.textContent = "متى رجع الاتصال رجعت الصفحة التي طلبتها، دون أن تفعل شيئًا.";

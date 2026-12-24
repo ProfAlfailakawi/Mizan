@@ -132,6 +132,8 @@ html[data-mizan-motion="reduced"] .mz-vw-moment .mz-cer-item{ animation-delay:0m
    الفاتحة المكتوبة في الأصناف إلى نظائرها الداكنة. وتُستثنى أسطح لها ألوانها المقصودة:
    شاشات القاعة (داكنة أصلًا)، وقمرة المحكّم (لها سماتها)، وأسطح المصحف وورقته، وشريط
    البيئة التجريبية، وكل ما يُطبع. لا نصّ يتغيّر، الألوان وحدها. */
+/* النهار يُصرَّح به أيضًا: من غيره تصبغ أجهزة آبل الصفحة بوضعها الداكن التلقائي فتفسد ألوانها. */
+:root:not([data-mizan-theme="mihrab"]){ color-scheme:only light }
 /* `:root:root` لأن elevation.css يعرّف رموزه بهذه الخصوصية. */
 :root:root[data-mizan-theme="mihrab"]{
   color-scheme: dark;
