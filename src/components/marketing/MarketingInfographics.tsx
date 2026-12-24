@@ -149,7 +149,7 @@ export const LiveJudgingSimulator: React.FC = () => {
         <div className="p-3 rounded-2xl" style={{ background: 'var(--canvas)', border: '1px solid var(--line)' }}>
           <div className="flex items-center justify-between text-[11px] mizan-muted font-medium">
             <span className="flex items-center gap-1"><Clock size={12} strokeWidth={1.6} style={{ color: 'var(--amber)' }} /> ميزان المدود</span>
-            <span style={{ color: 'var(--amber)' }}>4 حركات</span>
+            <span style={{ color: 'color-mix(in srgb, var(--amber) 76%, var(--ink))' }}>4 حركات</span>
           </div>
           <div className="mt-3 relative w-full h-2 rounded-full overflow-hidden" style={{ background: 'var(--line)' }}>
             <div
