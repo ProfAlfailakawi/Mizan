@@ -91,7 +91,7 @@ export const LiveJudgingSimulator: React.FC = () => {
       <div className="my-6">
         <div className="text-[11px] font-medium mizan-muted mb-2 flex items-center justify-between">
           <span>نص التلاوة اللحظي</span>
-          <span style={{ color: 'var(--amber)' }}>رواية حفص عن عاصم</span>
+          <span style={{ color: 'color-mix(in srgb, var(--amber) 72%, var(--ink))' }}>رواية حفص عن عاصم</span>
         </div>
 
         <div className="mz-mk-words p-4 rounded-2xl flex flex-wrap items-center justify-center gap-3 sm:gap-4 font-quran text-2xl sm:text-3xl" style={{ background: 'var(--canvas)', border: '1px solid var(--line)' }} dir="rtl">
@@ -253,7 +253,7 @@ export const InteractiveEvolutionFlow: React.FC = () => {
                   : 'bg-[var(--canvas)] text-[var(--muted)] hover:bg-[var(--emerald-soft)]'
               }`}
             >
-              <span className={`text-[11px] tabular-nums px-2 py-0.5 rounded-full ${isSelected ? 'bg-black/20 text-[var(--gold-light)]' : 'bg-black/5 text-[var(--muted)]'}`}>
+              <span className={`text-[11px] tabular-nums px-2 py-0.5 rounded-full ${isSelected ? 'bg-black/20 text-[var(--gold-light)]' : 'bg-black/5 text-[var(--ink)]'}`}>
                 المرحلة 0{idx + 1}
               </span>
               <span className="text-xs font-extrabold">{s.title}</span>
