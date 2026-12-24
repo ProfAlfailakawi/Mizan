@@ -151,6 +151,8 @@ steps:
       # سرّا التوقيع (`MIZAN_PASS_SIGNING_SECRET` و`MIZAN_CERT_SIGNING_SECRET`) موجودان
       # في Secret Manager، وحساب تشغيل Cloud Run مخوّل بقراءتهما. إبقاؤهما في
       # `--update-secrets` يضمن ألّا يسقط الربط بصمت في أيّ revision لاحق.
+      # منذ 24 ديسمبر 2026 السرّان ومعهما مفاتيح الويبهوك والمؤسسات وAPNs والبريد محفوظة في سرّ JSON واحد `mizan-env`
+      # (قوقل تحاسب على كل سرّ)، يصل باسم APP_ENV_JSON ويوزّعه NODE_OPTIONS المضبوط على الخدمة قبل إقلاع الخادم.
       # راجع docs/SIGNING-SECRETS.md.
       # Preserve the private R2 contract on every deployment without exposing secret values to Cloud Build.
       # سلطة النزاهة تُهيَّأ مرة بـcloudbuild-integrity.yaml؛ وهذه الأسطر تُبقيها قائمة بعد كل
@@ -173,7 +175,7 @@ steps:
       - '--update-env-vars'
       - 'FIREBASE_PROJECT_ID=mizan-f2ce3,R2_ENDPOINT=https://c5d74db879abf3d428e4abdd485d338a.r2.cloudflarestorage.com,R2_BUCKET=mizan-quran-assets,MIZAN_SAAS_DATA_DIR=/mnt/authority/saas,MIZAN_INTEGRITY_AUTHORITY_DIR=/mnt/authority,MIZAN_INTEGRITY_AUTHORITY_DURABLE=true,MIZAN_CONTROL_TOWER_DIR=/mnt/authority/control-tower,MIZAN_OPS_TELEMETRY_DIR=/mnt/authority/control-tower/telemetry,MIZAN_CERTIFICATE_REGISTRY_DIR=/mnt/authority/certificates,MIZAN_SEAL_REGISTRY_DIR=/mnt/authority/result-seals,MIZAN_PUBLICATION_STORE_DIR=/mnt/authority/result-publications,MIZAN_REQUIRE_MFA_FOR_SUPER_ADMIN=true,MIZAN_LEGAL_ENTITY_NAME=شركة سكاي جيت للإستشارات التربوية,MIZAN_LEGAL_TERMS_URL=https://mizan.dr-alfailakawi.com/legal/terms,MIZAN_LEGAL_TERMS_VERSION=1.0,MIZAN_LEGAL_TERMS_EFFECTIVE=2026-09-20,MIZAN_LEGAL_PRIVACY_URL=https://mizan.dr-alfailakawi.com/legal/privacy,MIZAN_LEGAL_PRIVACY_VERSION=1.1,MIZAN_LEGAL_PRIVACY_EFFECTIVE=2026-12-12'
       - '--update-secrets'
-      - 'R2_ACCESS_KEY_ID=R2_ACCESS_KEY_ID:latest,R2_SECRET_ACCESS_KEY=R2_SECRET_ACCESS_KEY:latest,MIZAN_PASS_SIGNING_SECRET=MIZAN_PASS_SIGNING_SECRET:latest,MIZAN_CERT_SIGNING_SECRET=MIZAN_CERT_SIGNING_SECRET:latest'
+      - 'R2_ACCESS_KEY_ID=R2_ACCESS_KEY_ID:latest,R2_SECRET_ACCESS_KEY=R2_SECRET_ACCESS_KEY:latest,APP_ENV_JSON=mizan-env:latest'
       - '--quiet'
 
   # ── «المعلّم القرآني»: كشفُ التشكيل والتجويد (services/quran-muaalem) ─────────
